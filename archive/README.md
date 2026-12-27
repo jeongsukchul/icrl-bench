@@ -1,19 +1,19 @@
-# 과거 코드 보관함
+# Archive of past code
 
-[20261214](20261214/)는 DarkPoint 중심으로 정리하기 직전의 코드와 설정을 보존한다. 당시 미커밋 수정도 포함한다. [이동 목록](moved.txt)은 메인 트리에서 빠진 경로다. 과거 코드가 당시 공통 구현을 참조할 수 있도록 그 시점의 공통 파일도 보관했다.
+[20261214](20261214/) preserves the code and configs from just before the cleanup around DarkPoint. It also includes the uncommitted changes of that time. The [moved list](moved.txt) gives the paths removed from the main tree. The shared files of that time are archived too, so that the past code can reference the shared implementation it used.
 
-| 찾을 내용 | 위치 |
+| What to find | Location |
 |---|---|
-| 기존 실행 명령과 의존성 | [당시 README](20261214/README.md), [pyproject.toml](20261214/pyproject.toml) |
-| 과거 CRAX, XLand 실행기 | [tools](20261214/tools/) |
-| F1TENTH, RMA, GMMVI, CRPO, XLand | [라이브러리](20261214/src/icrl_bench/), [설정](20261214/configs/) |
-| ROS 배포 | [deploy](20261214/deploy/) |
-| 이전 테스트와 설계 문서 | [tests](20261214/tests/), [docs](20261214/docs/) |
+| Old run commands and dependencies | [README of that time](20261214/README.md), [pyproject.toml](20261214/pyproject.toml) |
+| Past CRAX and XLand runners | [tools](20261214/tools/) |
+| F1TENTH, RMA, GMMVI, CRPO, XLand | [library](20261214/src/icrl_bench/), [configs](20261214/configs/) |
+| ROS deployment | [deploy](20261214/deploy/) |
+| Previous tests and design documents | [tests](20261214/tests/), [docs](20261214/docs/) |
 
-저장소 루트에서 다음 명령으로 무결성을 확인한다. 과거 실험을 재현할 때는 별도 작업 디렉토리에 보관본을 복사한 뒤 그 복사본의 `src`와 `tools`를 사용한다. 당시 F1 명령은 보관본의 설치 설정에서 제공한다.
+Check integrity with the following command from the repository root. To reproduce a past experiment, copy the archive into a separate working directory and use the `src` and `tools` of that copy. The F1 commands of that time are provided by the install configuration of the archive.
 
 ```bash
 (cd archive/20261214 && sha256sum --check --quiet SHA256SUMS)
 ```
 
-실험 결과, 가중치, 외부 CRAX 코드, 가상환경, 인증키는 보관본에 복사하지 않았다. 기존 경로를 별도로 지정해야 한다. 기본 테스트와 코드 검사에서는 이 디렉토리를 제외한다.
+Experiment results, weights, the external CRAX code, virtual environments and credentials were not copied into the archive. The original paths must be given separately. The default tests and code checks exclude this directory.

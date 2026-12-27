@@ -1,12 +1,12 @@
-# 한 번의 정책 전환 · E13–E16
+# A single policy switch · E13–E16
 
-[실험별 보고서](../../runs/track_a_1215/switch_value_1217/REPORTS.md) · [실행 전 계획](../../research/protocols/20261217_switch_value.md) · [Alchemy 후속 계획](../../research/protocols/20261218_information.md)
+Per-experiment reports · Pre-run plan · Alchemy follow-up plan
 
-E13.py, E14.py, E15.py는 첫 5회 이력에서 출발해 유지와 한 번 전환을 각각 평가한다. E16.py는 새 난수의 Alchemy 두 후보를 생성한다. 모델 가중치는 동결한다. 실행기에 따라 필요한 보존 버전의 소스와 시뮬레이터가 달라 device.sh가 프로젝트의 기존 환경을 선택한다. 이 스크립트는 V100이 비어 있고 두 잠금이 모두 확보되는 경우에만 진행한다. 최초 실패한 DarkPoint 평가는 attempt1에 보존하고 최종 비교에서 제외했다.
+E13.py, E14.py and E15.py start from the history of the first 5 episodes and evaluate staying and a single switch separately. E16.py generates two Alchemy candidates with new random numbers. Model weights are frozen. Because the preserved versions of the source and simulator needed differ by runner, device.sh selects the project's existing environment. This script proceeds only when the V100 is free and both locks are acquired. The DarkPoint evaluation that failed at first is preserved in attempt1 and excluded from the final comparison.
 
-## 이미 저장한 자료로 검산하기
+## Verifying with already saved data
 
-저장된 분기별 원자료에서 아래 명령으로 선택 확률과 표를 재계산할 수 있다. icrl-bench 루트에서 f1 환경의 Python을 사용한다. 다음 명령은 학습·주행·외부 업로드를 하지 않는다.
+The selection probabilities and tables can be recomputed from the saved per-branch raw data with the commands below. Use the Python of the f1 environment from the icrl-bench root. The following commands do no training, rollouts or external uploads.
 
 ```bash
 python -m unittest discover -s studies/switch_value
@@ -18,7 +18,7 @@ python studies/switch_value/secondary.py
 python studies/switch_value/report.py E13 E14 E15 E16
 ```
 
-- raw 배열의 첫 차원은 유지, 전환 순이다. 각 출력 디렉터리의 시드·분할 npz에서 prob는 방법 × 과제의 전환 확률이다. 이산적 성공과 위반을 먼저 구하고 기대값을 취한다. 동점은 균등 배분하고 무작위 25%는 각 과제에 0.25를 준다.
-- ID와 OOD는 분리한다. XLand 규칙 ID와 DarkPoint 시나리오는 개발용과 겹치지 않는다. Alchemy는 같은 규칙에 대해 별도 개발 난수와 평가 난수를 사용하고, 순서 OOD에서는 평가 난수와 같은 축 빈도를 유지한다.
-- E13은 양 정책이 실제 경로에 맞춰 캐시를 업데이트한다. E14는 대표 개발 시드에서 aa_xland.py로 두 번째 정책의 자리에 동일한 FM 정책을 넣고 원 평가 배열을 대조한다. E15의 추가 동일성 검사는 E16을 생성할 때 원 개발 분기의 두 번째 슬롯까지 동일 가중치로 채워 수행했다.
-- report.py는 검산된 원자료의 해시와 행 수를 확인해 완료 목록을 갱신한다. record.py는 로컬 W&B에 기록하고 읽어서 검증한다. notify.py는 기존에 연결한 채팅과 일치하는 경우에만 전송 장부를 통해 새 완료를 통지한다.
+- The first dimension of the raw arrays is stay, then switch. In the per-seed, per-split npz of each output directory, prob is the method × task switching probability. Discrete success and violation are computed first and then the expectation is taken. Ties are split evenly and random 25% gives each task 0.25.
+- ID and OOD are kept separate. XLand rule IDs and DarkPoint scenarios do not overlap with the development ones. Alchemy uses separate development and evaluation random numbers for the same rules, and in order OOD keeps the same axis frequencies as the evaluation random numbers.
+- In E13, both policies update their caches along the actual path. E14 puts the identical FM policy in the place of the second policy with aa_xland.py on a representative development seed and compares against the original evaluation arrays. The additional identity check of E15 was done when generating E16 by filling even the second slot of the original development branch with identical weights.
+- report.py checks the hashes and row counts of the verified raw data and updates the completion list. record.py logs to local W&B and verifies by reading back. notify.py notifies new completions through the delivery ledger only when it matches the previously bound chat.

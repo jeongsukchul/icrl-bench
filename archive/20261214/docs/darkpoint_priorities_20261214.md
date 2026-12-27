@@ -1,27 +1,27 @@
-# DarkPoint 실험 우선순위 · 2026-12-14
+# DarkPoint experiment priorities · 2026-12-14
 
-[논문 가설](icml2027_story.md) · [기존 평가](icml2027_curves.md). 실행 예약과 별개인 설계안이다. 우선 목표는 공개 관측과 z만 사용하는 Student에서 추론, 가설 유지, 행동 실행의 영향을 분리하는 것이다. Deep Sets와 다른 환경은 보류한다.
+[Paper hypothesis](icml2027_story.md) · [existing evaluation](icml2027_curves.md). This is a design proposal, separate from run scheduling. The first goal is to separate the effects of inference, hypothesis retention and action execution in a Student that uses only public observations and z. Deep Sets and other environments are on hold.
 
-## 1. 기존 z32 체크포인트로 진단
+## 1. Diagnosis with the existing z32 checkpoints
 
-- 기준은 strict FM Sample이다. 동일한 잡음 16개에서 먼저 인덱스를 고르고 하나만 적분하는 경로가 기존 16개 적분 후 선택과 일치하는지 공통 입력에서 확인한다. 기존 설정의 particles를 1로 바꾸는 것만으로는 구현되지 않는다.
-- (latent 재추론 간격, 잡음 인덱스 재선택 간격)을 (8,8), (1,8), (1,1), (1,에피소드)로 평가한다. 인덱스 난수는 과제·에피소드·갱신 시점별로 맞춘다. 물리 리셋 때 새 표본을 허용하고 과제 이력은 유지한다. (1,8)도 z가 이동할 수 있다.
-- 같은 Student에 학습 때와 같은 표준화를 거친 참 Teacher z와 과제 간 섞은 z를 넣는다. 입력 분포가 바뀌므로 이 평가는 민감도 진단이다. 참 z로 처음부터 학습한 Student를 별도로 비교해야 정책의 실행 능력을 판단할 수 있다.
-- 우선 완료된 시드로 검증하고, 유망한 간격은 해당 규칙으로 학습과 평가를 일치시켜 재확인한다. 시점별 z 이동, 동일 관측에서의 행동 변화, 최초 도달, 도달 후 재성공 기회를 기록한다.
+- The baseline is strict FM Sample. Check on common inputs that the path which first picks an index among the same 16 noises and integrates only that one matches the existing integrate-16-then-select. Changing particles to 1 in the existing config does not implement this by itself.
+- Evaluate (latent re-inference interval, noise index re-selection interval) at (8,8), (1,8), (1,1), (1,episode). Index random numbers are matched per task, episode and refresh time. A new sample is allowed at a physics reset, and the task history is kept. z can move under (1,8) too.
+- Feed the same Student the true Teacher z, standardized as in training, and z shuffled across tasks. The input distribution changes, so this evaluation is a sensitivity diagnostic. Judging the policy's execution ability requires a separate comparison with a Student trained from scratch on the true z.
+- Verify on the complete seeds first, and re-check promising intervals with training and evaluation matched to that rule. Record z movement over time, action change at the same observation, first reach, and chances to succeed again after reaching.
 
-## 2. 병렬로 진행할 대조 실험
+## 2. Control experiments to run in parallel
 
-- 통제 환경에서 같은 Teacher·가설·표본 수·갱신 주기로 M=1,2,4에 GMM과 정확한 이산 추출을 비교한다. 생존 후보가 하나가 되면 모두 정확한 코드를 쓰는 조건을 추가한다. GMM도 같은 이득을 내면 다중 가설의 가치에 초점을 둔다.
-- 일반 환경 Teacher는 z16을 먼저 학습해 z32와 같은 배치에서 검증한다. 위험도와 목표 도달이 유지되면 z8을 시험한다. Teacher가 바뀌면 해당 Teacher로 학습·검증용 z를 재생성하고 표준화 통계를 다시 구한다. PCA는 차원 선택의 참고 자료다.
+- In the controlled environment, compare GMM and exact discrete sampling at M=1,2,4 with the same Teacher, hypotheses, number of samples and refresh period. Add a condition where everything uses the exact code once a single candidate survives. If GMM gives the same gain, focus on the value of multiple hypotheses.
+- For the general-environment Teacher, train z16 first and verify it on the same placements as z32. If risk and goal reach hold, try z8. When the Teacher changes, regenerate the training and validation z with that Teacher and recompute the standardization statistics. PCA is a reference for choosing the dimension.
 
 ## 3. Masked Context FM
 
-- 첫 비교는 동일한 z32 Teacher·archive·분할·evidence·SCARED 입력·갱신 규칙으로 한다. 기존 Summary FM, 한 번 읽는 attention, Euler 16회마다 읽는 attention을 비교한다. 각 쿼리는 현재 공개 관측과 완료된 과거 전이만 볼 수 있다.
-- 미사용 과제에서 목표 최초 발견 전후를 분리해 posterior energy score, Teacher 행동 모방 오차, 실제 도달 및 wall time을 측정한다. 개선이 재현되면 Token Gaussian과 비교한다. 한 번 읽는 방식으로 충분하면 반복 attention의 추가 비용을 피한다.
-- 기존 controlled 입력에는 정확한 마스크가 있다. 이력에서 가설을 소거하는 능력은 일반 환경 및 마스크를 숨긴 별도 조건에서 검증한다.
+- The first comparison uses the same z32 Teacher, archive, split, evidence, SCARED input and refresh rule. Compare the existing Summary FM, attention read once, and attention read at each of the 16 Euler steps. Each query can see only the current public observation and complete past transitions.
+- On unused tasks, separately before and after the first discovery of the goal, measure posterior energy score, Teacher action imitation error, actual reach and wall time. If the improvement reproduces, compare with Token Gaussian. If reading once is enough, avoid the extra cost of repeated attention.
+- The existing controlled inputs have an exact mask. The ability to eliminate hypotheses from history is verified in the general environment and in a separate condition with the mask hidden.
 
-## 4. 장기 학습
+## 4. Long training
 
-기존 SCARED 전체 예산, strict Point·Gaussian·GMM·FM Sample, history+FM Sample을 우선 보존한다. h+z는 보조 비교다. 신규 30M 학습은 검증을 통과한 설정부터 시작한다. 총 전이 30M과 UTD 64를 맞추고, Teacher 준비 비용과 Student 전이를 별도 기록한다. 기존 Teacher·추정기를 공유한 Student 시드와 독립적인 전체 학습 시드를 구분한다.
+Keep the existing full-budget SCARED, strict Point·Gaussian·GMM·FM Sample, and history+FM Sample first. h+z is an auxiliary comparison. New 30M training starts from the settings that passed verification. Match 30M total transitions and UTD 64, and record the Teacher preparation cost and Student transitions separately. Distinguish Student seeds that share the existing Teacher and estimators from independent full-training seeds.
 
-기존 평가 seed 2026121001 및 분할별 32과제는 탐색용이다. 최종 비교에는 별도의 미사용 ID·OOD 과제 각 256개 이상과 독립 학습 3시드 이상을 권장한다. K=20, H=75, 과제 내 history 유지. k별 Return·Cost·위반율, 누적 Return·Cost, 누적 평균 Cost, 누적 초과 에피소드 비율을 기록한다. 제약을 만족하는 공통 범위에서 Return을 비교한다.
+The existing evaluation seed 2026121001 and 32 tasks per split are exploratory. For the final comparison, at least 256 separate unused tasks each for ID and OOD and at least 3 independent training seeds are recommended. K=20, H=75, history kept within a task. Record per-k Return, Cost and violation rate, cumulative Return and Cost, cumulative mean Cost, and the cumulative fraction of episodes over budget. Compare Return in the common range that satisfies the constraint.

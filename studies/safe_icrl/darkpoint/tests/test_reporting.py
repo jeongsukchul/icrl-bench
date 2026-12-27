@@ -38,18 +38,18 @@ class Reporting(unittest.TestCase):
              patch.object(deliver,'all_runs',return_value=entries):
             path=Path(td)/'reports/E04.md'
             deliver.render(state)
-            self.assertIn('검산 대기',path.read_text())
+            self.assertIn('Awaiting verification',path.read_text())
             state['student_files']=list(range(12))
             deliver.render(state)
             before=path.read_text()
-            self.assertIn('검산 완료',before)
-            self.assertIn('OOD 모든 회차',before)
+            self.assertIn('Verification complete',before)
+            self.assertIn('OOD all episodes',before)
             self.assertIn('Student Raw|20|',before)
             deliver.render(state)
             self.assertEqual(path.read_text(),before)
             entries[-1]=entries[-7]
             deliver.render(state)
-            self.assertIn('검산 대기',path.read_text())
+            self.assertIn('Awaiting verification',path.read_text())
 
 
 if __name__=='__main__':

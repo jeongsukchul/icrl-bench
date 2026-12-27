@@ -3,12 +3,12 @@ from shape_publish import package,report
 def publish():
     verify()
     assert set((ROOT/'raw').glob('E303-*.npz'))==set(paths())
-    description=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판단')[0].strip()
+    description=PLAN.read_text().split('## Data and rules')[1].split('## Judgment')[0].strip()
     data={}
     jobs=[]
     fallback=[]
-    curves=['# E303 · K2 전 회차 · 전 방법 [혼합 · 휴리스틱 포함]',description,'',
-        '|분할|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|위반율|',
+    curves=['# E303 · K2 all episodes · all methods [mixed · includes heuristic]',description,'',
+        '|Split|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Violation rate|',
         '|---|---|---|---|---|---|---|---|---|---|---|']
     for s,m in itertools.product(SEEDS,METHODS):
         rows=[{},{}]
@@ -49,7 +49,7 @@ def publish():
                             with np.load(D/f'calibration-{s}.npz') as c:
                                 bins=np.unique(c['actions'][:,:,1])
                                 empty=np.setdiff1d(np.arange(13),bins)
-                                fallback.append(f"- {sp} s{s} 미관측 칸 {empty.tolist()}, 제자리 대체 {np.isin(a[mask,1],empty).sum()}/{mask.sum()}")
+                                fallback.append(f"- {sp} s{s} unobserved cells {empty.tolist()}, in-place substitution {np.isin(a[mask,1],empty).sum()}/{mask.sum()}")
                 data[s,m,sp]=(100*succ,total)
                 for k in range(2):
                     h=active[:,k]
@@ -66,8 +66,8 @@ def publish():
         jobs.append((md,records))
     def arr(sp,m,i,k=1):return np.stack([data[s,m,sp][i][:,k] for s in SEEDS])
     entries={}
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E303 · 대응 차이 · 전 방법 [혼합 · 휴리스틱 포함]',description,'','|분할|대조|지표|평균|95% 구간|52 / 53 / 54|평균 Cost|위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at 1 episode %|Success rate within 2 episodes %|Cumulative Return|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E303 · Paired differences · all methods [mixed · includes heuristic]',description,'','|Split|Contrast|Metric|Mean|95% interval|52 / 53 / 54|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|---|']
     ix={t:np.random.default_rng(2026750303+j).integers(256,size=(10000,256)) for j,t in enumerate(SPLITS)}
     for sp in (*SPLITS,'Mix'):
         weights={'ID':.75,'OOD':.25} if sp=='Mix' else {sp:1.}
@@ -86,14 +86,14 @@ def publish():
     def gap(m,sp='Mix'):return entries[sp+'/Guided-'+m+'/success_pp']
     g=gap('TrainShift')
     ok=g['mean']>=5 and g['lo']>0 and min(g['seeds'])>0 and min(gap('TrainShift',t)['mean'] for t in SPLITS)>0 and min(gap(m)['lo'] for m in ('Joint','Outward'))>0
-    verdict='추가 가치 후보 · 독립 과제 전이 검토' if ok else '미달 · 5%p 실용 크기 미달' if g['hi']<5 else '보류 · 관측 보정의 추가 가치 기준 미충족'
-    lines=['# E303 · Push Bar 독립 세계에서 관측 보정과 고정 이동 비교','',verdict,'',
-        '혼합 2회 내 성공률 Guided−TrainShift가 주대조다. 개별 시도는 시도자 기준이며 누적값은 전체 기준이다. [전 회차](E303/episodes.md) · [모든 대응 차이](E303/contrasts.md)','',
-        description,'','전 방법 [혼합 · 휴리스틱 포함]','',*table,'','고정 학습 시드 평균 뒤 각 층에서 세계 대응 재표집 1만 회. 혼합 2회 내 성공률 차이와 95% 구간.']
+    verdict='added-value candidate · review independent task transfer' if ok else 'not met · below the 5%p practical size' if g['hi']<5 else 'on hold · added-value criterion for observation correction not met'
+    lines=['# E303 · Push Bar observation correction versus fixed shift in independent worlds','',verdict,'',
+        'The primary contrast is Guided−TrainShift on the mixed success rate within 2 episodes. Individual attempts are relative to attempters and cumulative values to all. [All episodes](E303/episodes.md) · [All paired differences](E303/contrasts.md)','',
+        description,'','All methods [mixed · includes heuristic]','',*table,'','After averaging over fixed training seeds, 10,000 paired world resamples in each stratum. Difference in mixed success rate within 2 episodes and 95% interval.']
     for m in METHODS[:-1]:
         v=gap(m)
         lines.append(f"- Guided−{m} {v['mean']:+.3f}%p [{v['lo']:+.3f}, {v['hi']:+.3f}]")
-    lines.extend(['','[휴리스틱] TrainShift 훈련 빈칸 대체 내역',*fallback,'','로컬 W&B eval의 ID·OOD/cumulative_success 및 cumulative_return.'])
+    lines.extend(['','[heuristic] TrainShift substitutions for empty training cells',*fallback,'','ID·OOD/cumulative_success and cumulative_return of the local W&B eval.'])
     write(D/'statistics.json',**entries)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')

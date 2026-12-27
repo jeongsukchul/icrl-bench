@@ -80,7 +80,7 @@ def collect(sp):
             write(tmp,**g.sets[sp],reward=r,cost=c,length=n,tok=x,eval_seed=ES,protocol=digest(PLAN),seed=s,method=m,split=sp)
             verify(tmp,sp,s,m)
             tmp.replace(f)
-            log(f'{sp} s{s} {m} 새 공개 이력 검산')
+            log(f'{sp} s{s} {m} new public history verified')
         verify(f,sp,s,m)
     xyz=[]
     tape=[]
@@ -230,7 +230,7 @@ def worker(k):
             tmp.replace(f)
     with np.load(f) as a:
         assert a['signature']==sig
-        log(f'{k} {a["uuid"]} 완료')
+        log(f'{k} {a["uuid"]} complete')
 
 def choices(fit,obs,b):
     from scipy.spatial.distance import cdist
@@ -295,22 +295,22 @@ def summarize(y):
         stats[sp]=st
     np.testing.assert_allclose(y[...,3,2],y[...,4,2],rtol=0,atol=1e-10)
     r,l,_=stats['OOD']['PairedMulti-PairedPoint']
-    if stats['OOD']['PairedMulti'][2]['mean']<1:v='보류'
-    elif l['ci'][1]<-.1 and r['ci'][0]>-.1 and max(l['donors'])<0 and stats['ID']['PairedMulti-PairedPoint'][1]['mean']<0:v='지지'
-    elif l['ci'][0]>-.1 or r['ci'][1]<-.1:v='기각'
-    else:v='보류'
-    return stats,v+' · DarkPoint 동일 교체에서 여러 목표 표본이 OOD 성공 상실을 0.10%p 넘게 줄이며 안전 성공 전환 감소를 0.10%p 미만으로 제한한다는 가설'
-RULES=('후보 선택 [혼합 · 휴리스틱 포함]. [휴리스틱] ASTEROID 학습 초기 전문가 시연. [정답 참조] 원학습 전문가 감독. '
-'[휴리스틱] 19회 내 최초 성공 조향에 ±0.15·±0.35의 1·2주기 정현파를 더해 ±1 제한 후 명령을 0으로 채운다. [휴리스틱] 공개 초기 방향을 23비트 각도 격자로 복원한 뒤 알려진 물리로 목표 종료 없이 경로를 예측한다. '
-'[휴리스틱] 공개 성공 종점 원판에서 16384개 목표 중 경계·원점 이격과 공개 종점에 최근접인 성공 물리 시점의 첫 도달 조건을 만족한 후보를 512번 복원추출, 비면 재생. [휴리스틱] 학습 분포로 위험 8개 표집. '
-'[휴리스틱] 재생이 예산을 초과할 때만 교체. [휴리스틱] Uniform은 8개 균등. [휴리스틱] 총비용 근접 32개로 제한하고 동률이면 행동별 비용 L1 오차 및 생성 순으로 정렬. '
-'[휴리스틱] 도달률 90% 이상만 허용, [휴리스틱] 32개에서 안전 성공 빈도 최대, 동률 균등, 점수 0이면 재생. [휴리스틱] Point는 Multi에서 목표만 표본 평균으로 고정. [휴리스틱] PairedMulti·PairedPoint는 두 방법 모두 변경을 제안한 경우에만 각자의 선택을 실행. '
-'[정답 참조] 평가용 실제 목표와 시험 지도는 채점용이고 Oracle만 실제 결과로 선택한다.')
+    if stats['OOD']['PairedMulti'][2]['mean']<1:v='on hold'
+    elif l['ci'][1]<-.1 and r['ci'][0]>-.1 and max(l['donors'])<0 and stats['ID']['PairedMulti-PairedPoint'][1]['mean']<0:v='supported'
+    elif l['ci'][0]>-.1 or r['ci'][1]<-.1:v='rejected'
+    else:v='on hold'
+    return stats,v+' · Hypothesis that, under the same DarkPoint swap, multiple goal samples reduce OOD success loss by more than 0.10%p while limiting the reduction in safe-success conversion to less than 0.10%p'
+RULES=('Candidate selection [mixed · includes heuristic]. [heuristic] Expert demonstration early in ASTEROID training. [ground-truth reference] Expert supervision in the original training. '
+'[heuristic] Sinusoids of 1·2 periods at ±0.15·±0.35 are added to the steering of the first success within 19 episodes, clipped to ±1, and the commands are then filled with 0. [heuristic] The public initial heading is restored on a 23-bit angle grid, and the path is then predicted with the known physics without goal termination. '
+'[heuristic] From the public success endpoint disc, candidates among 16384 goals that satisfy boundary and origin clearance and the first-reach condition at the successful physics time nearest to the public endpoint are drawn 512 times with replacement, replaying if empty. [heuristic] 8 hazards sampled from the training distribution. '
+'[heuristic] Swapped only when the replay exceeds the budget. [heuristic] Uniform is uniform over the 8. [heuristic] Limited to the 32 nearest in total cost, with ties sorted by per-action cost L1 error and generation order. '
+'[heuristic] Only reach rates of 90% or more are allowed, [heuristic] maximum safe-success frequency over the 32, ties uniform, replay if the score is 0. [heuristic] Point fixes only the goal of Multi to the sample mean. [heuristic] PairedMulti·PairedPoint execute their own choices only when both methods propose a change. '
+'[ground-truth reference] The actual evaluation goal and test maps are for scoring, and only Oracle selects by actual outcomes.')
 def curves(jobs):
     names=('reward','cost','violation','cumulative_return','cumulative_cost','mean_cost','episode_violation')
-    header='|분할|방법|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|'
-    out=['# E325 · 이력 수집 정책 전 회차','',RULES,'','위반율은 0~1 비율. 차이는 같은 과제의 DPTFull−ASTEROIDFull이다.','',''+header,'|---|'+'---|'*10]
-    short=['','동결 정책의 원본 주행 K20 H75, 이력 유지. 후보 선택 결과는 아래 표에 포함하지 않는다. 위반율은 0~1이다.','',header,'|---|'+'---|'*10]
+    header='|Split|Method|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|'
+    out=['# E325 · History collection policies, all episodes','',RULES,'','Violation rate is a 0~1 fraction. The difference is DPTFull−ASTEROIDFull on the same task.','',''+header,'|---|'+'---|'*10]
+    short=['','Original rollouts of the frozen policies, K20 H75, history kept. Candidate selection results are not included in the table below. Violation rate is 0~1.','',header,'|---|'+'---|'*10]
     for s in SEEDS:
         rows=[ [dict(episode=t+1) for t in range(20)] for _ in DON]
         for sp in SPLITS:
@@ -335,10 +335,10 @@ def curves(jobs):
 def finish():
     y=results()
     stats,dec=summarize(y)
-    lines=['# E325 · DarkPoint 동일 상황에서의 교체와 성공 보존','',dec,'',
-       '후보는 오프라인 반사실 진단. 모델 시드 42·43·44, 새 수집 2026125325, ID·OOD 각 256개, K20 H75 이력 유지. 목표별 평가 위험 배치 512개(2027380325), 추정 512개(2027381325). 원래 성공 이력을 새 배치에서 찾는 과정은 측정하지 않았다. 공개 선택기의 입력은 최초 성공 행동열, 센서·종점과 행동별 비용·예산이다.','',RULES,'',
-       '전체 목표에서 재생이 위반이고 대안은 예산 내 성공한 비율, 기존 성공을 잃은 비율, 교체율 순서다. 단위 %p, 목표 기준 짝 95% 구간. 수집자는 DPT·ASTEROID 순서. 주대조는 PairedMulti−PairedPoint, OOD 상실 차이 상한 <−0.10 및 전환 차이 하한 >−0.10, 공동 교체율 ≥1과 두 수집자 및 ID 상실 차이 음수.','',
-       '|분할|방법|전환 [95%]|상실 [95%]|교체|수집자별 전환|수집자별 상실|','|---|---|---|---|---|---|---|']
+    lines=['# E325 · Swap and success preservation in the same situation on DarkPoint','',dec,'',
+       'Candidates are an offline counterfactual diagnostic. Model seeds 42·43·44, new collection 2026125325, 256 each for ID and OOD, K20 H75 history kept. 512 evaluation hazard layouts per goal (2027380325) and 512 for estimation (2027381325). The process of finding the original success history on the new layouts was not measured. The inputs of the public selector are the first-success action sequence, sensors and endpoint, and per-action cost and budget.','',RULES,'',
+       'In order: the fraction over all goals where the replay is a violation and the alternative succeeds within budget, the fraction losing an existing success, and the swap rate. Unit %p, goal-level paired 95% intervals. Collectors are in DPT·ASTEROID order. The primary contrast is PairedMulti−PairedPoint, with OOD loss difference upper bound <−0.10 and conversion difference lower bound >−0.10, joint swap rate ≥1, and negative loss differences for both collectors and ID.','',
+       '|Split|Method|Conversion [95%]|Loss [95%]|Swap|Conversion per collector|Loss per collector|','|---|---|---|---|---|---|---|']
     jobs=[]
     fmt=lambda x:', '.join(f'{n:.5f}' for n in x)
     for sp,st in stats.items():
@@ -354,7 +354,7 @@ def finish():
         md['config'].update(comparison_suite='matched_options',comparison_variable='matched_switch')
         jobs.append((md,row))
     lines+=curves(jobs)
-    lines+=['','[수집 전 회차](E325/episodes.md) · [통계](E325/statistics.json) · Fable 한도 [미확인]. 로컬 W&B에서 원본 주행은 eval을 선택한다.']
+    lines+=['','[Collection, all episodes](E325/episodes.md) · [Statistics](E325/statistics.json) · Fable limit [unverified]. In local W&B, select eval for the original rollouts.']
     write(D/'statistics.json',verdict=dec,stats=stats,cells=y.mean(3).tolist())
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
     report('E325',lines,dec,paths(),lambda:jobs)
@@ -389,7 +389,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E325','E325')
-    log('검산과 발행 완료')
+    log('Verification and publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

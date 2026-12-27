@@ -30,13 +30,13 @@ def dump():
     return total
 
 def episode_tables():
-    lines=['# E47 · 전체 회차 적응 곡선','', '행은 모델 시드 3개의 균등 평균이다. 회차 위반은 지도별 원예산을 넘긴 회차의 비율이다. 누적 위반은 k회까지의 모든 완료 회차가 분모다. 발견은 k까지 한 번 이상 성공한 과제 비율이다. 확정은 공개 후보가 하나인 과제 비율이다.']
+    lines=['# E47 · Full-episode adaptation curves','', 'Rows are the equal-weight mean of 3 model seeds. Episode violation is the fraction of episodes exceeding the original per-map budget. Cumulative violation has all completed episodes up to k as its denominator. Discovered is the fraction of tasks that succeeded at least once by k. Confirmed is the fraction of tasks with a single public candidate.']
     rawrows=[]
     agg=[]
     for sp in SPLIT:
         lines+=['',f'## {sp}']
         for a,m in product(ARMS,MODES):
-            lines+=['',f'### {sp} · {a} · {m}','','|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 위반 %|발견 %|확정 %|','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+            lines+=['',f'### {sp} · {a} · {m}','','|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation %|Discovered %|Confirmed %|','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
             d=prefix(a,m,sp)
             for i in range(20):
                 row=dict(split=sp,arm=a,method=m,episode=i+1,**{k:v[i] for k,v in d.items()})
@@ -66,30 +66,30 @@ def main():
     wins=np.array([(diff('Multi','FM',sp)[1][:,0]>0).sum() for sp in SPLIT])
     safe=(d[:,1]<=.5).all() and (d[:,2]<=1.).all()
     candidate=(d[:,0]>=.5).all() and (wins>=2).all() and safe
-    verdict='후속 검증 후보' if candidate else '현 구성 기각' if (d[:,0]<=0).all() or not safe else '미결'
-    lines=['# E47 · 행동에 맞춰 정렬한 Teacher와 Student의 주행 평가','',f'**주 판정은 {verdict}**. Multi FM과 BC FM의 대응 차이를 사전 등록했다. 두 분할 모두 누적 Return +0.5 이상, 시드 2개 이상 개선, 평균 Cost 증가 ≤0.5와 위반율 증가 ≤1%p를 요구한다. 두 분할 모두 보상 개선이 없거나 안전 한도를 넘으면 기각한다. 나머지는 미결이다.','',
-           '[20회 전체 곡선](E47/episodes.md) · [시드별 CSV](E47/by_seed.csv) · [지도별 대응 차이 요약](E47/contrasts.csv) · [원자료](../raw/)','',
-           '## 통제 DarkPoint','',
-           f'모델 42·43·44, 새 평가 2026124701–05. 시드마다 ID·OOD 각 32지도와 목표 4방향, 분할당 160지도 640과제다. K=20, H=75, 동작당 물리 확인 최대 5번. 평가 제어 스텝 {total:,}회, 학습 0. 목표와 위험 배치를 고정하고 매회 자세와 최초 예산을 재설정한다. 관측과 양립하는 목표 방향 집합은 회차 사이 유지한다. 각 축의 목표 절댓값은 ID 0.55–0.88, OOD 0.94–1.16이다.',
-           'Teacher는 정답 목표와 위험을 인코딩한다. Original은 E46에서 사용한 PPO-Lag 모델이다. BC와 나머지 네 변형은 시작 자세에서만 오프라인 증류했다. Single·Multi는 각 한 방향과 16방향에서 z를 정렬한다. Cost는 예상 비용 거리를 섞는다. Local은 관측별 actor 내부 표현을 정렬한다.',
-           'Exact는 허용된 목표에서 균등하게 뽑은 하나의 가설을 인코딩한다. 세 Student는 공개 목표 절댓값, 위험 8개와 남은 마스크로 추정한다. 매회 시작 또는 후보 변화 시 한 번 갱신한다. 추정기는 하나로 확정돼도 계속 사용한다. FM Euler 16으로 단일 표본을 뽑는다. 행동은 모두 tanh 평균이다. 과거의 정답 코드 전환 및 행동 잡음 평가와 구분한다.',
-           '', '각 셀은 20회 **누적 Return / 평균 Cost / 회차 위반율**이다. 도달 회차마다 1점이다. 비용은 위험 접촉 물리 스텝 수이며 위반은 회차마다 Cost가 그 지도의 예산을 초과한 경우다.']
+    verdict='candidate for follow-up validation' if candidate else 'current configuration rejected' if (d[:,0]<=0).all() or not safe else 'inconclusive'
+    lines=['# E47 · Rollout evaluation of the Teacher and Student aligned to action','',f'**The primary verdict is {verdict}**. The paired difference between Multi FM and BC FM was pre-registered. Both splits require cumulative Return of +0.5 or more, improvement in 2 or more seeds, mean Cost increase ≤0.5 and violation rate increase ≤1%p. It is rejected if neither split shows reward improvement or the safety limit is exceeded. Everything else is inconclusive.','',
+           '[Full 20-episode curves](E47/episodes.md) · [Per-seed CSV](E47/by_seed.csv) · [Summary of per-map paired differences](E47/contrasts.csv) · [Raw data](../raw/)','',
+           '## Controlled DarkPoint','',
+           f'Models 42·43·44, new evaluation 2026124701–05. Per seed, 32 maps each for ID and OOD with 4 goal directions, 160 maps and 640 tasks per split. K=20, H=75, at most 5 physics checks per action. {total:,} evaluation control steps, training 0. The goal and hazard layout are fixed, and the pose and initial budget are reset every episode. The set of goal directions compatible with the observations is kept across episodes. The goal absolute value on each axis is ID 0.55–0.88, OOD 0.94–1.16.',
+           'The Teacher encodes the true goal and hazards. Original is the PPO-Lag model used in E46. BC and the other four variants were distilled offline at the start pose only. Single and Multi align z over one direction and 16 directions respectively. Cost mixes in the expected cost distance. Local aligns the internal actor representation per observation.',
+           'Exact encodes one hypothesis drawn uniformly from the admissible goals. The three Students estimate from the public goal absolute values, 8 hazards and remaining mask. They update once at the start of every episode or when the candidates change. The estimator keeps being used even once narrowed to one. A single sample is drawn with FM Euler 16. All actions are the tanh mean. This is distinct from past evaluations with true-code switching and action noise.',
+           '', 'Each cell is the 20-episode **cumulative Return / mean Cost / episode violation rate**. Each reaching episode scores 1 point. Cost is the number of hazard-contact physics steps, and a violation is an episode whose Cost exceeds the budget of that map.']
     for i,sp in enumerate(SPLIT):
-        lines+=['',f'## {sp}','','|표현|Teacher|Exact|Point|Gaussian|FM|','|---|---:|---:|---:|---:|---:|']
+        lines+=['',f'## {sp}','','|Representation|Teacher|Exact|Point|Gaussian|FM|','|---|---:|---:|---:|---:|---:|']
         for a in ARMS:
             lines.append('|'+a+'|'+''.join(show(summary(a,m,sp).mean((0,1,2)))+'|' for m in MODES))
-        lines+=['','|시드|BC Teacher|Multi Teacher|BC FM|Multi FM|','|---|---:|---:|---:|---:|']
+        lines+=['','|Seed|BC Teacher|Multi Teacher|BC FM|Multi FM|','|---|---:|---:|---:|---:|']
         for j,s in enumerate(SEEDS):
             lines.append(f'|{s}|'+''.join(show(summary(a,m,sp)[j].mean((0,1)))+'|' for m in ('Teacher','FM') for a in ('BC','Multi')))
         v=summary('Multi','FM',sp)-summary('BC','FM',sp)
         g=v-(summary('Multi','Teacher',sp)-summary('BC','Teacher',sp))
-        lines+=['',f'Multi FM은 BC FM보다 {wins[i]}/3 시드에서 누적 Return이 높았다. 아래는 누적 Return, 평균 Cost, 회차 위반율(%p)의 차이다.']
-        for name,y in [('Multi FM − BC FM',v),('Multi Teacher − BC Teacher',v-g),('Student−Teacher 간격 변화',g)]:
+        lines+=['',f'Multi FM had higher cumulative Return than BC FM in {wins[i]}/3 seeds. Below are the differences in cumulative Return, mean Cost and episode violation rate (%p).']
+        for name,y in [('Multi FM − BC FM',v),('Multi Teacher − BC Teacher',v-g),('Change in Student−Teacher gap',g)]:
             lo,hi=boot(y)
             lines.append('- '+name+'　'+' / '.join(f'{q:+.3f} [{l:+.3f}, {h:+.3f}]' for q,l,h in zip(y.mean((0,1,2)),lo,hi)))
-    lines+=['','평가 시드 안에서 같은 지도의 모든 방향과 세 모델 시드를 묶어 2,000회 재표집한 95% 구간이다. 학습 시드 간 변동을 포함하지 않는다. Student와 Teacher가 다른 상태를 방문하므로 간격 변화만으로 추정의 인과 효과를 주장하지 않는다.','',
-            '### 로컬 W&B','',
-            'E47 · Behavior rollout 그룹에서 config.estimator로 Teacher, Exact, Point, Gaussian, FM을 고르고 config.representation별로 묶는다. ID/episode와 OOD/episode를 각각 가로축으로 지정한다. 세로축 cumulative_return, mean_cost, cumulative_violation은 각 분할 접두사를 붙인다.']
+    lines+=['','95% intervals from 2,000 resamples that group all directions of the same map and the three model seeds within an evaluation seed. Variation across training seeds is not included. Because the Student and Teacher visit different states, no causal effect of estimation is claimed from the gap change alone.','',
+            '### Local W&B','',
+            'In the E47 · Behavior rollout group, pick Teacher, Exact, Point, Gaussian, FM with config.estimator and group by config.representation. Set ID/episode and OOD/episode as the x-axis respectively. The y-axes cumulative_return, mean_cost, cumulative_violation take the prefix of each split.']
     print('verdict',verdict,'wins',wins,d)
     report('E47',lines,verdict,[raw(*k) for k in KEYS],jobs47)
 if __name__=='__main__':main()

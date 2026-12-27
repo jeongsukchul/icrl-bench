@@ -7,8 +7,8 @@ def probe_report(entry,save):
     i=145
     stats,jobs,paths,common={},[],[],{}
     sets=('Train',*SPLITS)
-    ep=['|자료|방법|시드|회차|통로 n|통로 모순 %|목표 n|목표 모순 %|범위 밖 %|','|'+'---|'*9]
-    seeds=['|자료|방법|시드|통로 n|통로 모순 %|목표 n|목표 모순 %|범위 밖 %|가림 수 일치 y n|해당 모순 %|','|'+'---|'*10]
+    ep=['|Data|Method|Seed|Episode|Corridor n|Corridor contradiction %|Goal n|Goal contradiction %|Out of range %|','|'+'---|'*9]
+    seeds=['|Data|Method|Seed|Corridor n|Corridor contradiction %|Goal n|Goal contradiction %|Out of range %|Mask-count matched y n|Its contradiction %|','|'+'---|'*10]
     def rate(a,keep):
         return float(a[keep].mean()) if keep.any() else None
     def fmt(x):return '—' if x is None or not np.isfinite(x) else f'{x:.3f}'
@@ -44,18 +44,18 @@ def probe_report(entry,save):
     def val(sp,m):return np.stack([stats[sp,m,s] for s in SEEDS])
     def signed(x):return f'{x:+.3f}' if np.isfinite(x) else '—'
     main=(val('OOD','FullFM')-val('OOD','EmptyFM'))[:,1]
-    decision='이력 활용 신호' if main.mean()<=-5 and max(main)<0 else '개선 미관측' if main.mean()>=0 else '보류'
-    lines=[f'주 비교 OOD FM 목표 y 모순율 Full−Empty {main.mean():+.3f}%p. 시드별 '+', '.join(f'{x:+.3f}' for x in main)+'%p. 평균 −5%p 이하이고 모두 음수이면 활용 신호, 평균 0 이상이면 개선 미관측이다.',
-           '오프라인 진단. E130 Train 384지도와 E147 Original ID/OOD에서 시드당 각 256지도를 사용했다. 네 추정기가 동일한 이력을 읽는다. 예측 분포당 256표본, Point는 1개다.',
-           '첫 성공 전 해당 축이 일부 배제된 미확정 회차만 집계했다. y 모순은 원 범위 이탈을 포함한다. 각 시드에서 회차를 합산한 뒤 시드 평균이다. 낮을수록 좋다.',
-           'Full 전체, Empty 빈 접두, Drop 정보가 있는 실패 회차 제거. Match는 같은 수의 다른 실패 회차를 제거할 수 있는 부분집합만 표시한다. Drop과 Match의 직접 차이는 같은 부분집합에서만 계산한다. 전이 길이는 다를 수 있다.',
-           'W&B에서 자료별 episode와 gate_invalid_pct, goal_invalid_pct, out_of_range_pct를 비교한다. 기회가 없는 회차는 결측 처리했다.','',
-           '|자료|추정기|통로 Full−Empty %p|y Full−Empty %p|y Drop−Match %p|통로 Drop−Match %p|','|'+'---|'*6]
+    decision='history-use signal' if main.mean()<=-5 and max(main)<0 else 'no improvement observed' if main.mean()>=0 else 'on hold'
+    lines=[f'Primary comparison OOD FM goal y contradiction rate Full−Empty {main.mean():+.3f}%p. Per seed '+', '.join(f'{x:+.3f}' for x in main)+'%p. A mean of −5%p or less with all negative is a use signal, and a mean of 0 or more is no improvement observed.',
+           'Offline diagnostic. 384 E130 Train maps and, per seed, 256 maps each from E147 Original ID/OOD were used. The four estimators read the same history. 256 samples per predictive distribution, 1 for Point.',
+           'Only undetermined episodes before the first success in which that axis is partly excluded are counted. The y contradiction includes leaving the original range. Episodes are summed within each seed and then averaged over seeds. Lower is better.',
+           'Full is everything, Empty the empty prefix, and Drop removes the informative failed episodes. Match shows only the subset where the same number of other failed episodes can be removed. The direct Drop−Match difference is computed only on the same subset. Transition lengths can differ.',
+           'In W&B compare gate_invalid_pct, goal_invalid_pct, out_of_range_pct against episode per data set. Episodes without opportunities are treated as missing.','',
+           '|Data|Estimator|Corridor Full−Empty %p|y Full−Empty %p|y Drop−Match %p|Corridor Drop−Match %p|','|'+'---|'*6]
     for sp,h in product(sets,HEADS):
         diff=(val(sp,'Full'+h)-val(sp,'Empty'+h)).mean(0)
         mask=(val(sp,'Drop'+h)-val(sp,'Match'+h)).mean(0)
         lines.append(f'|{sp}|{h}|{diff[0]:+.3f}|{diff[1]:+.3f}|{signed(mask[3])}|{signed(mask[4])}|')
-    lines+=['','|자료|방법|통로 모순 %|y 모순 %|범위 밖 %|','|'+'---|'*5]
+    lines+=['','|Data|Method|Corridor contradiction %|y contradiction %|Out of range %|','|'+'---|'*5]
     for sp,m in product(sets,METHODS[i]):
         v=val(sp,m).mean(0)
         lines.append(f'|{sp}|{m}|{fmt(v[0])}|{fmt(v[1])}|{fmt(v[2])}|')

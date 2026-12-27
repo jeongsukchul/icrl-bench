@@ -100,6 +100,6 @@ verify()
 models={m:frozen(m) for m in FITS}
 original=read(src.D/'check.json')['sha256']
 for t in ES:evaluate(src.D,t,t,2027040306)
-log(f's{SEED} E306 18개 선택과 저장 표본 일치')
+log(f's{SEED} E306 18 selections match the stored samples')
 for sp,(h,u) in COND.items():evaluate(D,h,u,2027190312)
-log(f's{SEED} 4개 조건 완료')
+log(f's{SEED} 4 conditions complete')

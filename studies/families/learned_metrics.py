@@ -7,7 +7,7 @@ def training_entry(s):
     info=json.loads(path.with_suffix('.json').read_text())
     assert digest(path)==info['sha'] and info['protocol']==digest(PLAN)
     rows=info['rows']
-    m,_=package('E153','HiddenRoute 학습 교정','Matched','FitEvidence',s,rows,
+    m,_=package('E153','HiddenRoute learned calibration','Matched','FitEvidence',s,rows,
                 environment='HiddenRoute',protocol_sha=digest(PLAN),eval_seed=ES)
     m['job_type']='train'
     m['config'].update(comparison_suite='Matched-E153',comparison_variable='allocation',
@@ -17,19 +17,19 @@ def training_entry(s):
 
 def diagnostics():
     assert E==153
-    lines=['# E153 관측 결과 학습과 사후 진단','',
-        '검증 48개 지도는 교정기 활성화 축을 선택하는 데 썼다. BCE가 작을수록 좋다. 시드별 학습 336개 지도, 4000 × 1024 전이 복원 추출.','',
-        '|시드|학습 전이|비용 양성 %|보상 양성 %|통로·목표가 예측한 신호|검증 BCE|코드 교환 BCE|',
+    lines=['# E153 training on observed outcomes and post-hoc diagnostics','',
+        'The 48 validation maps were used to select the activation axis of the calibrator. Smaller BCE is better. 336 training maps per seed, 4000 × 1024 transitions drawn with replacement.','',
+        '|Seed|Training transitions|Cost positive %|Reward positive %|Signal predicted by corridor·goal|Validation BCE|Code-swap BCE|',
         '|---|---|---|---|---|---|---|']
     for s in SEEDS:
         data=json.loads((modeldir(E,s)/'validation.json').read_text())
         assert data['source']==digest(modeldir(130,s)/'attempts.npz')
         a,b=[np.array(data[k])[np.arange(2),data['order']].mean() for k in ['validation','shuffled']]
         g,y=data['train_rate']
-        fields='비용·보상' if data['order']==[0,1] else '보상·비용'
+        fields='cost·reward' if data['order']==[0,1] else 'reward·cost'
         lines.append(f"|{s}|{data['transitions']}|{100*g:.4f}|{100*y:.4f}|{fields}|{a:.6f}|{b:.6f}|")
-    lines+=['','진단은 시드 전체의 적격 이력 수로 가중한다. 주 판정의 지도 균등 평균과 구분한다. 전체는 k≥2다. 세 확률 추정기와 8개 후보를 함께 집계했다. 정밀도·재현율은 수기 판정과 비교한다. 오탐은 실제 코드가 모순으로 판정된 이력 비율이다. 마지막 열은 통로가 확인된 이력의 후보 중 통로가 변경된 비율이다. 분모가 없으면 —로 표시한다.','',
-        '|분할|회차|축|이력|표시 %|순열 가변 %|정밀도 %|재현율 %|실제 코드 오탐 %|대체 실패 %|확인 통로 변경 %|',
+    lines+=['','Diagnostics are weighted by the number of eligible histories over all seeds. This is distinct from the map-uniform mean of the primary verdict. All is k≥2. The three probabilistic estimators and 8 candidates are aggregated together. Precision and recall are compared against the hand-written verdict. False alarm is the fraction of histories where the actual code was judged contradictory. The last column is the fraction of candidates with a changed corridor among histories where the corridor was confirmed. — is shown when there is no denominator.','',
+        '|Split|Episode|Axis|Histories|Flagged %|Permutation-variable %|Precision %|Recall %|Actual-code false alarm %|Replacement failure %|Confirmed corridor changed %|',
         '|---|---|---|---|---|---|---|---|---|---|---|']
     def pct(x,n):
         return f'{100*x/n:.3f}' if n else '—'
@@ -47,7 +47,7 @@ def diagnostics():
         assert np.array_equal(d['bad'],flag&d['possible'])
         for i in (0,*range(1,21)):
             sel=(d['k']==i if i else d['k']>1)
-            for a,name in enumerate(('통로','목표')):
+            for a,name in enumerate(('corridor','goal')):
                 sig=flag[sel,...,a]
                 rule=d['rule'][sel,...,a]
                 edit=d['bad'][sel,...,a]
@@ -57,5 +57,5 @@ def diagnostics():
                 vals=[pct(sig.sum(),sig.size),pct(mix.sum(),mix.size),pct(tp,sig.sum()),pct(tp,rule.sum()),
                       pct((d['truth_score'][sel,a]>.5).sum(),sel.sum()),pct(d['fallback'][sel,a].sum(),sel.sum()),
                       pct(kn.sum(),kn.size) if a==0 else '—']
-                lines.append(f"|{sp}|{i or '전체'}|{name}|{sel.sum()}|"+'|'.join(vals)+'|')
+                lines.append(f"|{sp}|{i or 'All'}|{name}|{sel.sum()}|"+'|'.join(vals)+'|')
     (out(E)/'diagnostics.md').write_text('\n'.join(lines)+'\n')

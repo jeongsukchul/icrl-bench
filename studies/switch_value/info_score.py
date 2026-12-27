@@ -82,7 +82,7 @@ def main():
     main=[x for x in cons if x['baseline'] in ['random25','reward25']]
     ok=all((x['low']>0 and all(x[f's{s}']>0 for s in SEEDS)) if x['split']=='OOD' else x['delta']>=0 for x in main)
     bad=any(x['high']<0 and all(x[f's{s}']<0 for s in SEEDS) for x in main if x['split']=='OOD')
-    verdict='지지' if ok else '기각' if bad else '보류'
+    verdict='supported' if ok else 'rejected' if bad else 'on hold'
     for name,rows in [('curves',curves),('summary',summary),('contrasts',cons),('overlap',overlaps)]:
         csvfile(folder/f'{name}.csv',rows)
     (folder/'verified.json').write_text(json.dumps(dict(verdict=verdict,manifest=manifest),ensure_ascii=False,indent=2))

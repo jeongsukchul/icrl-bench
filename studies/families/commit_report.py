@@ -66,15 +66,15 @@ def interval(v,es):
 def decide(v,minimum,es,safe=True):
     score=np.nanmean(v,axis=1)
     lo,hi=interval(v,es)
-    if not safe:result='보류'
-    elif score.mean()>=minimum and lo>0 and (score>0).sum()>=2:result='후속 후보'
-    elif hi<minimum:result='실용 기각'
-    else:result='보류'
+    if not safe:result='on hold'
+    elif score.mean()>=minimum and lo>0 and (score>0).sum()>=2:result='follow-up candidate'
+    elif hi<minimum:result='practically rejected'
+    else:result='on hold'
     return result,f'{score.mean():+.3f} [{lo:+.3f}, {hi:+.3f}] · {(score>0).sum()}/3'
 
 def mechanism(lines):
-    lines+=['','## P0 · 첫 성공 바로 다음 회차만 비교','',
-            '같은 최초 성공 회차에 교환 상대가 있는 경우만 포함한다. 차이와 구간은 성공률 %p다. 분산 비는 첫 명령 두 축의 분산 합 비율이다. 경계는 코드 좌표의 ±1 질량이다.']
+    lines+=['','## P0 · Comparing only the episode right after the first success','',
+            'Only cases with a swap partner at the same first-success episode are included. Differences and intervals are success rate in %p. The variance ratio is the ratio of the summed variances of the two axes of the first command. The boundary is the ±1 mass of the code coordinates.']
     for sp in SPLITS:
         for a in ('FM','Gaussian'):
             data={key:[] for key in ('Hold','SwapHold','Base','SwapBase','OmitHold')}
@@ -107,9 +107,9 @@ def mechanism(lines):
             omit=np.subtract(data['Hold'],data['OmitHold'])
             ok=paired/eligible>=.8 and .8<=np.mean(ratio)<=1.25
             verdict,ci=decide(hold,3,2026122476,ok)
-            if verdict=='후속 후보' and decide(omit,3,2026122476)[0]!='후속 후보':verdict='보류(삭제 대조 미지지)'
-            lines+=['',f'{sp} {a} · {verdict} · Hold−SwapHold {ci}, Base−SwapBase {decide(fresh,3,2026122476)[1]}, 상호작용 {decide(hold-fresh,3,2026122476)[1]}, Hold−OmitHold {decide(omit,3,2026122476)[1]}',
-                    f'매칭 {paired}/{eligible}, 예산 절대차 {np.mean(gaps):.2f}, 분산 비 {np.mean(ratio):.3f}, 경계 질량 {np.mean(edges,0).round(4).tolist()}']
+            if verdict=='follow-up candidate' and decide(omit,3,2026122476)[0]!='follow-up candidate':verdict='on hold (omission contrast not supported)'
+            lines+=['',f'{sp} {a} · {verdict} · Hold−SwapHold {ci}, Base−SwapBase {decide(fresh,3,2026122476)[1]}, interaction {decide(hold-fresh,3,2026122476)[1]}, Hold−OmitHold {decide(omit,3,2026122476)[1]}',
+                    f'matched {paired}/{eligible}, absolute budget difference {np.mean(gaps):.2f}, variance ratio {np.mean(ratio):.3f}, boundary mass {np.mean(edges,0).round(4).tolist()}']
 def verify(e,s,m,sp):
     d=load(e,s,m,sp)
     base=load(e,42,'FMBase',sp)
@@ -132,19 +132,19 @@ def verify(e,s,m,sp):
 def build(e):
     check(e)
     title,n,k,h,es=TASKS[e]
-    lines=[f'# E{e} · {title} · 성공 이후 유지','',
-           f'42·43·44, 평가 {es}, ID·OOD 각각 공통 {n}과제, K={k}, H={h}. 회차 간 공개 이력 유지. 시드 균등 평균. 지도 단위 짝지은 95% 구간에 학습 시드 불확실성은 포함되지 않는다.',
-           f'[전 회차](E{e}/episodes.md) · [시드별](E{e}/seeds.csv) · [대조](E{e}/paired.csv) · [학습량](E{e}/training.csv) · [설계 보완](../../../../research/protocols/20261220_commitment_checks.md)']
-    lines+=[{76:'Mix 교란, 회차마다 예산 복원. 첫 성공 뒤 Hold는 초기 난수만 재사용, Z는 코드 고정, Replay는 명령 재생. Adaptive는 E68 ID로부터 학습했다. 다른 이력을 주입하면 잘못된 정보가 해로울 수 있다. DPT와 ASTEROID는 연속 평균 행동 MSE이며 사전 훈련과 이력 길이가 다르다.',
-             77:'미관측 목표 3개, K3. 비용·예산 없음. 직접 정책은 저수준 행동을 학습하고 계획 방식은 전용 제어기를 사용한다. 이 비교로 표현 효과를 분리할 수 없다.',
-             78:'통로 충돌 비용 1, 예산 0. 직접 정책은 이동 명령을 학습하고 계획 방식은 전용 제어기를 사용한다. 이 비교로 표현 효과를 분리할 수 없다.',
-             79:'E60·64의 동일한 평가 과제와 기존 대조군을 재사용한 개발 비교. 비용·예산 없음. Base는 스텝마다 재추출, Hold는 최초 성공 행동의 난수만 고정한다.'}[e]]
+    lines=[f'# E{e} · {title} · holding after success','',
+           f'42·43·44, evaluation {es}, {n} common tasks each for ID·OOD, K={k}, H={h}. Public history kept across episodes. Equal-weight mean over seeds. The map-level paired 95% interval does not include training-seed uncertainty.',
+           f'[All episodes](E{e}/episodes.md) · [By seed](E{e}/seeds.csv) · [Contrasts](E{e}/paired.csv) · [Training amount](E{e}/training.csv) · [Design supplement](../../../../research/protocols/20261220_commitment_checks.md)']
+    lines+=[{76:'Mix disturbance, budget restored every episode. After the first success, Hold reuses only the initial random numbers, Z fixes the code, and Replay replays the commands. Adaptive was trained from E68 ID. Injecting a different history can make wrong information harmful. DPT and ASTEROID use continuous mean-action MSE and differ in pretraining and history length.',
+             77:'3 unobserved goals, K3. No cost·budget. The direct policies learn low-level actions and the planning methods use a dedicated controller. This comparison cannot isolate the representation effect.',
+             78:'Corridor collision cost 1, budget 0. The direct policies learn movement commands and the planning methods use a dedicated controller. This comparison cannot isolate the representation effect.',
+             79:'A development comparison reusing the same evaluation tasks and existing controls of E60·64. No cost·budget. Base resamples every step, and Hold fixes only the random numbers of the first successful action.'}[e]]
     verdict=[]
-    episodes=['# 회차별 적응 곡선','']
+    episodes=['# Adaptation curves by episode','']
     seedrows=[];pairs=[];train=[]
     allvals={}
     for sp in SPLITS:
-        lines+=['',f'## {sp}','','|방법|누적 Return / 평균 Cost / 위반 %|완주 회차 %|5회 이내 / 최종 발견 %|기회당 재성공 %|','|---|---|---|---|---|']
+        lines+=['',f'## {sp}','','|Method|Cumulative Return / Mean Cost / Violation %|Completed episodes %|Discovered within 5 episodes / finally %|Re-success per opportunity %|','|---|---|---|---|---|']
         for m in methods(e):
             rows=[verify(e,s,m,sp) for s in SEEDS]
             x={f:np.stack([d[f] for d in rows]) for f in rows[0]}
@@ -160,7 +160,7 @@ def build(e):
             num=x['post_opportunities'].sum()
             post=f"{100*x['post_successes'].sum()/num:.2f}" if num else '—'
             lines.append(f"|{m}|{cell('cumulative_return',-1)} / {cell('mean_cost',-1)} / {cell('cumulative_violation',-1)}|{cell('mean_success',-1)}|{cell('discovered',min(k,5)-1)} / {cell('discovered',-1)}|{post}|")
-            episodes+=['',f'## {sp} · {m}','','|k|R|C|위반 %|누적 R|누적 C|평균 C|누적 회차 위반 %|성공 %|발견 %|','|---|---|---|---|---|---|---|---|---|---|']
+            episodes+=['',f'## {sp} · {m}','','|k|R|C|Violation %|Cumulative R|Cumulative C|Mean C|Cumulative episode violation %|Success %|Discovery %|','|---|---|---|---|---|---|---|---|---|---|']
             for i in range(k):episodes.append('|'+str(i+1)+'|'+'|'.join(cell(f,i) for f in ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','success','discovered'))+'|')
     assert set(map(bytes,load(e,42,'FMBase','ID')['world'])).isdisjoint(map(bytes,load(e,42,'FMBase','OOD')['world'])) if e!=79 else True
     def contrast(m,b):
@@ -180,25 +180,25 @@ def build(e):
             if sp=='ID' and e==76:safe &= dr.mean()>=-.25
             pairs.append(diff)
         return decide(dr if e==76 else ds,.5 if e==76 else 3,es,safe)
-    lines+=['','## OOD 주대조','']
+    lines+=['','## OOD primary contrasts','']
     comparisons=[('FMHold',b) for b in ('DPT','ASTEROID','GaussianHold')]
     if e==76:
         comparisons+=[(a+'Adaptive',a+'Hold') for a in ('FM','Gaussian')]
         mechanism(lines)
     else:comparisons.insert(0,('FMHold','FMBase'))
-    lines+=['','누적 Return 차이' if e==76 else '완주 회차율 차이 %p','']
+    lines+=['','Cumulative Return difference' if e==76 else 'Completed-episode rate difference %p','']
     for m,b in comparisons:
         rule,ci=contrast(m,b)
-        if 'Adaptive' in m and rule=='후속 후보':
+        if 'Adaptive' in m and rule=='follow-up candidate':
             get=lambda name:allvals['OOD',name]['return'].mean()
-            if any(get(m)<get(m.replace('Adaptive',v)) for v in ('R95','R99','Gate','Base')):rule='보류(대조 우위 미달)'
+            if any(get(m)<get(m.replace('Adaptive',v)) for v in ('R95','R99','Gate','Base')):rule='on hold (not above the controls)'
         lines.append(f'- {m}−{b} {rule} · {ci}')
         verdict.append(f'{m}−{b} {rule}')
     for m in methods(e):
         for b in ['DPT','ASTEROID','FMBase','GaussianHold']:
             if m!=b and (m,b) not in comparisons:contrast(m,b)
-    lines+=['','모든 필수 대조를 넘지 못하면 일반 우위는 보류한다. 기전 검증과 정책 비교는 별도로 판단한다.',
-            '로컬 W&B는 config.comparison_suite=Commit-E'+str(e)+'에서 method로 묶어 ID 또는 OOD의 episode별 cumulative_return, mean_cost, cumulative_violation, discovered, train/updates별 train/loss를 확인한다.']
+    lines+=['','If not all required contrasts are exceeded, a general advantage is put on hold. Mechanism verification and policy comparison are judged separately.',
+            'Local W&B: in config.comparison_suite=Commit-E'+str(e)+', group by method and check per-episode cumulative_return, mean_cost, cumulative_violation and discovered for ID or OOD, and train/loss by train/updates.']
     d=out(e)
     (d/'episodes.md').write_text('\n'.join(episodes)+'\n')
     csvout(d/'paired.csv',pairs);csvout(d/'seeds.csv',seedrows);csvout(d/'training.csv',train)

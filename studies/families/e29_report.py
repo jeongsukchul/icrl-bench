@@ -61,14 +61,14 @@ def diagnostics():
         with (D/f'xy-modes-{s}.csv').open() as fp:part=list(csv.DictReader(fp))
         assert len(part)==1640 and all(int(x['seed'])==s for x in part)
         rows.extend(part)
-    ls=['# E29 · 고정 이력에서 추정한 XY 분포','',
-        'DarkPoint 공통 test 이력 82개에 훈련 시드 42–44를 각각 적용했다. 과제별 유효 길이의 0, 25, 50, 75, 100%에서 512개씩 생성했다. 첫 시점을 분리하고 이후 시점은 그때까지 공개 보상이 양수였는지로 나눴다. 여러 시점이 같은 과제에서 나왔으므로 독립 과제 수와 구분한다. 평가 주행과 별개인 좌표 진단이다.','',
-        '분리율은 클립 전 좌표에서 폭 10cm와 15cm의 평활화 모두에 45cm 이상 떨어진 봉우리가 둘 이상이고, 낮은 쪽이 최대 밀도의 30% 이상이며 두 봉우리 사이 최저 밀도가 낮은 쪽의 80% 이하인 비율이다. 유한 표본으로 인해 단봉 Gaussian에서도 거짓 양성이 나온다. 표본을 여러 번 뽑아 같은 봉우리가 재현되는지나 실제 과제의 모드 수까지 보장하지 않는다.','',
-        'Moment는 FM16 표본 평균 및 전체 공분산으로 만든 Gaussian이다. HDR은 10cm 평활화에서 90% 최고밀도 영역에 참 목표가 포함된 비율이다. 반경 내는 실제 목표 30cm 내 표본 비율이다. 배치 이탈은 중심 거리 40.5cm 미만 또는 두 좌표 중 절댓값 119.5cm 초과다. 관측과의 양립성 전체를 검사하지는 않는다.','',
-        '|시점|추정기|시드당 이력 수|분리율|평균 좌표 오차 m|Energy score m|반경 내|HDR 90%|배치 이탈|',
+    ls=['# E29 · XY distribution estimated from fixed histories','',
+        'Training seeds 42–44 were each applied to 82 common DarkPoint test histories. 512 samples were generated at 0, 25, 50, 75, 100% of each task\'s valid length. The first time point is separated, and later time points are split by whether a public reward had been positive up to then. Several time points come from the same task, so they are distinguished from the number of independent tasks. This is a coordinate diagnostic separate from evaluation rollouts.','',
+        'The separation rate is the fraction where, on pre-clip coordinates, both the 10cm and 15cm smoothing widths show two or more peaks at least 45cm apart, the lower one is at least 30% of the maximum density, and the minimum density between the two peaks is at most 80% of the lower one. Because of finite samples, false positives occur even for a unimodal Gaussian. It does not guarantee that the same peaks reproduce across repeated sampling, nor the number of modes of the actual task.','',
+        'Moment is a Gaussian built from the FM16 sample mean and full covariance. HDR is the fraction where the true goal lies in the 90% highest-density region under 10cm smoothing. Within radius is the fraction of samples within 30cm of the actual goal. Layout violation is a center distance below 40.5cm or an absolute value above 119.5cm in either coordinate. Full compatibility with the observations is not checked.','',
+        '|Time point|Estimator|Histories per seed|Separation rate|Mean coordinate error m|Energy score m|Within radius|HDR 90%|Layout violation|',
         '|---|---|---:|---:|---:|---:|---:|---:|---:|']
     table=[]
-    for g,fn in [('초기',lambda r:int(r['step'])==0),('미발견',lambda r:int(r['step'])>0 and r['found']=='0'),('발견 후',lambda r:r['found']=='1')]:
+    for g,fn in [('initial',lambda r:int(r['step'])==0),('undiscovered',lambda r:int(r['step'])>0 and r['found']=='0'),('after discovery',lambda r:r['found']=='1')]:
         for m in ['G','FM16','FM64','Moment']:
             a=[v for v in rows if v['method']==m and fn(v)]
             def avg(k):return np.mean([float(v[k]) for v in a])
@@ -76,8 +76,8 @@ def diagnostics():
             assert np.isfinite(list(row.values())).all()
             table.append(dict(phase=g,method=m,steps_per_seed=len(a)//3,**row))
             ls.append(f"|{g}|{m}|{len(a)//3}|{avg('stable'):.2%}|{avg('mean_error'):.3f}|{avg('energy'):.3f}|{avg('in_radius'):.2%}|{avg('hdr90'):.2%}|{avg('outside'):.2%}|")
-    ls+=['','사전 지정한 시드 42 test 첫 3개 과제의 표본 지도다. 회색은 해당 시점까지의 공개 경로다. 빨간 별과 원은 검산용 실제 목표와 성공 반경이다.','']
-    for i in range(1,4):ls.append(f'![이력 {i}](goal-map-{i}.png)')
+    ls+=['','Sample maps for the first 3 pre-specified seed-42 test tasks. Gray is the public path up to that time point. The red star and circle are the actual goal and success radius, for checking.','']
+    for i in range(1,4):ls.append(f'![History {i}](goal-map-{i}.png)')
     csvout(D/'diagnostic-summary.csv',table)
     (D/'diagnostic.md').write_text('\n'.join(ls)+'\n')
     print('\n'.join(ls[10:22]))
@@ -87,13 +87,13 @@ def decision(find,add):
     for m,base in PAIRS[:2]:
         row=find(m,base)
         yes=row['mean']>=.5 and all(row[f's{s}']>0 for s in [42,43,44]) and all(find(m,base,t)['mean']<=0 for t in ('C','V_pp')) and find(m,base,'R','ID')['mean']>=-.5
-        label='재현 후보' if yes else '등록 효과 크기 기각' if row['high']<.5 else '보류'
+        label='replication candidate' if yes else 'registered effect size rejected' if row['high']<.5 else 'on hold'
         status.append(label)
-        add(f"**{m} − {base}** {label}. OOD 누적 Return 차이 {row['mean']:+.3f} [{row['low']:+.3f}, {row['high']:+.3f}], 평균 Cost 차이 {find(m,base,'C')['mean']:+.3f}, 회차 위반율 차이 {find(m,base,'V_pp')['mean']:+.3f}%p.",'')
-    add('Raw는 Actor와 두 Critic에 목표 좌표를 직접 연결한다. Bridge는 XY 예측을 기존 Teacher의 encoder로 보낸다. Z는 기존 32차원 추정기를 그대로 쓴다. G와 F는 매회 각각 Gaussian과 FM, GF는 6회부터 FM 고정, Gate는 5회까지 미발견일 때만 6회부터 FM으로 바꾼다. True는 실제 좌표를 준 참조다. Moment는 해당 회차 FM의 별도 표본 256개에서 얻은 평균과 전체 공분산으로 Gaussian 한 개를 추출한다. 주행에 쓰는 가설은 회차당 1개다.','',
-        'Raw와 Bridge 사이에는 정책 학습과 이력 분포 차이가 있다. 기존 공통 아카이브에서 추정기를 맞췄고 실시간 이력은 정책에 따라 달라진다. 세 시드는 선별용이고 두 방법의 동등성을 판단하지 않는다.','',
-        '[고정 이력 진단과 좌표별 지도](E29/diagnostic.md) · [온라인 좌표](E29/online_xy.csv) · [벽시계 시간과 전이 수](E29/duration.csv) · [사전 검토](../checks/E29-design.md)','')
-    return f'RawF와 Moment {status[0]} · BridgeF와 ZF {status[1]}'
+        add(f"**{m} − {base}** {label}. OOD cumulative Return difference {row['mean']:+.3f} [{row['low']:+.3f}, {row['high']:+.3f}], mean Cost difference {find(m,base,'C')['mean']:+.3f}, episode violation rate difference {find(m,base,'V_pp')['mean']:+.3f}%p.",'')
+    add('Raw connects the goal coordinates directly to the Actor and both Critics. Bridge sends the XY prediction to the existing Teacher\'s encoder. Z uses the existing 32-dimensional estimator as is. G and F use Gaussian and FM respectively every episode, GF fixes FM from episode 6, and Gate switches to FM from episode 6 only when undiscovered through episode 5. True is a reference given the actual coordinates. Moment draws one Gaussian from the mean and full covariance of 256 separate FM samples for that episode. One hypothesis per episode is used for the rollout.','',
+        'Between Raw and Bridge there are differences in policy training and history distribution. The estimators were fit on the existing common archive, and the live history depends on the policy. The three seeds are for screening and do not establish equivalence of the two methods.','',
+        '[Fixed-history diagnostics and per-coordinate maps](E29/diagnostic.md) · [Online coordinates](E29/online_xy.csv) · [Wall-clock time and transition count](E29/duration.csv) · [Pre-review](../checks/E29-design.md)','')
+    return f'RawF vs Moment {status[0]} · BridgeF vs ZF {status[1]}'
 if __name__=='__main__':
     if sys.argv[1]=='diag':diagnostics()
     elif sys.argv[1]=='merge':merge()

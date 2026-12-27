@@ -7,10 +7,10 @@ def decision(r):
         x=r['OOD/'+k]
         return (x['mean']>=3 and x['lo']>0 and r['ID/'+k]['mean']>=0 and
                 min(np.mean(x['seeds'][:4]),np.mean(x['seeds'][4:]))>0)
-    train='지지' if all(map(passes,pairs)) else '기각' if any(r['OOD/'+k]['hi']<3 for k in pairs) else '보류'
+    train='supported' if all(map(passes,pairs)) else 'rejected' if any(r['OOD/'+k]['hi']<3 for k in pairs) else 'on hold'
     diff=[r[sp+'/GaussianMean-GaussianVote'] for sp in SPLITS]
-    test='지지' if all(x['lo']>-2 for x in diff) else '기각' if any(x['hi']< -2 for x in diff) else '보류'
-    return f'분산 학습 후 평균 선택 3%p 우위 {train} · 평균 선택의 표본 투표 대비 2%p 비열등성 {test}'
+    test='supported' if all(x['lo']>-2 for x in diff) else 'rejected' if any(x['hi']< -2 for x in diff) else 'on hold'
+    return f'3%p advantage of mean selection after variance training {train} · 2%p non-inferiority of mean selection versus sample vote {test}'
 
 def exact(mu,sd):
     from math import erf
@@ -30,11 +30,11 @@ def pairing(trace):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E386 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|누적 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E386 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact at center 6 in both splits. Per-attempt values are per attempter; cumulative values are over all worlds.'
+    curves=['# E386 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|Cumulative Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E386 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={};arrays={};banks={}
     with np.load(INPUT) as datafile:
@@ -110,7 +110,7 @@ def publish():
                 md['config'].update(comparison_suite='push_scale',comparison_variable='training_scale',training_budget='frozen E363' if m in METHODS[:8] else '384 worlds 1200x128')
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2042220386+pos).integers(256,size=(10000,256))
         w=np.stack([np.bincount(v,minlength=256) for v in ix])/256
@@ -145,10 +145,10 @@ def publish():
             marginal.append(f'{sp} {m} {np.mean(acc):.3f}%')
     verdict=decision(stats)
     assert len(jobs)==114
-    lines=['# E386 · Push Bar 분산 학습과 평균 선택','',verdict,'',desc,'',rules,
-           '[전 회차](E386/episodes.md) · [대응 대조](E386/contrasts.md)','',
-           '주대조 GaussianMean−FixedUnit 및 FixedMedian. 별도 비열등성 GaussianMean−GaussianVote. 6시드 고정, 기하 256개 단위 1만 회 재표집. OOD는 기하 변화. Cost·예산·위반율 미정의.',
-           '[정답 참조] [휴리스틱] 다른 기하의 행동을 균등 배정한 2차 성공률 기대값(기술 통계) '+', '.join(marginal),'',*diag,'',*table,'','W&B train update·loss, eval ID·OOD/episode, cumulative_success, cumulative_return.']
+    lines=['# E386 · Push Bar variance training and mean selection','',verdict,'',desc,'',rules,
+           '[All episodes](E386/episodes.md) · [Paired contrasts](E386/contrasts.md)','',
+           'Primary contrasts GaussianMean−FixedUnit and FixedMedian. Separate non-inferiority GaussianMean−GaussianVote. 6 seeds fixed, 10,000 resamples over 256 geometries. OOD is a geometry change. Cost, budget and violation rate undefined.',
+           '[ground-truth reference] [heuristic] Expected second-attempt success rate when actions of other geometries are assigned uniformly (descriptive statistic) '+', '.join(marginal),'',*diag,'',*table,'','W&B train update·loss, eval ID·OOD/episode, cumulative_success, cumulative_return.']
     write(D/'counts.json',**counts)
     guard()
     write(D/'statistics.json',**stats)

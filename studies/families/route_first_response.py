@@ -130,19 +130,19 @@ def worker(s):
                     validate(x,m)
                     write(f,**x,**bank(sp),method=m,seed=s,split=sp,eval_seed=ES+SPLITS.index(sp),protocol=digest(PLAN))
                 trials[suffix]=load(s,m,sp)
-                log(f's{s} {sp} {m} 저장 검산 완료')
+                log(f's{s} {sp} {m} saved-file verification complete')
 
-def label(m):return m if m in ('ASTEROID','DPT') else m+' [혼합 · 휴리스틱 포함]'
+def label(m):return m if m in ('ASTEROID','DPT') else m+' [mixed · includes heuristic]'
 def cell(v):return f'{v[0]:.4f} / {v[1]:.4f} / {100*v[2]:.3f}%'
 def verdict(ds):
-    if all(x[0]>=.6 and x[1]>0 and min(x[3])>0 and x[4]<=.01 for x in ds):return '공개 부분 진전 활용 후보'
-    if any(x[2]<.6 for x in ds):return '세 대조에 대한 +0.6 결합 이득 주장 중단'
-    return '보류'
+    if all(x[0]>=.6 and x[1]>0 and min(x[3])>0 and x[4]<=.01 for x in ds):return 'candidate for using public partial progress'
+    if any(x[2]<.6 for x in ds):return 'claim of a +0.6 joint gain over the three contrasts stopped'
+    return 'on hold'
 def finish():
     from shape_publish import report,package
     paths=[];entries=[];results={};partial={}
-    curves=['# E273 · 전체 회차와 시드','', '앞 세 값은 해당 회차 Return / Cost / 위반율, 다음 세 값은 누적 Return / 평균 Cost / 회차 위반율이다. [설계와 규칙](registered.md)','',
-            '|분할|방법|시드|회차|해당 회차|누적 기준|누적 Cost|','|---|---|---|---:|---|---|---:|']
+    curves=['# E273 · all episodes and seeds','', 'The first three values are Return / Cost / violation rate of the episode, and the next three are cumulative Return / mean Cost / episode violation rate. [Design and rules](registered.md)','',
+            '|Split|Method|Seed|Episode|This episode|Cumulative basis|Cumulative Cost|','|---|---|---|---:|---|---|---:|']
     for s in SEEDS:
         for sp in SPLITS:
             records={m:load(s,m,sp) for m in METHODS}
@@ -173,12 +173,12 @@ def finish():
             entries.append((cfg,metrics))
     assert len(paths)==66 and len(entries)==33
     vals={(sp,m):np.stack([results[s,sp,m].sum(1)/[1,K,K] for s in SEEDS]) for sp in SPLITS for m in METHODS}
-    paired=['# E273 · 시드별 대응 차이','', '누적 Return / 평균 Cost / 회차 위반율 차이(%p). [설계와 규칙](registered.md)','',
-            '|분할|방법|대조|42|43|44|','|---|---|---|---|---|---|']
-    lines=['[전 회차와 학습 시드](E273/episodes.md) · [대응 차이](E273/paired.md) · [검산](E273/check.json)','',
-           '사전 설계의 정보·규칙과 한계','',PLAN.read_text().split('## 정보와 실행 규칙')[1].split('## 검산과 보고')[0].replace('](20261220_','](../../../../research/protocols/20261220_'),
-           '## 주대조 및 동형 대조','',
-           '|방법|대조|OOD 누적 Return 차이 [95% 구간]|42·43·44|ID ΔCost / Δ위반%p|OOD ΔCost / Δ위반%p|','|---|---|---|---|---|---|']
+    paired=['# E273 · per-seed paired differences','', 'Differences in cumulative Return / mean Cost / episode violation rate (%p). [Design and rules](registered.md)','',
+            '|Split|Method|Contrast|42|43|44|','|---|---|---|---|---|---|']
+    lines=['[All episodes and training seeds](E273/episodes.md) · [paired differences](E273/paired.md) · [verification](E273/check.json)','',
+           'Information·rules and limitations of the pre-registered design','',PLAN.read_text().split('## Information and execution rules')[1].split('## Verification and report')[0].replace('](20261220_','](../../../../research/protocols/20261220_'),
+           '## Primary contrast and isomorphic contrasts','',
+           '|Method|Contrast|OOD cumulative Return difference [95% interval]|42·43·44|ID ΔCost / Δ violation %p|OOD ΔCost / Δ violation %p|','|---|---|---|---|---|---|']
     stats=[]
     ix=np.random.default_rng(BS).integers(0,N,(10000,N))
     for kind in FAMILIES:
@@ -193,10 +193,10 @@ def finish():
             lines.append(f'|{label(m)}|{label(b)}|{v.mean():+.4f} [{lo:+.4f},{hi:+.4f}]|'+
                          ' / '.join(f'{u:+.4f}' for u in by)+'|'+''.join(f'{c:+.4f} / {100*w:+.3f}|' for c,w in safety))
     decision=verdict(stats)
-    if any(v[-1]>.01 for v in stats):decision+=' · 안전 한도 초과로 권고 보류'
+    if any(v[-1]>.01 for v in stats):decision+=' · recommendation on hold because the safety limit is exceeded'
     for sp in SPLITS:
-        lines+=['','## '+sp,'','누적 Return / 평균 Cost / 회차 위반율. 차이의 마지막 값은 %p다.','',
-                '|방법|성과|Δ DPT|Δ ASTEROID|','|---|---|---|---|']
+        lines+=['','## '+sp,'','Cumulative Return / mean Cost / episode violation rate. The last value of a difference is in %p.','',
+                '|Method|Performance|Δ DPT|Δ ASTEROID|','|---|---|---|---|']
         for m in METHODS:
             a=vals[sp,m]
             lines.append('|'+label(m)+'|'+cell(a.mean((0,1)))+'|'+''.join(cell((a-vals[sp,b]).mean((0,1)))+'|' for b in METHODS[:2]))
@@ -207,9 +207,9 @@ def finish():
             mask=np.stack([partial[s,sp,kind] for s in SEEDS])
             diff=vals[sp,kind+'Pass']-vals[sp,kind+'Reward']
             assert not diff[~mask].any()
-            sub=cell(diff[mask].mean(0)) if mask.any() else '해당 없음'
-            lines+=['',f'{label(kind)} 첫 회차 통과 후 미성공 {mask.sum()}/{mask.size}건에서 Pass−Reward 대응 차이 {sub}.']
-    lines+=['','W&B eval에서 ID/episode, OOD/episode별 cumulative_return, mean_cost, cumulative_violation. 학습 시드 불확실성은 구간에 포함하지 않는다.']
+            sub=cell(diff[mask].mean(0)) if mask.any() else 'not applicable'
+            lines+=['',f'{label(kind)}: over the {mask.sum()}/{mask.size} cases not successful after a first-episode pass, the Pass−Reward paired difference is {sub}.']
+    lines+=['','In W&B eval: cumulative_return, mean_cost, cumulative_violation per ID/episode, OOD/episode. Training-seed uncertainty is not included in the intervals.']
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'paired.md').write_text('\n'.join(paired)+'\n')
     write_entries=json.dumps(entries,allow_nan=False,ensure_ascii=False)
@@ -233,9 +233,9 @@ def pipeline():
                 jobs=[pool.submit(launch,j) for j in enumerate(SEEDS)]
                 while True:
                     n=len(list((ROOT/'raw').glob('E273-*.npz')))
-                    state=f'{n}/66 · 시드 작업 {sum(not j.done() for j in jobs)}개 진행'
+                    state=f'{n}/66 · {sum(not j.done() for j in jobs)} seed jobs in progress'
                     log(state)
-                    (D/'status.md').write_text('# E273\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[설계](registered.md)\n')
+                    (D/'status.md').write_text('# E273\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[Design](registered.md)\n')
                     if all(j.done() for j in jobs):break
                     wait(jobs,timeout=30)
             guard()
@@ -247,7 +247,7 @@ def pipeline():
         guard()
         from finalize import finalize
         finalize('E273','E273')
-        log('보고서 발행 완료')
+        log('report publishing complete')
 if __name__=='__main__':
     arg=sys.argv[1]
     if arg=='register':

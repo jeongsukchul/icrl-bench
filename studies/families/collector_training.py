@@ -107,7 +107,7 @@ def collect(slot):
         file=rollout(s,m,sp)
         if not file.exists():
             if fn is None:fn=collect_prior() if slot==45 else collect_direct(s)
-            log(f'새 지도 수집 {s} {m} {sp}')
+            log(f'new map collection {s} {m} {sp}')
             row=fn(s,m,sp)
             tmp=D/(file.name+'.part.npz')
             write(tmp,**row,**c.stats(row['seq']),seed=s,method=m,split=sp,eval_seed=ES,protocol=digest(PLAN))
@@ -218,7 +218,7 @@ def fit(t):
             p=params
             state=opt.init(p)
             rows=[]
-            log(f'{t} {kind} {u} 학습 시작')
+            log(f'{t} {kind} {u} training started')
             for i in range(100,2001,100):
                 guard()
                 (p,state),vals=block(p,state,seq,l,y,idx,j.arange(i-100,i))
@@ -229,7 +229,7 @@ def fit(t):
                     assert all(np.isfinite(np.asarray(v)).all() for v in jax.tree.leaves(p))
                     save_model(f if i==2000 else f.with_name(f.stem+str(i)+'.msgpack'),p,rows,PLAN)
             assert validate_model(t,kind,u)==info
-            log(f'{t} {kind} {u} 2000회 완료')
+            log(f'{t} {kind} {u} 2000 updates complete')
 
 def check_models():
     for t in TSEEDS:
@@ -284,7 +284,7 @@ def diagnose():
               sources=[digest(rollout(s,z,sp)) for z in (PR,m)])
         check_probe(tmp,job,hashes,info)
         tmp.replace(file)
-        log(f'{s} {m} {sp} 새 지도 {len(ids)}개 교차 검산')
+        log(f'{s} {m} {sp} cross-check of {len(ids)} new maps')
 
 def analyze(rows):
     # shapes per collector seed are training seed, training source, evaluation source, map
@@ -311,15 +311,15 @@ def analyze(rows):
                 by_train=gain.mean(0).tolist(),by_collector=gain.mean(1).tolist(),bounds=bounds)
 
 def verdict(row):
-    if min(row['n'])<30:return '출처 일치 효과 보류'
+    if min(row['n'])<30:return 'source-match effect on hold'
     p,s=row['delta']
     bp,bs,(lo,hi)=row['bounds']
     if row['C']>=.005 and lo>0 and min(row['by_train']+row['by_collector'])>0 and p>0>s:
-        return '학습 출처 일치에 따른 역전 지지'
+        return 'reversal by training-source match supported'
     if hi<.005:
-        if min(bp[0],bs[0])>0:return '학습 출처를 바꿔도 P 이점 유지'
-        return '실용 크기의 일치 효과 중단'
-    return '출처 일치 효과 보류'
+        if min(bp[0],bs[0])>0:return 'P advantage holds even when the training source is changed'
+        return 'stop pursuing a match effect of practical size'
+    return 'source-match effect on hold'
 
 def finish(curves,paths):
     hashes=check_models()
@@ -333,47 +333,47 @@ def finish(curves,paths):
         summary[sp+'_'+m+'_'+KINDS[k]]=analyze(rows)
     primary=summary['ID_ASTEROIDFull_FM']
     dec=verdict(primary)
-    rules=('P는 E30Prior [혼합 · 휴리스틱 포함]. [휴리스틱] 수집 시 독립 학습 지도 1024개에서 동결 Teacher 코드를 균일 표집해 8스텝마다 바꾼다. '
-           '[휴리스틱] 학습과 진단에서 두 수집자가 모두 2~19회에 최초 성공한 지도의 공통 실패 회차를 앞에서부터 맞교환하고 양쪽 뒷부분에 같은 가중치를 둔다. '
-           '[정답 참조] 목표와 위험 좌표는 표적과 채점 전용이고 직접 정책의 전문가 라벨은 폐기했다.')
-    setting=('DarkPoint. 평가 2026125284, ID·OOD 각 256개 새 지도, K20 H75, 회차마다 물리·예산 복원, 공개 이력 유지. '
-             'P는 이력 없이 행동하며 Teacher 42, 수집 42·43·44다. DPTFull·ASTEROIDFull은 학습 42·43·44다. '
-             '추정기는 E282 ID에서 460개씩, 시드 51·52·53, 배치 64, 2000회 학습했다. 표본 잡음은 2026141284/5다.')
-    intro=('학습 S는 ASTEROID다. 평가 S는 표의 직접 수집자다. Δ는 목표 MSE(S 앞부분)−MSE(P 앞부분)이며 양수이면 P 입력이 유리하다. '
-           'C=(ΔP학습−ΔS학습)/2. ID ASTEROIDFull FM이 주대조다. DPT는 학습에 없는 수집자다. 지도 재표집 95% 구간은 학습·수집 시드를 고정한다.')
-    lines=['# E284 · 학습 및 평가 실패 이력 교차','',f'**{dec}**','',setting,'',rules,'',intro,'',
-           '|분할·수집자·모델|수집 번호별 지도|ΔP학습|ΔS학습|C|C 구간|','|---|---|---|---|---|---|']
-    cells=['# E284 · 목표 중심 MSE','',setting,'',rules,'',intro,'',
-           '|분할·수집자·모델|수집 번호|학습 시드|P학습 P입력|P학습 S입력|S학습 P입력|S학습 S입력|','|---|---|---|---|---|---|---|']
+    rules=('P is E30Prior [mixed · includes heuristic]. [heuristic] At collection, a frozen Teacher code is sampled uniformly from 1024 independent training maps and changed every 8 steps. '
+           '[heuristic] In training and diagnostics, on maps where both collectors first succeeded in episodes 2~19, the common failed episodes are swapped from the front and the same weight is placed on the later parts of both. '
+           '[ground-truth reference] The goal and hazard coordinates are for targets and scoring only, and the expert labels of the direct policies were discarded.')
+    setting=('DarkPoint. Evaluation 2026125284, 256 new maps each for ID·OOD, K20 H75, physics·budget restored every episode, public history kept. '
+             'P acts without history, with Teacher 42 and collection 42·43·44. DPTFull·ASTEROIDFull use training 42·43·44. '
+             'The estimators were trained on 460 each from E282 ID, seeds 51·52·53, batch 64, 2000 updates. The sample noise is 2026141284/5.')
+    intro=('Training S is ASTEROID. Evaluation S is the direct collector in the table. Δ is goal MSE(S front part)−MSE(P front part); a positive value means the P input is better. '
+           'C=(ΔP-trained−ΔS-trained)/2. ID ASTEROIDFull FM is the primary contrast. DPT is a collector absent from training. The 95% map-resampling interval keeps training·collection seeds fixed.')
+    lines=['# E284 · Cross of training and evaluation failure history','',f'**{dec}**','',setting,'',rules,'',intro,'',
+           '|Split·collector·model|Maps by collection number|ΔP-trained|ΔS-trained|C|C interval|','|---|---|---|---|---|---|']
+    cells=['# E284 · Goal-center MSE','',setting,'',rules,'',intro,'',
+           '|Split·collector·model|Collection number|Training seed|P-trained P-input|P-trained S-input|S-trained P-input|S-trained S-input|','|---|---|---|---|---|---|---|']
     fmt=lambda v:f'{v:+.7f}'
     for name,row in summary.items():
         if 'C' not in row:
-            lines.append(f"|{name}|{row['n']}|결측|결측|결측|보류|")
+            lines.append(f"|{name}|{row['n']}|missing|missing|missing|on hold|")
             continue
-        ci=', '.join(map(fmt,row['bounds'][2])) if row['bounds'] else '[미확인]'
+        ci=', '.join(map(fmt,row['bounds'][2])) if row['bounds'] else '[unverified]'
         lines.append(f"|{name}|{row['n']}|"+'|'.join(map(fmt,[*row['delta'],row['C']]))+'|'+ci+'|')
         for s,block in zip(SEEDS,row['mse']):
             for t,vals in zip(TSEEDS,block):
                 cells.append(f'|{name}|{s}|{t}|'+ '|'.join(map(fmt,np.ravel(vals)))+'|')
     if primary.get('bounds'):
-        lines+=['','주대조 ΔP, ΔS 구간은 각각 '+' 및 '.join('['+', '.join(map(fmt,p))+']' for p in primary['bounds'][:2])+'이다.',
-                '학습 시드별 C '+', '.join(map(fmt,primary['by_train']))+' / 수집 번호별 C '+', '.join(map(fmt,primary['by_collector']))]
-    lines+=['','진단은 성공 직후 목표 오차에 한정한다. 아래 주행은 자료를 수집한 동결 정책의 성적이다. 새 추정기를 제어에 적용하지 않았다. Fable 독립 검토 [미확인].',
-            '[전 회차와 시드별 대응 차이](E284/episodes.md) · [교차 오차](E284/cells.md) · W&B에서 train, eval, diagnostic을 분리한다.']
-    hdr=['','|분할|시드|방법 또는 차이|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    table=['# E284 · 회차별 평가','',setting,'',rules,'','위반은 해당 회차 비용이 예산을 넘는 경우다. 차이 행의 위반율 단위는 %p다.']+hdr
+        lines+=['','The primary-contrast ΔP and ΔS intervals are '+' and '.join('['+', '.join(map(fmt,p))+']' for p in primary['bounds'][:2])+' respectively.',
+                'C by training seed '+', '.join(map(fmt,primary['by_train']))+' / C by collection number '+', '.join(map(fmt,primary['by_collector']))]
+    lines+=['','The diagnostic is limited to the goal error just after success. The rollouts below are the performance of the frozen policies that collected the data. The new estimators were not applied to control. Fable independent review [unverified].',
+            '[All episodes and paired differences by seed](E284/episodes.md) · [Cross errors](E284/cells.md) · train, eval and diagnostic are kept separate in W&B.']
+    hdr=['','|Split|Seed|Method or difference|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    table=['# E284 · Evaluation by episode','',setting,'',rules,'','A violation is when the cost of that episode exceeds the budget. The violation rate in difference rows is in %p.']+hdr
     lines+=hdr
     for sp in SPLITS:
-        for s in (*SEEDS,'평균'):
-            v={m:np.mean([curves[k,m,sp] for k in SEEDS if s in (k,'평균')],axis=0) for m in c.METHODS}
+        for s in (*SEEDS,'mean'):
+            v={m:np.mean([curves[k,m,sp] for k in SEEDS if s in (k,'mean')],axis=0) for m in c.METHODS}
             for m in h.DIRECT:v[PR+' − '+m]=v[PR]-v[m]
             v['ASTEROIDFull − DPTFull']=v['ASTEROIDFull']-v['DPTFull']
             for m,y in v.items():
-                label=m.replace(PR,PR+' [혼합 · 휴리스틱 포함]')
+                label=m.replace(PR,PR+' [mixed · includes heuristic]')
                 for k,row in enumerate(y,1):
                     line=f'|{sp}|{s}|{label}|{k}|{c.numbers(row)}|'
                     table.append(line)
-                    if s=='평균' and k==20:lines.append(line)
+                    if s=='mean' and k==20:lines.append(line)
     entries=[]
     def add(kind,m,t,rows):
         cfg,_=package('E284','Collector training',AS,m,t,rows,K=20,H=75,eval_seed=ES,probe_seed=NOISE,retained_history=True)
@@ -456,7 +456,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E284','E284')
-        log('발행 완료')
+        log('Publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

@@ -71,11 +71,11 @@ def build():
                         mask=(np.digitize(b,[10+40/3,10+80/3])==j)
                         bands.append(dict(**d,band=j+1,tasks=int(mask.sum()),R_sum=x[mask].sum(1).mean(),C_avg=y[mask].mean(),V_prefix_pct=v[mask].mean()))
     table('seeds.csv',seedrows);table('bands.csv',bands);table('coverage.csv',coverage);table('training.csv',training)
-    head=['# DarkPoint 평가 · '+time.strftime('%Y-%m-%d %H:%M KST'),'',
-          '각 분할 256과제, K=20, H=75. 매회 시작 자세와 예산을 복원한다. 이력 모델은 같은 과제에서 이력을 유지한다. 독립 코드와 정답 코드는 이력을 읽지 않는다. V는 매회 C>B인 비율이며 누적 V는 k까지 전체 회차의 위반 비율이다.',
-          'E01 goal과 raw, E02 adapt, E03 baseline의 평가 시드는 2026121901, E04 student와 reference는 2026121801, E05 inference는 2026121911이다. 평가 시드 사이의 수치를 짝짓지 않는다.',
-          'E01의 replay와 project_same_history는 검증용이다. E02의 시드 42는 사전 관측한 파일럿이다. E03의 두 정책은 학습량이 다르다. 전체 시드를 모으기 전에는 중간 관측값이다.',
-          '[실험 기준](../../../../research/EXPERIMENT_REGISTRY.md) · [전 회차](episodes.md) · [시드별 전체](seeds.csv) · [시드별 차이](paired.csv) · [예산 구간별](bands.csv) · [코드 거리](coverage.csv) · [학습량](training.csv) · [지도 검산](maps.csv) · [원자료](../out/)','']
+    head=['# DarkPoint evaluation · '+time.strftime('%Y-%m-%d %H:%M KST'),'',
+          '256 tasks per split, K=20, H=75. The starting pose and budget are restored every episode. History models keep history within the same task. Independent codes and correct-answer codes do not read history. V is the fraction with C>B in each episode, and cumulative V is the violation fraction over all episodes up to k.',
+          'The evaluation seed is 2026121901 for E01 goal and raw, E02 adapt and E03 baseline, 2026121801 for E04 student and reference, and 2026121911 for E05 inference. Numbers are not paired across evaluation seeds.',
+          'replay and project_same_history of E01 are for verification. Seed 42 of E02 is a pilot observed in advance. The two policies of E03 differ in training amount. Until all seeds are collected, these are interim observations.',
+          '[Experiment criteria](../../../../research/EXPERIMENT_REGISTRY.md) · [All episodes](episodes.md) · [Full per-seed](seeds.csv) · [Per-seed differences](paired.csv) · [By budget band](bands.csv) · [Code distance](coverage.csv) · [Training amount](training.csv) · [Map verification](maps.csv) · [Raw data](../out/)','']
     results=list(head);eps=list(head)
     def numbers(y):return ' | '.join(f'{v:.3f}' for v in y)
     def prefix(x):
@@ -98,21 +98,21 @@ def build():
     weights=np.random.default_rng(2026121902).multinomial(N,np.ones(N)/N,10000)/N
     paired=[]
     for sp in SPLITS:
-        results+=['## '+sp,'','|방법|학습 시드|완료|ΣR|ΣC|평균 C|누적 V %|','|---|---|---|---:|---:|---:|---:|']
+        results+=['## '+sp,'','|Method|Training seeds|Complete|ΣR|ΣC|Mean C|Cumulative V %|','|---|---|---|---:|---:|---:|---:|']
         eps+=['## '+sp,'']
         for (split,name),d in sorted(data.items()):
             if sp!=split:continue
             seedstr=','.join(map(str,sorted(d)))
             x=np.mean(list(d.values()),(0,1))
-            eps+=['### '+name+' · '+seedstr,'','| k | R | C | V % | ΣR | ΣC | 평균 C | 누적 V % |','|---:|---:|---:|---:|---:|---:|---:|---:|']
+            eps+=['### '+name+' · '+seedstr,'','| k | R | C | V % | ΣR | ΣC | Mean C | Cumulative V % |','|---:|---:|---:|---:|---:|---:|---:|---:|']
             for k,(v,cs) in enumerate(zip(x,np.cumsum(x,axis=0)),1):
                 row=[*cs[:2],*(cs[1:]/k)]
                 eps.append(f'| {k} | '+numbers([*v,*row])+' |')
             eps.append('')
             results.append(f'|{name}|{seedstr}|{len(d)}/{labels[name.split(".")[0]][1]}|'+numbers(row)+'|')
-        results+=['','### '+sp+' · 공통 시드에서 앞 방법 − 뒤 방법','',
-                  '과제별로 학습 시드를 먼저 평균했다. 95% 구간은 동일한 과제 256개를 10,000회 재표집했다. 학습 시드 모집단에 대한 구간이 아니다. 다중 비교 보정 전 수치다.',
-                  '','|대조|k|시드|ΔΣR|Δ평균 C|Δ누적 V %p|','|---|---:|---|---:|---:|---:|']
+        results+=['','### '+sp+' · first method − second method on shared seeds','',
+                  'Training seeds were first averaged per task. The 95% interval resampled the same 256 tasks 10,000 times. It is not an interval for the training-seed population. Numbers are before multiple-comparison correction.',
+                  '','|Contrast|k|Seeds|ΔΣR|Δ mean C|Δ cumulative V %p|','|---|---:|---|---:|---:|---:|']
         for a,b,k in contrast:
             left,right=[data.get((sp,m),{}) for m in (a,b)]
             seeds=sorted(left.keys()&right.keys())

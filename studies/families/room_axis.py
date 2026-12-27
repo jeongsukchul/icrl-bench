@@ -126,10 +126,10 @@ def summarize(v,d,j):
     return q
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[]
-    pairs=['|난이도|분할|대조·지표|평균|95% 구간|42 / 43 / 44|','|---|---|---|---|---|---|']
-    summary=['|난이도|분할|방법|Native %|Output %|Aligned %|gain %p|match %p|DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['|Difficulty|Split|Contrast·metric|Mean|95% interval|42 / 43 / 44|','|---|---|---|---|---|---|']
+    summary=['|Difficulty|Split|Method|Native %|Output %|Aligned %|gain %p|match %p|Versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---|---|---|---|---|---|']
     for d,case in TASK.items():
         stats[case]={}
         for j,sp in enumerate(SPLITS):
@@ -140,7 +140,7 @@ def finish(results):
             for m in ARMS:
                 vals=[q[m+'/'+name]['mean'] for name in ('native','output','aligned','gain','match')]
                 vals.extend(vals[2]-q[ref+'/aligned']['mean'] for ref in ('DPT','ASTEROID'))
-                tag='[혼합 · 휴리스틱 포함]' if m in KINDS else '[휴리스틱]'
+                tag='[mixed · includes heuristic]' if m in KINDS else '[heuristic]'
                 summary.append(f'|{case}|{sp}|{m} {tag}|'+''.join(f'{x:.4f}|' for x in vals))
         for m in ARMS:
             for j,s in enumerate(SEEDS):
@@ -154,10 +154,10 @@ def finish(results):
                 md['config'].update(comparison_suite='room_axis',comparison_variable='axis_alignment',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E369 · DarkRoom 공개 이력의 축 교환과 명령 교환','',dec,'',rules,'',
-          'DPT 및 ASTEROID 대비 차이는 각 방법의 Aligned 열을 기준으로 한다.','']
+    head=['# E369 · DarkRoom axis swap and command swap of the public history','',dec,'',rules,'',
+          'Differences versus DPT and ASTEROID are relative to the Aligned column of each method.','']
     selected=[x for x in pairs if x.split('|')[3] in ('FM8/gain','FM8/match','FM8-Uniform/aligned','FM8-Point/aligned','FM8-Balanced/aligned')]
-    lines=head+pairs[:2]+selected+['',*summary,'','[전체 대응 대조](E369/contrasts.md) · [통계](E369/statistics.json)']
+    lines=head+pairs[:2]+selected+['',*summary,'','[All paired contrasts](E369/contrasts.md) · [statistics](E369/statistics.json)']
     (D/'contrasts.md').write_text('\n'.join(head+pairs)+'\n')
     assert len(jobs)==42 and len(paths())==30
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -183,7 +183,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E369','E369')
-    log('E369 검산과 발행 완료')
+    log('E369 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -14,11 +14,11 @@ class TemporalTest(unittest.TestCase):
         q[k+'window']=dict(mean=4,lo=2,hi=5,seeds=[4]*3)
         q[k+'score']=dict(mean=1,lo=.02,hi=2)
         stats={'Hard':{'ID':q,'OOD':q}}
-        self.assertTrue(p.verdict(stats).startswith('지지'))
+        self.assertTrue(p.verdict(stats).startswith('supported'))
         q[k+'window'].update(mean=2,hi=3)
-        self.assertTrue(p.verdict(stats).startswith('기각'))
+        self.assertTrue(p.verdict(stats).startswith('rejected'))
         q['FM8counts'][2]=20
-        self.assertTrue(p.verdict(stats).startswith('보류'))
+        self.assertTrue(p.verdict(stats).startswith('on hold'))
     def test_shapes(self):
         import jax
         from flax.serialization import msgpack_restore

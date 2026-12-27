@@ -13,11 +13,11 @@ def status():
     done=dict(chat.ready(ROOT))
     ledger=chat.load(ROOT/'chat/delivery.json')
     if all(k in done and ledger['events'].get(k,{}).get('state')=='queued' for k in ('E220','E233')):
-        return '두 실험의 검산 및 개별 완료 알림 접수 확인'
-    if watch.exists() and 'E233 중단 ·' in watch.read_text():
-        return 'E233 실행 또는 검산 오류 감지'
+        return 'Both experiments: verification and receipt of individual completion notices confirmed'
+    if watch.exists() and 'E233 stopped ·' in watch.read_text():
+        return 'E233 run or verification error detected'
     latest=max([watch.stat().st_mtime]+[p.stat().st_mtime for key in (220,233) for p in (ROOT/'raw').glob(f'E{key}-*.npz')])
-    if time.time()-latest>7200:return '두 시간째 결과 저장 또는 보고서 처리 상태가 바뀌지 않음'
+    if time.time()-latest>7200:return 'Result storage or report processing status unchanged for two hours'
     return None
 
 def halted():
@@ -43,24 +43,24 @@ def main():
     with (D/'review-event.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if event.exists():return
-        log('후속 검토 대기 · E220·E233 개별 알림 뒤 두 원자료의 해시와 판정문 대조. 오류나 장시간 정체 시 같은 채팅에 상태만 한 번 전달.')
+        log('Follow-up review waiting · after the individual E220·E233 notices, check the hashes of the two raw datasets against the verdict text. On error or a long stall, send only the status once to the same chat.')
         while not halted():
             reason=status()
             if not reason:
                 time.sleep(45)
                 continue
-            if reason.startswith('두 실험'):
-                reason+=' · '+('원자료 해시와 판정문 일치' if check_receipts() else '대조 불일치, 검산 확인 필요')
-            log('후속 검토 · '+reason)
+            if reason.startswith('Both experiments'):
+                reason+=' · '+('raw data hashes and verdict text match' if check_receipts() else 'check mismatch, verification needs review')
+            log('Follow-up review · '+reason)
             with (ROOT/'chat/notify.lock').open('a') as notify:
                 fcntl.flock(notify,fcntl.LOCK_EX)
                 if halted() or event.exists():return
                 thread=bound()
                 cli=chat.server_cli()
-                message=('[Safe ICRL 자동 진행 기록 · E220·E233 후속 검토 시점]\n'+reason+
-                         '\n2026-12-21 이 채팅에서 요청한 자율 진행의 상태 알림입니다. 새 사용자 지시가 아닙니다. '
-                         '진행 기록은 icrl-bench/research/LIVE.md 및 runs/track_a_1215/RESEARCH.log에 있습니다. '
-                         '개별 완료 보고와 별개인 종합 검토 시점입니다. 이후 중단·변경 지시가 우선합니다.')
+                message=('[Safe ICRL automatic progress record · E220·E233 follow-up review point]\n'+reason+
+                         '\nThis is a status notice for the autonomous progress requested in this chat on 2026-12-21. It is not a new user instruction. '
+                         'The progress record is in icrl-bench/research/LIVE.md and runs/track_a_1215/RESEARCH.log. '
+                         'This is the overall review point, separate from the individual completion reports. Later stop or change instructions take precedence.')
                 record={'state':'sending','started':chat.timestamp(),'reason':reason}
                 chat.store(event,record)
                 try:record.update(chat.enqueue(cli,thread,message))
@@ -69,6 +69,6 @@ def main():
                     chat.store(event,record)
                     raise
                 chat.store(event,record)
-                log('후속 검토 상태 알림 접수 · '+record['state'])
+                log('Follow-up review status notice received · '+record['state'])
                 return
 if __name__=='__main__':main()

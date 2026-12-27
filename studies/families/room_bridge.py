@@ -8,7 +8,7 @@ import room_spread as old
 E='E335'
 D=out(335)
 PLAN=REPO/'research/protocols/20261222_room_bridge.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'bridge_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_335'
@@ -140,14 +140,14 @@ def effects(x):
     return dict(previous=(c+d-a-b)/2,current=(b+d-a-c)/2,total=d-a,interaction=d-c-b+a)
 
 def verdict(v):
-    dec='보류'
-    if v['mean']>=7 and min(v['seeds'])>0 and v['ci'][0]>0:dec='지지'
-    elif v['ci'][1]<7:dec='기각'
-    return dec+' · Hard 과거 네 회차의 시작 조건 변화가 ASTEROID−Gaussian8 첫 보상 직후 정지 확률 차이를 7%p 이상 키운다는 가설'
+    dec='on hold'
+    if v['mean']>=7 and min(v['seeds'])>0 and v['ci'][0]>0:dec='supported'
+    elif v['ci'][1]<7:dec='rejected'
+    return dec+' · hypothesis that changing the start condition of the past four Hard episodes increases the ASTEROID−Gaussian8 difference in stop probability right after the first reward by at least 7%p'
 def finish():
     jobs=[];stats={}
-    table=['|조건|방법|정지 %|제자리 %|정지 DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---:|---:|---:|---:|']
-    contrasts=['|난이도|정지 확률 차이|효과|%p [95%]|시드 42·43·44|','|---|---|---|---:|---|']
+    table=['|Condition|Method|Stop %|Stay %|Stop versus DPT %p|Versus ASTEROID %p|','|---|---|---:|---:|---:|---:|']
+    contrasts=['|Difficulty|Stop-probability difference|Effect|%p [95%]|Seeds 42·43·44|','|---|---|---|---:|---|']
     for d,case in TASK.items():
         data=np.stack([checked(d,s) for s in SEEDS])
         agg=data.mean((1,2))
@@ -179,9 +179,9 @@ def finish():
                 seeds=', '.join(f'{x:+.4f}' for x in v['seeds'])
                 contrasts.append(f"|{case}|{label}|{k}|{v['mean']:+.4f} [{low:+.4f}, {high:+.4f}]|{seeds}|")
     dec=verdict(stats['Hard']['ASTEROID-Gaussian8']['previous'])
-    lines=['# E335 · DarkRoom 과거 실패 이력과 현재 접근 경로','',dec,'',RULES,'',
-        '앞 글자는 이전 네 회차, 뒤는 현재 회차다. previous와 current는 다른 축에 대해 평균한 U−O, total은 UU−OO, interaction은 UU−UO−OU+OO다. Hard 960묶음, Easy 240묶음. 적격 누락 없음.','',
-        *contrasts,'',*table,'','[통계](E335/statistics.json) · Fable 한도 [미확인]']
+    lines=['# E335 · DarkRoom past failure history and current approach path','',dec,'',RULES,'',
+        'The first letter is the previous four episodes and the second the current episode. previous and current are U−O averaged over the other axis, total is UU−OO, and interaction is UU−UO−OU+OO. Hard 960 bundles, Easy 240 bundles. No eligible ones missing.','',
+        *contrasts,'',*table,'','[Statistics](E335/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==30
     write(D/'statistics.json',verdict=dec,stats=stats)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -203,7 +203,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -106,12 +106,12 @@ def comparison(delta,indices):
 def judge(summary,safe,repro):
     effect,low,high,wins=summary['OOD']
     if not repro:
-        return '원본 차이로 보류'
+        return 'on hold due to source difference'
     if not safe or summary['ID'][0]<-.25 or high<.5:
-        return '기각'
+        return 'rejected'
     if effect>=.5 and low>0 and wins>=2:
-        return '통과'
-    return '미결'
+        return 'pass'
+    return 'inconclusive'
 
 
 def summary(e):
@@ -119,20 +119,20 @@ def summary(e):
     parent=SOURCE[e]
     _,n,k,h,l,*_=SPECS[parent]
     note(e,'checking all data')
-    lines=[f'# {e} · {TITLE[e]} 성공 코드와 초기 잡음 유지','',
-           f'동결 {parent} FM1과 Gaussian1, 추정기·정책 추가 업데이트 0. 학습 시드 42·43·44, 평가 {es(parent)}, '
-           f'분할별 {n}과제, K={k}, H={h}. 회차 간 최근 {l}개 전이와 완료 회차의 최대 보상 전이를 유지한다.',
-           'DarkPoint는 고정 자세와 지도 18차원 추정. 매회 원래 예산을 초과하면 위반이다.' if e=='E63' else
-           'XLand는 64차원 Teacher 코드, 매회 새 배치, ID 규칙 1–2개와 OOD 3개다. 비용 및 위반은 정의되지 않는다.',
-           f'Base는 매 결정 다시 뽑는다. Z는 첫 성공 행동의 입력 코드를 이후 회차에서 고정한다. Block은 회차 시작부터 {BLOCK[e]}스텝마다 초기 잡음만 갱신한다. '
-           'BlockZ는 둘을 결합한다. 이력과 정책은 계속 갱신된 입력으로 행동을 계산한다.',
-           f'[전 회차]({e}/episodes.md) · [시드별]({e}/seeds.csv) · [진단]({e}/audit.csv) · [설계 검토](../checks/E63-64-design.md)']
-    episodes=['# 회차별 적응','']
+    lines=[f'# {e} · {TITLE[e]} holding the success code and initial noise','',
+           f'Frozen {parent} FM1 and Gaussian1, 0 additional estimator·policy updates. Training seeds 42·43·44, evaluation {es(parent)}, '
+           f'{n} tasks per split, K={k}, H={h}. The last {l} transitions and the maximum-reward transition of completed episodes are kept across episodes.',
+           'DarkPoint estimates a fixed pose and an 18-dimensional map. Exceeding the original budget in any episode is a violation.' if e=='E63' else
+           'XLand uses a 64-dimensional Teacher code, a new layout every episode, 1–2 rules for ID and 3 for OOD. Cost and violation are not defined.',
+           f'Base redraws at every decision. Z fixes the input code of the first successful action in later episodes. Block refreshes only the initial noise every {BLOCK[e]} steps from the episode start. '
+           'BlockZ combines the two. The history and policy compute actions from continually updated inputs.',
+           f'[All episodes]({e}/episodes.md) · [By seed]({e}/seeds.csv) · [Diagnostics]({e}/audit.csv) · [Design review](../checks/E63-64-design.md)']
+    episodes=['# Adaptation by episode','']
     seeds,audit,paths,verdicts=[],[],[],[]
     samples={}
     for sp in SPLITS:
         samples[sp]={}
-        lines+=['',f'## {sp}','','|방법|누적 Return|평균 Cost|회차 위반율|목표 발견율|성공 이후 성공률|42 / 43 / 44 Return|',
+        lines+=['',f'## {sp}','','|Method|Cumulative Return|Mean Cost|Episode violation rate|Goal discovery rate|Success rate after success|42 / 43 / 44 Return|',
                 '|---|---:|---:|---:|---:|---:|---|']
         reference=None
         for kind,v in itertools.product(KINDS,VARIANTS):
@@ -168,10 +168,10 @@ def summary(e):
             vals=' / '.join(f'{y:.3f}' for y in obs['return'].sum(-1).mean(1))
             lines.append(f"|{m}|{c['cumulative_return'][-1]:.3f}|{cost}|{viol}|{c['discovered'][-1]:.2%}|{after}|{vals}|")
     gap=max(abs(a['return_vs_archive']) for a in audit if a['method'].endswith('Base'))
-    lines+=['','## 대응 비교','',f'기존 평가와 Base 누적 Return 차이의 절댓값 최대 {gap:.5f}. 첫 성공까지 두 Z 대조의 보상·길이·잡음 갱신 횟수와 정의된 비용이 일치했다.',
-            '초기 이력 차원당 표본분산 추정치 ' + ' / '.join(
+    lines+=['','## Paired comparisons','',f'Maximum absolute difference in Base cumulative Return from the existing evaluation {gap:.5f}. Up to the first success, the reward, length, number of noise refreshes and defined cost of the two Z contrasts matched.',
+            'Estimated sample variance per dimension of the initial history ' + ' / '.join(
                 f"{kind} {np.mean([a['initial_variance'] for a in audit if a['method']==kind+'Base']):.5f}" for kind in KINDS),
-            '','|대조|ID ΔR / ΔC / Δ위반%p|OOD ΔR / ΔC / Δ위반%p|OOD ΔR 98.75% 구간|개선 시드|판정|',
+            '','|Contrast|ID ΔR / ΔC / ΔViolation %p|OOD ΔR / ΔC / ΔViolation %p|OOD ΔR 98.75% interval|Improved seeds|Verdict|',
             '|---|---:|---:|---|---:|---|']
     indices=np.random.default_rng(es(parent)).integers(0,n,(5000,n))
     for kind,(a,b) in itertools.product((*KINDS,'FM−Gaussian'),EFFECTS):
@@ -190,17 +190,17 @@ def summary(e):
                 column+=f' / {dc:+.3f} / {100*dv:+.3f}'
             columns.append(column)
         _,low,high,wins=stats['OOD']
-        tag='보조'
+        tag='secondary'
         title=f'{kind} {a}−{b}'
         if kind=='FM' and b=='Base' and a in ('Z','Block'):
             tag=judge(stats,safe,gap<=.1)
             verdicts.append(title+' '+tag)
         lines.append(f"|{title}|{'|'.join(columns)}|[{low:+.3f}, {high:+.3f}]|{wins}/3|{tag}|")
     lines.insert(2,'**'+' · '.join(verdicts)+'**')
-    lines+=['','미발견 포함. OOD +0.5, 개선 2/3 이상, 하한 양수, ID −0.25 이상 및 안전 한도를 적용했다. '
-            '시드 평균 후 256개 과제를 5000회 대응 재표집했다. 학습 시드 불확실성은 포함하지 않는다. '
-            '성공 이후 통계는 선택된 집단이다. 추정기별 Student와 표본 분산이 다르므로 다봉성의 효과로 해석할 수 없다.',
-            'config.method 그룹에서 ID/episode 및 OOD/episode 대비 cumulative_return을 확인한다. DarkPoint는 mean_cost와 cumulative_violation을 함께 본다.']
+    lines+=['','Undiscovered included. OOD +0.5, improved in at least 2/3, positive lower bound, ID −0.25 or more and the safety limit were applied. '
+            'After averaging over seeds, the 256 tasks were pair-resampled 5000 times. Training-seed uncertainty is not included. '
+            'Post-success statistics are a selected group. Because the Student and the sample variance differ by estimator, this cannot be interpreted as an effect of multimodality.',
+            'In the config.method groups, check cumulative_return against ID/episode and OOD/episode. For DarkPoint also look at mean_cost and cumulative_violation.']
     (d/'episodes.md').write_text('\n'.join(episodes)+'\n')
     csvout(d/'seeds.csv',seeds)
     csvout(d/'audit.csv',audit)
@@ -212,8 +212,8 @@ def watch(e):
     while not all(done(e,s,k) for s in SEEDS for k in KINDS):
         time.sleep(12)
     summary(e)
-    prompt='Independent check of registered decisions and limitations. Korean <=150 words. No tools.\n'
-    prompt+=protocol(e).read_text()+'\n'+(outdir(e)/'draft.md').read_text().split('로컬 W&B')[0]
+    prompt='Independent check of registered decisions and limitations. English <=150 words. No tools.\n'
+    prompt+=protocol(e).read_text()+'\n'+(outdir(e)/'draft.md').read_text().split('Local W&B')[0]
     try:
         res=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools','','--no-session-persistence'],
                            input=prompt,text=True,capture_output=True,timeout=150)

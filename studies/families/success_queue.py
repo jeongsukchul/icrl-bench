@@ -10,7 +10,7 @@ from success_spec import *
 P=Path(__file__).parent
 def sweep():
     pids={p.stem.rsplit('-',1)[0]:p for p in sorted(logs.glob('E2??-*-*.pid'))}
-    lines=['# P0 · P1 · P2',time.strftime('%F %T %Z'),'','|ID|완료 작업|실행|오류 또는 누락|준비|','|---|---|---|---|---|']
+    lines=['# P0 · P1 · P2',time.strftime('%F %T %Z'),'','|ID|Complete jobs|Running|Errors or missing|Ready|','|---|---|---|---|---|']
     todo=[]
     total=0
     for i in BASE:

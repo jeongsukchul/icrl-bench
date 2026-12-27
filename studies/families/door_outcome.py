@@ -71,16 +71,16 @@ def pipeline():
     with (D/'pipeline.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         assert not (D.with_suffix('.md')).exists() and not halted()
-        log('CPU 동결 평가 시작. 기존 시드 3개, 새 평가 난수. 실제 관측 변위 대 영벡터 채점. 추가 훈련 0.')
+        log('Starting CPU frozen evaluation. 3 existing seeds, new evaluation randomness. Scoring with actual observed displacement versus the zero vector. Additional training 0.')
         with cf.ThreadPoolExecutor(max_workers=15) as pool:
             jobs={pool.submit(launch,j):j for j in JOBS}
             while True:
                 pending=[f for f in jobs if not f.done()]
                 count=len(list(RAW.glob('*.json')))
                 bad=[jobs[f] for f in jobs if f.done() and f.result()!=0]
-                status=f'{count}/3450 시행 저장, 진행 프로세스 {len(pending)}, 비정상 종료 {bad}'
+                status=f'{count}/3450 trials saved, running processes {len(pending)}, abnormal exits {bad}'
                 log(status)
-                (D/'status.md').write_text('# E240 Ambiguous Door\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[설계](registered.md)\n')
+                (D/'status.md').write_text('# E240 Ambiguous Door\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Design](registered.md)\n')
                 if not pending:break
                 cf.wait(pending,timeout=60)
         if halted():raise SystemExit(8)

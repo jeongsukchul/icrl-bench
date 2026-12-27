@@ -9,8 +9,8 @@ def plot(i):
     colors=['#4B65C9','#008169','#5E6777','#BA5029']
     fig,axs=plt.subplots(2,3,figsize=(14,8.2),gridspec_kw={'width_ratios':[1,1,1.08]})
     fig.subplots_adjust(left=.07,right=.95,top=.795,bottom=.119,wspace=.42,hspace=.49)
-    text(fig,.045,.94,f'E{i}    /    {task}     •     최대 단일 NLL과 누적 NLL',20,True)
-    text(fig,.045,.892,'왼쪽 두 그래프는 다섯 분포와 두 후보 수를 같은 비중으로 평균했습니다. 오른쪽은 같은 분포·후보 수 안에서의 비교입니다.',11,color=MUTED)
+    text(fig,.045,.94,f'E{i}    /    {task}     •     Max single NLL and cumulative NLL',20,True)
+    text(fig,.045,.892,'The two left plots average the five distributions and two candidate counts with equal weight. The right one compares within the same distribution and candidate count.',11,color=MUTED)
     names=['MaxNLL','SumNLL',*DIRECT]
     handles=[Line2D([],[],color=c,lw=2.3,ls='--' if ix>1 else '-') for ix,c in enumerate(colors)]
     fig.legend(handles,names,ncol=4,bbox_to_anchor=(.355,.87),loc='upper center',frameon=False)
@@ -23,7 +23,7 @@ def plot(i):
                 for m in METHODS:v[m].append(f[sp+m].mean(0))
         v={m:np.array(a).mean(0) for m,a in v.items()}
         pooled(v)
-        for j,(col,header) in enumerate(((2,'누적 Return'),(1,'회차 성공률 (%)'))):
+        for j,(col,header) in enumerate(((2,'Cumulative Return'),(1,'Episode success rate (%)'))):
             ax=axs[idx,j]
             style(ax)
             for a,m in enumerate(names):
@@ -36,7 +36,7 @@ def plot(i):
             ax.set_ylim(bottom=0)
         ax=axs[idx,2]
         style(ax)
-        ax.set_title(sp+'    누적 − 최대 단일   ΔReturn',fontproperties=FONT[1],color=INK,loc='left',pad=9)
+        ax.set_title(sp+'    cumulative − max single   ΔReturn',fontproperties=FONT[1],color=INK,loc='left',pad=9)
         for n,off,c in [(4,-.16,'#8D9BAB'),(64,.16,INK)]:
             diff=np.array([v[label(m,n,'SumNLL')][-1,2]-v[label(m,n,'MaxNLL')][-1,2] for m in SOURCES])
             contrasts.extend(diff)
@@ -47,6 +47,6 @@ def plot(i):
     axs[0,2].legend(loc='lower right',bbox_to_anchor=(1,1.1),frameon=False,ncol=2)
     for ax in axs[:,2]:
         ax.set_xlim(min(0,min(contrasts))*1.1,max(0,max(contrasts))*1.1)
-    text(fig,.045,.035,f'학습 42·43·44    /    평가 {ES[i]}    /    분할별 {b:,}개    /    K={k}, H={2 if i==162 else h}    /    이력 유지    /    비용·위반율 해당 없음    /    막대는 기술 통계',10,color=MUTED)
+    text(fig,.045,.035,f'Training 42·43·44    /    Evaluation {ES[i]}    /    {b:,} per split    /    K={k}, H={2 if i==162 else h}    /    history kept    /    cost and violation rate not applicable    /    bars are descriptive statistics',10,color=MUTED)
     fig.savefig(d/'adaptation.png',dpi=155)
 if __name__=='__main__':plot(int(sys.argv[1]))

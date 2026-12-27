@@ -14,9 +14,9 @@ done
 test "$count" == 60
 "$PY" -Bu "$p/e69_report.py"
 {
- echo 'Independently check E69 adjudication, safety, transfer and caveats in Korean (<200 words). No tools. Use the supplied evidence only.'
+ echo 'Independently check E69 adjudication, safety, transfer and caveats in English (<200 words). No tools. Use the supplied evidence only.'
  cat "$out/registered.md" "$repo/research/protocols/20261219_p1_checks.md"
- sed '/W&B에서 DP/,$d' "$out/draft.md"
+ sed '/In W&B select DP/,$d' "$out/draft.md"
  cat "$p/e69_specs.py" "$p/e69_train.py"
 } | timeout 150 claude -p --model fable --effort high --no-session-persistence --tools "" >"$res/checks/E69-review.md" 2>"$res/checks/E69-review.err" &
 review=$!

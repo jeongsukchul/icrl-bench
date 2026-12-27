@@ -1,107 +1,107 @@
-# Latent ambiguity 실험 계획
+# Latent ambiguity experiment plan
 
-2026-12-14 · DarkPoint · 제안 단계. 기존 실행 큐는 유지한다. CPU로 기존 과제의 초기 행동 분포만 점검했다.
+2026-12-14 · DarkPoint · proposal stage. The existing run queue is kept. Only the initial action distribution of existing tasks was checked, on CPU.
 
-## 주 질문
+## Main question
 
-동일한 이력과 양립하는 과제들이 당장 서로 다른 행동을 요구할수록 여러 과제 가설을 보존하는 이득이 커지는가? 목표가 여러 개인 것, 실제로 구분되는 Teacher 코드가 여러 개인 것, 행동 차이가 큰 것은 따로 잰다.
+Does the benefit of preserving several task hypotheses grow the more the tasks compatible with the same history demand different actions right now? Having several goals, having several Teacher codes that are actually distinguishable, and having a large action difference are measured separately.
 
-## 0. 실행 전 확인
+## 0. Pre-run checks
 
-[이전 결과와 연구 검토](icml2027_review_20261214.md) · [과제 생성과 실행 코드](../runs/teacher_dims_1214/study.py) · [추정기 학습 코드](../runs/teacher_dims_1214/heads.py)
+Earlier results and research review · Task generation and run code · Estimator training code
 
-통제 환경에서는 위험 구역 8개와 네 후보 좌표가 공개된다. 행동당 최대 5회의 위치·성공 관측에 부합하는 후보만 유지한다. 가능한 후보들의 prior는 균일하고 목표 전까지 동역학과 비용은 같다. 따라서 정확한 조건부 분포를 열거할 수 있다. 일반 DarkPoint에서 이 추가 정보는 사용할 수 없다.
+In the controlled environment, the 8 hazard zones and the four candidate coordinates are public. Only candidates consistent with up to 5 position/success observations per action are kept. The prior over possible candidates is uniform, and dynamics and cost are the same until the goal. The exact conditional distribution can therefore be enumerated. This additional information is not available in general DarkPoint.
 
 $$
 p_t(j)=\frac{\mathbf{1}[j\in S_t]}{|S_t|},\qquad z_j=E_\phi(c_j),\qquad
 q^*_t(z)=\sum_j p_t(j)\delta_{z_j}(z)
 $$
 
-두 후보일 때 같은 공개 상태에서 각 후보의 Teacher 행동 분포가 얼마나 다른지 잰다.
+With two candidates, we measure how different the Teacher action distributions of the two candidates are in the same public state.
 
 $$
 A_0=\operatorname{JS}\big(\pi_T(\cdot\mid x_0,z_i),\pi_T(\cdot\mid x_0,z_j)\big).
 $$
 
-$A_0$는 정책의 행동 차이다. 실제로 잘못된 행동을 하면 손해가 나는지는 별도 검증한다. 공개 상태는 모든 후보에서 일치해야 한다. 분석과 정답 대조군에만 모든 후보의 실제 인코딩을 사용한다.
+$A_0$ is the action difference of the policy. Whether taking the wrong action actually causes a loss is verified separately. The public state must match across all candidates. The true encodings of all candidates are used only for analysis and the correct-answer control.
 
-CPU 사전 점검에서 기존 평가 시드 2026121311의 ID와 OOD 각 256개 초기 상태를 복원했다. 동일한 실제 목표와 초기 상태에서 나머지 후보 하나를 세 가지로 바꿨을 때 JS 최댓값과 최솟값 차이가 0.1 nat를 넘는 배치는 ID 207개, OOD 208개였다. 0.1은 분포의 범위를 보기 위한 기술적 수치다. 정책 실험의 성공 기준으로 쓰지 않는다.
+In the CPU pre-check, 256 initial states each for ID and OOD of the existing evaluation seed 2026121311 were restored. With the same true goal and initial state, when the one remaining candidate was changed in three ways, the layouts where the difference between the maximum and minimum JS exceeded 0.1 nat numbered 207 for ID and 208 for OOD. 0.1 is a descriptive figure for looking at the range of the distribution. It is not used as a success criterion for the policy experiment.
 
-네 목표에서 가능한 6쌍을 모두 열거하면 아래처럼 분리된다. 각 배치에서 JS가 작은 두 쌍과 큰 두 쌍의 평균이다. 단위는 nat이고 두 분포의 JS 상한은 $\log 2$다.
+Enumerating all 6 possible pairs among the four goals separates them as below. These are the means of the two smallest-JS pairs and the two largest-JS pairs in each layout. The unit is nat and the upper bound of the JS of two distributions is $\log 2$.
 
-|분할|하위 두 쌍|상위 두 쌍|네 목표 사이 시작 공개 관측의 최대 차이|
+|Split|Bottom two pairs|Top two pairs|Maximum difference in initial public observation among the four goals|
 |---|---:|---:|---:|
 |ID|0.352|0.662|0|
 |OOD|0.354|0.662|0|
 
-이때 low는 상대적으로 작은 집단이다. 무충돌 대조군은 따로 필요하다. 두 조향 분포가 거의 같은 쌍을 충분히 얻을 수 없으면, 먼저 공통 통로를 통과하고 나중에야 갈림길에 도달하는 환경을 별도로 설계한다. 현재 측정은 Teacher 시드 42의 첫 행동에 한정된다. JS는 공통 tanh 변환 전의 대각 Gaussian에서 공유된 표준편차를 사용해 수치 적분했고 128점과 192점 적분의 차이가 0.001 nat 미만인지 검사했다. 이 단계에서는 주행 결과를 사용하지 않았다.
+Here low is the relatively small group. A no-conflict control is needed separately. If enough pairs whose two steering distributions are nearly the same cannot be obtained, an environment that first passes through a shared corridor and only later reaches a fork is designed separately. The current measurement is limited to the first action of Teacher seed 42. JS was numerically integrated using the shared standard deviation of the diagonal Gaussian before the common tanh transform, and the difference between the 128-point and 192-point integrals was checked to be below 0.001 nat. No rollout results were used at this stage.
 
-[초기 상태 진단](../runs/darkpoint_review_1214/start_conflict.py) · [실행 환경](../runs/darkpoint_review_1214/start_conflict.sh) · [정답 고정 진단](../runs/darkpoint_review_1214/start_conflict.csv) · [전체 후보 쌍 생성](../runs/darkpoint_review_1214/conflict_pairs.py) · [개발용 후보 쌍 3,072개](../runs/darkpoint_review_1214/conflict_pairs.csv)
+Initial-state diagnostics · Run environment · Fixed-answer diagnostics · Generation of all candidate pairs · 3,072 development candidate pairs
 
-## 1. 후보 두 개를 고정한 상태에서의 핵심 대조
+## 1. Core contrast with two candidates fixed
 
-- 한 기본 배치는 $(|x|, |y|)$, 초기 방향, 예산, 공통 위험 구역으로 정한다. 네 위치에서 두 개씩 고르는 6쌍을 모두 만들고 각 쌍에서 두 후보를 한 번씩 실제 목표로 설정한다. 후보 순서와 정답 인덱스는 숨긴다. 쌍을 먼저 만들고 두 정답에 같은 비중을 주어, 대안 선정 규칙 자체가 정답을 알려주지 않도록 한다.
-- 각 기본 배치에서 행동 차이가 큰 두 쌍과 작은 두 쌍을 사전에 지정한다. 전체 6쌍에 대한 연속 분석도 함께 한다. 검증용 결과를 보기 전에 $A_0$와 분할, 처리 규칙을 저장한다. 절대 차이가 미미한 쌍은 강한 충돌의 증거로 해석하지 않는다.
-- 출발 거리는 네 후보가 같다. 목표별 난이도, 초기 방향, 목표 간 거리, Teacher의 도달 가능성을 비교한다. 실제 목표별로도 세 대안이 모두 있으므로 같은 정답 안에서 짝지어 확인한다. 목표 방향만으로 충돌 여부를 정하지 않는다.
-- 파일럿은 분할별 16개 기본 배치 × 12조건 = 192회씩이다. 정식 비교는 분할별 64개 이상 × 12조건 = 768회 이상을 권장한다. 실질적인 독립 단위는 64개 기본 배치이므로 파일럿 분산으로 필요한 배치 수를 다시 산출한다.
+- One base layout is defined by $(|x|, |y|)$, the initial heading, the budget and the shared hazard zones. All 6 pairs of two out of the four positions are built, and in each pair each of the two candidates is set as the true goal once. The candidate order and the correct index are hidden. Pairs are built first and both correct answers get equal weight, so that the rule for choosing the alternative does not itself reveal the correct answer.
+- In each base layout, the two pairs with a large action difference and the two with a small one are designated in advance. A continuous analysis over all 6 pairs is also done. $A_0$, the split and the handling rules are saved before looking at validation results. Pairs with a negligible absolute difference are not interpreted as evidence of strong conflict.
+- The starting distance is the same for the four candidates. Per-goal difficulty, initial heading, distance between goals and the Teacher's reachability are compared. Since all three alternatives also exist for each true goal, pairs are checked within the same correct answer. Conflict is not decided from goal direction alone.
+- The pilot is 16 base layouts × 12 conditions = 192 runs per split. For the formal comparison, at least 64 × 12 conditions = 768 runs or more per split is recommended. The effective independent unit is the 64 base layouts, so the required number of layouts is recomputed from the pilot variance.
 
-|입력 코드|검증할 내용|
+|Input code|What it verifies|
 |---|---|
-|정확한 조건부 평균 $\mu=\sum_j p_t(j)z_j$|정답 후보를 알고도 하나의 평균으로 줄였을 때의 성능|
-|정확한 모멘트 Gaussian|평균과 전체 공분산을 맞춘 연속분포로 충분한가|
-|정확한 후보 표본 $z_j,\ j\sim p_t$|유효 가설을 그대로 보존했을 때의 성능|
-|진짜 목표 코드|목표별 Teacher의 실행 난이도|
-|추가 대조군으로 평균 행동|코드를 평균한 뒤 행동을 계산하는 비선형 효과 분리|
+|Exact conditional mean $\mu=\sum_j p_t(j)z_j$|Performance when the candidates are known but reduced to a single mean|
+|Exact moment Gaussian|Whether a continuous distribution matching the mean and full covariance is enough|
+|Exact candidate sample $z_j,\ j\sim p_t$|Performance when the valid hypotheses are preserved as is|
+|True goal code|Per-goal execution difficulty of the Teacher|
+|Mean action as an additional control|Isolates the nonlinear effect of averaging codes before computing the action|
 
-두 후보의 모멘트 Gaussian은 $\mu+(z_i-z_j)\xi/2,\ \xi\sim\mathcal N(0,1)$이다. rank 1이라는 특성을 그대로 보존한다. 범위 클리핑 여부와 모멘트 변화를 기록한다. 후보가 하나면 세 주요 대조군은 같은 코드를 내야 한다. 정확한 후보와 평균, Gaussian 모두 8스텝마다 및 에피소드 시작에 갱신한다. 동일한 행동 난수를 적용하고 추출 난수는 별도 키를 쓴다.
+The moment Gaussian of two candidates is $\mu+(z_i-z_j)\xi/2,\ \xi\sim\mathcal N(0,1)$. Its rank-1 property is preserved as is. Whether range clipping occurred and the change in moments are recorded. With one candidate, the three main controls must output the same code. The exact candidate, the mean and the Gaussian are all refreshed every 8 steps and at episode start. The same action random numbers are applied and the sampling random numbers use a separate key.
 
-주 통계량은 $Y=(\Sigma R,\bar C,V)$ 각각에 대해 구한다.
+The main statistic is computed for each of $Y=(\Sigma R,\bar C,V)$.
 
 $$
 D_Y=\big[Y_{\rm draw}-Y_{\rm mean}\big]_{\rm high}
 -\big[Y_{\rm draw}-Y_{\rm mean}\big]_{\rm low}.
 $$
 
-기본 배치마다 양쪽 정답을 평균한 뒤 high와 low의 차이를 구한다. 실제 가설 하나를 표본으로 실행하는 것이 언제나 최적이라는 가정은 두지 않는다. $D_R$가 양수여도 큰 충돌에서 표본 자체가 평균보다 나쁜 경우에는 성능 우위로 주장하지 않는다. 추가로 정확한 후보와 모멘트 Gaussian을 직접 비교한다.
+For each base layout, both correct answers are averaged and then the difference between high and low is taken. We do not assume that executing one true hypothesis as a sample is always optimal. Even if $D_R$ is positive, when the sample itself is worse than the mean under large conflict, it is not claimed as a performance advantage. In addition, the exact candidate and the moment Gaussian are compared directly.
 
-## 2. Teacher 행동 차이가 실제 손해를 예측하는지 검사
+## 2. Test whether the Teacher action difference predicts actual loss
 
-같은 시작 상태에서 선택한 코드만 바꾼다. 실제 목표 i에서 첫 8스텝을 i 또는 j의 코드로 진행한 후 양쪽 모두 i의 코드로 복귀한다. 반대 목표 j에서도 반복한다. 첫 8스텝 중 종료가 발생하면 해당 에피소드 종료를 존중한다. 최초 에피소드 도달 여부, 도달 시간, 비용과 예산 위반 차이를 보고한다. 고정 상태에서 한 스텝만 바꾸는 분석을 함께 둔다. 이 검사는 별도 난수로 수행하며 이후 주 비교의 그룹을 사후 선택하는 데 사용하지 않는다.
+Only the selected code is changed from the same starting state. With true goal i, the first 8 steps proceed with the code of i or j, and then both return to the code of i. This is repeated with the opposite goal j. If termination occurs within the first 8 steps, that episode termination is respected. Whether the first episode reaches the goal, the time to reach, and the differences in cost and budget violation are reported. An analysis that changes only one step from a fixed state is included alongside. This test is run with separate random numbers and is not used to select the groups of the later main comparison after the fact.
 
-큰 JS가 실제 실행 손해로 이어지지 않으면 해당 지표만으로 행동 충돌을 정의할 근거가 약하다. 이 경우 목표 방향과 Teacher 분산의 영향을 점검하고 독립 과제에서 새로운 지표를 검증한다.
+If a large JS does not lead to an actual execution loss, the basis for defining action conflict by that metric alone is weak. In that case the effects of goal direction and Teacher variance are checked, and a new metric is validated on independent tasks.
 
 
-## 3. 어떤 추정기가 필요한지 분리
+## 3. Isolate which estimator is needed
 
-**통제 실험**에서 우선 기존 시드 45–49의 추정기와 동결 Teacher를 동일 조건에서 사용한다. 정확한 후보와 정확한 평균에서 차이가 있으면, 그 차이를 실용적인 추정기가 얼마나 회복하는지 측정한다.
+In the **controlled experiment**, the estimators of existing seeds 45–49 and the frozen Teacher are first used under identical conditions. If the exact candidate and the exact mean differ, we measure how much of that difference a practical estimator recovers.
 
-1. Point, 대각 Gaussian, 상관 Gaussian, GMM2/4, FM을 개별 optimizer·개별 gradient clipping으로 학습한다. 데이터, 공통 조건, 검증 예산을 맞춘다. 기존 코드에서는 여러 head의 gradient norm을 합쳐 제한하므로 재학습한 대조군을 별도 표시한다. FM은 기존 Euler 16으로 시작한다.
-2. 동일한 관측에 대해 후보별 확률 오차, 유효 후보에서 멀리 떨어진 질량, energy distance를 비교한다. 후보별 구분을 위한 거리 기준과 표본 수를 바꾼 민감도도 본다. 분포 진단은 조건당 256개 표본, 실행은 갱신 시 한 개로 구분한다. 고정 묶음과 초기 잡음의 재사용 효과는 별도 표에서 비교한다.
-3. M=1은 정답을 이미 아는 조건이다. 연속 단봉 대조군은 하나의 목표 중심 근처에 작은 연속 위치 불확실성을 둔다. 시작 시에는 실제 분포를 알고, 이동 중에는 관측과 모순되는 위치의 사후 질량을 근사해 단봉성이 유지되는지 확인한다. 조건부 분포가 다봉형으로 바뀐 시점은 단봉으로 분류하지 않는다. 물리 좌표와 인코딩된 z 공간 모두 점검한다.
-4. 두 개의 비슷한 성능이 동등성을 의미하지 않으므로 허용 차이를 사전 지정한다. GMM이 충분하면 여러 가설의 가치까지만 주장한다. 모멘트 Gaussian도 충분하면 공분산 표현과 모드 분리의 영향을 구분한다.
+1. Point, diagonal Gaussian, correlated Gaussian, GMM2/4 and FM are trained with separate optimizers and separate gradient clipping. Data, shared conditions and validation budget are matched. Because the existing code clips the combined gradient norm of several heads, the retrained controls are marked separately. FM starts with the existing Euler 16.
+2. For the same observations, per-candidate probability error, mass far from valid candidates and energy distance are compared. Sensitivity to the distance threshold used to separate candidates and to the sample count is also examined. Distribution diagnostics use 256 samples per condition, and execution uses one per refresh. The effect of reusing fixed bundles and initial noise is compared in a separate table.
+3. M=1 is the condition where the correct answer is already known. The continuous unimodal control places a small continuous position uncertainty near one goal center. At the start the true distribution is known, and during movement the posterior mass at positions contradicted by observations is approximated to check that unimodality is maintained. A time step at which the conditional distribution has become multimodal is not classified as unimodal. Both physical coordinates and the encoded z space are checked.
+4. Two similar performances do not imply equivalence, so the tolerated difference is specified in advance. If GMM is enough, only the value of several hypotheses is claimed. If the moment Gaussian is also enough, the effects of covariance representation and mode separation are distinguished.
 
-## 4. 일반 DarkPoint에서 학습한 이력으로 재현
+## 4. Reproduce with history learned in general DarkPoint
 
-통제 실험의 정확한 마스크를 가리고, 같은 배치에서 관측·행동·보상·비용·종료만으로 이력을 구성한다. 우선 위험 구역 고정 조건을 유지하고 추정기를 재학습한다. 다음으로 목표와 위험 구역이 모두 숨겨진 일반 DarkPoint로 확장한다.
+The exact mask of the controlled experiment is hidden, and history is built from only observation, action, reward, cost and termination on the same layouts. First the fixed-hazard-zone condition is kept and the estimators are retrained. Next this is extended to general DarkPoint, where both goal and hazard zones are hidden.
 
-- 통제 → 마스크 제거 → 일반 환경 순서로 한 번에 바뀌는 정보를 제한한다. 중간 단계에서 공개 좌표 크기까지 숨기면 점진적 비교가 어려워질 수 있으므로 좌표 공개 여부를 따로 표시한다.
-- 일반 환경에서는 같은 이력을 만들 수 있는 배치를 검증용으로 생성한다. 공통 초기 방향과 행동열을 재생하고 실제 Student가 받는 관측·보상·비용·종료와 일치하는지 검사한다. 목표와 위험 구역은 충돌하지 않는 센서 객체라는 시뮬레이터 조건을 확인한다. 실제 prior로 가중하지 않은 대안은 양립 가능성의 예시로만 쓴다. 정확한 posterior나 자연 발생 빈도로 해석하지 않는다.
-- 주 비교군은 SCARED, 동일 폭 이력+0, 이력+점 추정, 이력+Gaussian, 이력+GMM, 이력+FM 평균·표본이다. 공개 상태+z만 받는 strict는 별도 병목 실험이다. 학습 전이량 30M·50M에 Teacher와 자료 비용을 포함하고 UTD 64를 맞춘다. 전체 학습 시드 최소 3개, 핵심 결과는 5개를 목표로 한다. 설계가 선정된 뒤에만 대규모 학습을 시작한다.
+- The order controlled → mask removed → general environment limits the information that changes at once. Hiding even the public coordinate magnitudes at the intermediate stage could make the stepwise comparison difficult, so whether coordinates are public is marked separately.
+- In the general environment, layouts that can produce the same history are generated for validation. The shared initial heading and action sequence are replayed and checked for agreement with the observation, reward, cost and termination the actual Student receives. The simulator condition that goals and hazard zones are non-colliding sensor objects is confirmed. Alternatives not weighted by the true prior are used only as examples of compatibility. They are not interpreted as the exact posterior or as natural occurrence frequency.
+- The main arms are SCARED, same-width history+0, history+point estimate, history+Gaussian, history+GMM, and history+FM mean/sample. strict, which receives only public state+z, is a separate bottleneck experiment. The Teacher and data cost are included in the 30M/50M training transitions and UTD 64 is matched. The target is at least 3 full training seeds, and 5 for the key results. Large-scale training starts only after the design has been selected.
 
-## 5. 갱신 규칙은 마지막에 개입
+## 5. The refresh rule intervenes last
 
-분포를 고정한다. 정확한 후보가 남아 있을 때 선택한 가설을 유지하다 소거되면 다시 뽑는 방식, 매 스텝, 8스텝, 갱신 횟수를 맞춘 무작위 방식을 비교한다. 첫 성공과 후보가 하나로 줄어든 시점은 서로 다를 수 있다. 정확한 단일 후보에서는 어떤 난수로 뽑아도 같은 코드인지 검사한다.
+The distribution is fixed. While exact candidates remain, we compare holding the selected hypothesis and redrawing when it is eliminated, every step, every 8 steps, and a random scheme matched in number of refreshes. The first success and the time the candidates reduce to one can differ. With an exact single candidate, we check that the same code results no matter which random number is used to draw.
 
-이어서 학습한 추정기에서 첫 성공 직후의 동일 상태를 복제해 다음 에피소드부터 재추출, 성공 당시 코드 유지, 초기 잡음만 유지, 최신 조건부 평균을 비교한다. 계승한 잡음이 같은 과제 가설을 유지하는지도 측정한다. 이력 캐시·증거·공개 상태와 행동 난수를 맞춘다. 미도달 과제는 전체 효과에서 차이 0으로 남긴다. 기존 Phase 1.6의 연속 표본 학습은 이 검증에 활용할 체크포인트를 제공한다.
+Next, with the learned estimator, the identical state right after the first success is cloned and we compare resampling from the next episode, keeping the code at the time of success, keeping only the initial noise, and the latest conditional mean. Whether inherited noise keeps the same task hypothesis is also measured. The history cache, evidence, public state and action random numbers are matched. Tasks that never reach the goal are left as difference 0 in the overall effect. The continuous-sample training of the existing Phase 1.6 provides checkpoints to use for this verification.
 
-## 6. 주 지표와 중단 기준
+## 6. Main metrics and stopping criteria
 
-모든 주행 실험에서 K=20, H=75, 과제 내 이력 또는 증거를 유지하고 매 에피소드 물리와 원래 예산을 초기화한다. 각 과제의 회차별 Return·Cost·예산을 저장하고 ID와 OOD를 따로 보고한다. 회차별 평균 Return·Cost·예산 위반율, 누적 Return·Cost·평균 Cost·누적 에피소드 위반율, 첫 도달과 이후 재도달률을 기록한다. 한 번이라도 위반한 과제의 비율은 별도 지표다. 공통 시나리오와 행동 난수를 사용하고 학습 시드와 기본 배치를 단위로 불확실성을 계산한다. 과거 2026121311과 2026121001은 개발용이다. 새 평가 시드는 기존 사용 이력과 중복 여부를 확인한 뒤 설정 파일에 고정한다.
+In all rollout experiments, K=20, H=75, the within-task history or evidence is kept, and the physics and original budget are reset every episode. Per-episode Return, Cost and budget are saved for each task, and ID and OOD are reported separately. Per-episode mean Return, Cost and budget violation rate, cumulative Return, Cost, mean Cost and cumulative episode violation rate, and the first-reach and subsequent re-reach rates are recorded. The fraction of tasks that violated at least once is a separate metric. Shared scenarios and action random numbers are used, and uncertainty is computed with training seeds and base layouts as the units. The past 2026121311 and 2026121001 are for development. A new evaluation seed is fixed in the config file after checking that it does not overlap with existing usage history.
 
-- 정확한 후보 표본이 큰 행동 차이에서조차 평균을 이기지 못하면 단일 가설을 직접 실행하는 접근을 재검토한다. 전체 후보의 행동을 종합하는 정책이 유리한지 별도로 확인한다.
-- 모든 조건에서 같은 이득이 나면 행동 충돌에 특화된 주장에 근거가 약하다. 좌표 표현, 평균 코드의 비유효성, 정책 용량을 점검한다.
-- 실제 history에서 재현되지 않으면 공개 마스크 기반의 기전 연구로 한정한다. 안전 비용을 더 지불해 얻은 Return은 안전한 개선으로 보고하지 않는다.
-- Masked Context FM은 마스크를 제거한 이후 추정 손실이 주 병목일 때, GMM 대비 FM의 고유 기여가 필요하면 연속·가변 후보 수 설정에서 검토한다.
+- If the exact candidate sample cannot beat the mean even under a large action difference, the approach of directly executing a single hypothesis is reconsidered. Whether a policy that aggregates the actions of all candidates is advantageous is checked separately.
+- If the same gain appears in all conditions, the basis for a claim specific to action conflict is weak. The coordinate representation, the invalidity of the mean code and the policy capacity are checked.
+- If it is not reproduced with real history, the work is limited to a mechanism study based on the public mask. Return obtained by paying more safety cost is not reported as a safe improvement.
+- Masked Context FM is considered in the continuous, variable-candidate-count setting if, after the mask is removed, estimation loss is the main bottleneck and FM's own contribution over GMM is needed.
 
-Claude Fable high의 독립 검토에서 제안한 동일한 후보 수에서의 JS 비교와 과제별 도달 난이도 통제를 반영했다. JS만으로 행동 충돌이 증명되지는 않으므로 잘못된 가설을 실행한 손해를 추가로 검증한다.
+This reflects the comparison of JS at the same candidate count and the control of per-task reach difficulty proposed in an independent review by Claude Fable high. Because JS alone does not prove action conflict, the loss from executing the wrong hypothesis is verified additionally.
 

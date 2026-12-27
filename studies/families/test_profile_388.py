@@ -25,16 +25,16 @@ def test_cpu_audit():
     import profile_report_388 as r
     assert r.PROFILES==gpu.PROFILES==r.METHODS[-3:]
     d={sp+'/VisibilityProfile-'+m:dict(mean=3.,lo=.01,hi=4.) for sp in r.SPLITS for m in ('GaussianMean','GlobalProfile')}
-    assert r.decision(d).endswith('지지')
+    assert r.decision(d).endswith('supported')
     d['ID/VisibilityProfile-GaussianMean'].update(mean=-1.,lo=-2.)
-    assert r.decision(d).endswith('보류')
+    assert r.decision(d).endswith('on hold')
     d['ID/VisibilityProfile-GaussianMean'].update(mean=-2.2,lo=-3.,hi=-2.01)
-    assert r.decision(d).endswith('기각')
+    assert r.decision(d).endswith('rejected')
     d['ID/VisibilityProfile-GaussianMean'].update(mean=0.,lo=-1.9,hi=2.)
     d['OOD/VisibilityProfile-GlobalProfile'].update(mean=2.,hi=3.)
-    assert r.decision(d).endswith('보류')
+    assert r.decision(d).endswith('on hold')
     d['OOD/VisibilityProfile-GlobalProfile'].update(hi=2.99)
-    assert r.decision(d).endswith('기각')
+    assert r.decision(d).endswith('rejected')
     r.parent.verify()
     with np.load(r.parent.FIT) as b:failed=b['failed']
     for s in r.SEEDS:

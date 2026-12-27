@@ -43,7 +43,7 @@ def collect():
         with ProcessPoolExecutor(12) as pool:
             for name,h in pool.map(one,[(s,i) for s,n in SIZES.items() for i in range(n)]):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'연속 거리 물리 세계 {len(hashes)}/896')
+                if len(hashes)%64==0:log(f'continuous-distance physics worlds {len(hashes)}/896')
         assert set(hashes)==set(f.name for f in BANK.glob('*.npz'))
         write(D/'bank.json',**hashes)
 if __name__=='__main__':collect()

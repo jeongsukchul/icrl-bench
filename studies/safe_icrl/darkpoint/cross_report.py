@@ -44,16 +44,16 @@ def load_cell(seed,sp):
 
 def analyze():
     rows=[]; mixtures=[]; contrasts=[]; statuses={}
-    lines=['# E07 동일 이력 추론과 E08 성분 진단','',
-           'E05 재사용 사후 분석 · 평가 2026121911 · ID와 OOD 각각 256과제 · K=20 · H=75 · 회차 간 이력 유지. 64개 코드 표본은 같은 회차의 동일한 정보에서 뽑는다. 이력 출처가 수행한 행동의 결과는 [기존 곡선](../reports/episodes.md)에 있다. 다른 추정기의 오프라인 추론으로 그 결과를 얻었다고 해석할 수 없다.',
-           '','[전체 교차 곡선](cross.csv) · [성분 진단](mixture.csv) · [짝지은 차이](cross_paired.csv)','']
+    lines=['# E07 same-history inference and E08 component diagnostics','',
+           'Post-hoc analysis reusing E05 · evaluation 2026121911 · 256 tasks each for ID and OOD · K=20 · H=75 · history kept across episodes. The 64 code samples are drawn from identical information in the same episode. The results of the actions taken by the history source are in the [existing curves](../reports/episodes.md). They cannot be interpreted as having been obtained by the offline inference of a different estimator.',
+           '','[Full cross curves](cross.csv) · [Component diagnostics](mixture.csv) · [Paired differences](cross_paired.csv)','']
     W=np.random.default_rng(2026121928).multinomial(256,np.ones(256)/256,10000)/256
     for sp in SPLITS:
         data={s:v for s in range(42,47) if (v:=load_cell(s,sp)) is not None}
         statuses[sp]={'complete':list(data),'E07':WAIT,'E08':WAIT}
-        lines+=['## '+sp+' · '+str(len(data))+'/5 시드','']
+        lines+=['## '+sp+' · '+str(len(data))+'/5 seeds','']
         if not data:
-            lines.append('검증을 통과한 결과를 기다리는 중이다.\n')
+            lines.append('Waiting for results that have passed verification.\n')
             continue
         for seed,arr in data.items():
             for i,source in enumerate(METHODS):
@@ -69,15 +69,15 @@ def analyze():
         def stack(k):
             return np.stack([a[k] for a in data.values()])
         E=stack('energy')[...,15:].mean(-1)
-        lines+=['후반 16–20회 energy score. 작을수록 좋다. 각 행은 주행을 만든 정책의 추정기다.','',
-                '|이력 출처|Gaussian|GMM1|GMM4|FM|','|---|---:|---:|---:|---:|']
+        lines+=['Late energy score over episodes 16–20. Smaller is better. Each row is the estimator of the policy that produced the rollouts.','',
+                '|History source|Gaussian|GMM1|GMM4|FM|','|---|---:|---:|---:|---:|']
         for name,row in zip(METHODS,E.mean((0,3))):
             lines.append('|'+name+'|'+'|'.join(f'{x:.4f}' for x in row)+'|')
-        lines+=['','|추정기|평균 MSE¹|표본 MSE|분산|90% 포함률|구간 폭|행동 MSE|clip 비율|','|---|---:|---:|---:|---:|---:|---:|---:|']
+        lines+=['','|Estimator|Mean MSE¹|Sample MSE|Variance|90% coverage|Interval width|Action MSE|clip rate|','|---|---:|---:|---:|---:|---:|---:|---:|']
         for j,name in enumerate(METHODS):
             vals=[stack(k)[:,:,j,:,15:].mean() for k in ('corrected_mean_mse','sample_mse','variance','coverage90','width90','action_mse','clip_rate')]
             lines.append('|'+name+'|'+'|'.join(f'{v:.4f}' for v in vals)+'|')
-        lines+=['','¹ 64회 추출에 의한 평균 추정 편향을 보정했다. 90% 포함률은 좌표별 경험적 5–95 분위수 기준이며 공동 분포 보장은 없다. 행동 MSE는 시작 상태에서 참 코드와 추출 코드의 tanh 정책 평균 명령 차이다.','']
+        lines+=['','¹ The bias of the mean estimate due to 64 draws was corrected. 90% coverage is based on per-coordinate empirical 5–95 quantiles and gives no joint-distribution guarantee. Action MSE is the difference in the tanh policy mean command between the true code and the drawn code at the starting state.','']
         for name,l,r in [('E07',3,0),('E08',1,2)]:
             # Both hypotheses predict negative differences.
             diff=E[:,:,l]-E[:,:,r]
@@ -89,13 +89,13 @@ def analyze():
             lines.append(f'- {label} · {per.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] · {st}')
             for s,v in zip(data,diff):
                 contrasts.append(dict(split=sp,seed=s,contrast=label,overall=v.mean(),**dict(zip(METHODS,v.mean(1)))))
-        lines+=['','과제 단위 95% 구간은 출처와 모델 평균 후의 10,000회 재표집 결과다. 시드 모집단의 신뢰구간은 아니다.',
-                '','|GMM4|유효 성분 수|최대 가중치|최대 책임도|최고 가중치 성분 MSE|가장 가까운 성분 MSE|책임도 가중 확률|',
+        lines+=['','The task-level 95% interval is the result of 10,000 resamples after averaging over sources and models. It is not a confidence interval for the seed population.',
+                '','|GMM4|Effective components|Max weight|Max responsibility|Top-weight component MSE|Nearest component MSE|Responsibility-weighted probability|',
                 '|---|---:|---:|---:|---:|---:|---:|']
-        for phase,sl in [('1회',slice(0,1)),('16–20회',slice(15,20))]:
+        for phase,sl in [('episode 1',slice(0,1)),('episodes 16–20',slice(15,20))]:
             vals=[stack(k)[...,sl].mean() for k in ('effective_components','max_weight','max_responsibility','top_mse','best_mse','responsible_mass')]
             lines.append('|'+phase+'|'+'|'.join(f'{v:.4f}' for v in vals)+'|')
-        lines+=['','책임도는 표준화한 참 코드를 사용한 학습 밀도 기준이다. 성분별 MSE는 변환과 범위 제한을 거친 성분 중심으로 계산한다. 마지막 열은 Σᵢ wᵢ rᵢ로 정답을 본 뒤 계산한 책임도 r과 정답 없이 주어진 가중치 w의 내적이다. mixture.csv의 within_variance와 center_rms는 표준화 좌표에서의 성분 분산 평균과 중심 RMS다. clip 비율은 범위 제한 전 [-1,1]을 벗어난 좌표의 비율이다. 가장 가까운 성분은 평가용 정답을 사용한다.','']
+        lines+=['','Responsibility is based on the training density using the standardized true code. Per-component MSE is computed with component centers after the transform and range clipping. The last column is Σᵢ wᵢ rᵢ, the inner product of the responsibility r computed after seeing the correct answer and the weight w given without it. within_variance and center_rms in mixture.csv are the mean component variance and the center RMS in standardized coordinates. clip rate is the fraction of coordinates outside [-1,1] before range clipping. The nearest component uses the evaluation-only correct answer.','']
     save_csv("cross.csv",rows);save_csv("mixture.csv",mixtures);save_csv("cross_paired.csv",contrasts)
     write("matched.md",'\n'.join(lines))
     return statuses

@@ -6,19 +6,19 @@ def decision(r):
     a=r['OOD/DPTMaskCmd-DPTMask']
     u,v=np.mean(h['seeds'][:4]),np.mean(h['seeds'][4:])
     if min(h['mean'],a['mean'])>=5 and min(h['lo'],a['lo'],u,v,r['ID/primary']['mean'])>0:
-        return '지지 · 시간과 종점을 넘어선 명령 이력의 결정 가치'
-    if h['hi']<5:return '기각 · 명령 이력의 5%p 추가 성공 효과'
-    return '보류 · 명령 이력의 추가 성공 효과 기준 미충족'
+        return 'supported · decision value of command history beyond time and endpoint'
+    if h['hi']<5:return 'rejected · 5%p additional success effect of command history'
+    return 'on hold · threshold for additional success effect of command history not met'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E363 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E363 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact is center 6 in both splits. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E363 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E363 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
-    budget=['|시드|방법|학생 전이 신규|두 번째 질의 노출|학습 초|','|---|---|---|---|---|']
+    budget=['|Seed|Method|New Student transitions|Second-query exposures|Training seconds|','|---|---|---|---|---|']
     banks={}
     for t in SPLITS:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
@@ -75,7 +75,7 @@ def publish():
                     md['id']+=kind
                     md['config'].update(comparison_suite='push_commands',comparison_variable='command_history',training_budget='384 labels 1200x128',updates=1200)
                     jobs.append((md,rec))
-    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p or _return cumulative difference|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027720363+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -102,10 +102,10 @@ def publish():
                             ('DPTMaskCmd-ASTEROID','DPTMaskCmd','ASTEROID'),('DPTMaskCmd-DPT','DPTMaskCmd','DPT')]:
                 add(key+suffix,val(m,6)-val(n,6),True)
     verdict=decision(stats)
-    lines=['# E363 · Push Bar 실패 중 명령 이력','',verdict,'',desc,'',rules,
-        '[전 회차](E363/episodes.md) · [대응 대조](E363/contrasts.md)','',
-        '주대조 primary는 DPTMaskCmd−DPTMaskTime. OOD 5%p 이상과 하한 양수, ID·장비군 양수, DPTMask 대비 OOD 5%p 이상과 하한 양수가 필요하다. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.','',
-        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines=['# E363 · Push Bar command history during failure','',verdict,'',desc,'',rules,
+        '[All episodes](E363/episodes.md) · [Paired contrasts](E363/contrasts.md)','',
+        'The primary contrast is DPTMaskCmd−DPTMaskTime. It requires at least 5%p on OOD with a positive lower bound, positive ID and hardware-group values, and at least 5%p on OOD versus DPTMask with a positive lower bound. Six fixed seeds, 10,000 paired resamples of 128 pairs.','',
+        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')

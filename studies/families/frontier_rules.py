@@ -10,13 +10,13 @@ def verdict(stats):
             return [stats['Hard'][sp]['FM8Fresh-'+c+'/'+metric] for c in controls]
         o,i=values('OOD'),values('ID')
         if any(x['hi']<threshold for x in o) or any(x['hi']< -1 for x in i):
-            return '실용 크기 미달'
+            return 'below practical size'
         if min(x['mean'] for x in i)>=-1 and all(x['mean']>=threshold and min(x['lo'],*x['seeds'])>0 for x in o):
-            return '지지'
-        return '보류'
+            return 'supported'
+        return 'on hold'
     a=step('hit',['FM8Local','FM8Base'],2)
-    b=step('score',['FM8Local','DPTFresh','ASTEROIDFresh','PointFresh','Gaussian8Fresh'],1) if a=='지지' else '검정 미진입'
-    return f'FM8 실패 이력 기반 발견률 {a} · 동일 선별 기준 누적 Return 우위 {b}'
+    b=step('score',['FM8Local','DPTFresh','ASTEROIDFresh','PointFresh','Gaussian8Fresh'],1) if a=='supported' else 'test not entered'
+    return f'FM8 discovery rate based on failure history {a} · cumulative Return advantage under the same selection criterion {b}'
 
 def replay(d,starts,world,a,r,candidates,index,mode):
     assert candidates.shape==a.shape+(8,) and index.shape==a.shape

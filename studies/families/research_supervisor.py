@@ -156,9 +156,9 @@ TECHNICAL_HOLDS={354:'754b51de3e10253a83b0a49b1b1d066a31ff939e32f20e30e5464d6944
 def manifest(i):
     file=ROOT/f'reports/E{i}/manifest.json'
     if i not in JOBS or not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest()!=JOBS[i]:
-        raise ValueError(f'E{i} 등록 해시 불일치')
+        raise ValueError(f'E{i} registration hash mismatch')
     c=chat.load(file)
-    if c['experiment_id']!=f'E{i}':raise ValueError('등록 ID 불일치')
+    if c['experiment_id']!=f'E{i}':raise ValueError('registration ID mismatch')
     return c
 
 def ctl(*args):
@@ -179,7 +179,7 @@ def check(i,ready,ack,memo,now):
         if not d.with_suffix('.md').exists() or not (d/'check.json').exists():return 'error: incomplete receipt'
         if not memo.get('verified'):
             valid=status(e,{}) or ''
-            if not valid.endswith('대조 완료'):
+            if not valid.endswith('cross-check complete'):
                 return 'error: delivery/check' if now-(d/'check.json').stat().st_mtime>300 else 'publishing'
             memo['verified']=now
         return 'reviewed' if e in ack else 'review'
@@ -195,29 +195,29 @@ def check(i,ready,ack,memo,now):
         memo['starts']=memo.get('starts',0)+1
         ctl('start','--no-block',unit)
         if memo['starts']==1:
-            log(e+' 감시 서비스 첫 시작 요청, 등록된 미완료분만 실행')
+            log(e+' watcher service first start requested, running only registered unfinished items')
         else:
-            log(e+' 감시 서비스 재시작 요청, 등록된 미완료분만 복구')
+            log(e+' watcher service restart requested, recovering only registered unfinished items')
     return 'activating'
 
 def reason(states):
-    if any(s.startswith('error') for s in states):return '장애 검토'
-    if 'review' in states:return '새 결과 종합'
-    if states and all(s in ('reviewed','technical hold') for s in states):return '다음 연구 결정'
+    if any(s.startswith('error') for s in states):return 'failure review'
+    if 'review' in states:return 'synthesize new results'
+    if states and all(s in ('reviewed','technical hold') for s in states):return 'next research decision'
     return ''
 
 def review_summary(states):
     held=[k for k,v in states.items() if v=='technical hold']
     pending=[f'{k} {v}' for k,v in states.items() if v not in ('reviewed','active','technical hold')]
     if not pending:
-        pending.append('등록 작업 실행 중' if 'active' in states.values() else '보류 외 등록 건 검토 완료' if held else '등록 묶음 검토 완료')
+        pending.append('registered jobs running' if 'active' in states.values() else 'review of registered items other than holds complete' if held else 'review of registered bundle complete')
     if held:
-        pending.append('기존 기술 보류 유지 '+', '.join(held))
+        pending.append('existing technical hold kept '+', '.join(held))
     return ' / '.join(pending)
 
 def wake(why,states,now,doc):
     # Repeated idle ticks should not flood the thread or repeat completion notices.
-    stamp=' / '.join(f'{k} {v}' for k,v in states.items() if v not in ('reviewed','active')) or '등록 묶음 검토 완료'
+    stamp=' / '.join(f'{k} {v}' for k,v in states.items() if v not in ('reviewed','active')) or 'review of registered bundle complete'
     event=f'{max(JOBS)} {why} {stamp}'
     prev=doc.get('wake',{})
     if not why:
@@ -227,7 +227,7 @@ def wake(why,states,now,doc):
         doc.update(key=event,since=now)
         return
     # A completed batch must not inherit a long cooldown from an earlier batch.
-    decision=why in ('새 결과 종합','다음 연구 결정','장애 검토')
+    decision=why in ('synthesize new results','next research decision','failure review')
     delay=120 if decision else 480
     repeat=1800 if decision else 7200
     if now-doc.setdefault('since',now)<delay:return
@@ -241,24 +241,24 @@ def wake(why,states,now,doc):
         thread=bound()
         # Keep the persisted cooldown key independent of the wording.
         stamp=review_summary(states)
-        msg=(f'[Safe ICRL · 자율 연구 정기 검토 · {why}] {stamp}. '
-             '기존 자율 연구 요청에 따른 별도 검토입니다. 최신 사용자 중단·변경 및 자원 제한이 우선합니다. '
-             '개별 완료 보고는 반복하지 마세요. icrl-bench/research/MAIN_PROGRAM.md, LIVE.md, 연구 트리, 실험 등록부, 원자료와 실제 서비스 상태를 확인하세요. '
-             '오류는 원인을 고쳐 누락분만 재개하고 완료 건은 전체 근거·반례·사전 기준으로 해석해 기록하세요. '
-             '기존 승인 범위에서 가장 중요한 결정을 바꿀 비중복 대조를 선택해 사전 등록·검산·서비스 연결까지 직접 진행하세요. '
-             '직전 재개 조건에 필요한 독립 자료를 기존 승인 범위에서 직접 만들 수 있는지 확인하세요. 같은 대조 반복과 무근거 학습은 피하고 실행 근거가 부족하면 중단 이유와 재개 조건을 기록하세요. 대화가 추가되어도 중단 지시가 없으면 기존 작업을 유지하세요.')
+        msg=(f'[Safe ICRL · autonomous research periodic review · {why}] {stamp}. '
+             'This is a separate review under the existing autonomous research request. The latest user stop·change instructions and resource limits take priority. '
+             'Do not repeat individual completion reports. Check icrl-bench/research/MAIN_PROGRAM.md, LIVE.md, the research tree, the experiment registry, the raw data and the actual service state. '
+             'For errors, fix the cause and resume only the missing part, and for completed items interpret and record them against the full evidence·counterexamples·pre-registered criteria. '
+             'Within the existing approved scope, choose the non-redundant contrast that would change the most important decision and carry it through pre-registration·verification·service hookup yourself. '
+             'Check whether the independent data needed for the latest resume condition can be produced directly within the existing approved scope. Avoid repeating the same contrast and training without grounds, and if the grounds for running are insufficient, record the reason for stopping and the resume condition. Even if the conversation continues, keep the existing work unless there is a stop instruction.')
         doc['wake']=dict(event=event,time=now,state='sending')
         chat.store(D/'watch.json',doc)
         doc['wake'].update(chat.enqueue(cli,thread,msg))
         doc['last_program']=now
-        log('메인 자율 검토 연결 · '+why+' · '+stamp)
+        log('main autonomous review hookup · '+why+' · '+stamp)
 
 def tick():
     now=time.time()
     f=D/'watch.json'
     doc=chat.load(f) if f.exists() else {}
     ready=chat.load(ROOT/'ready.json')
-    ack=set.intersection(*(ids((REPO/'research'/name).read_text(),'판정 반영') for name in ('SYNTHESIS.md','RESEARCH_TREE.md')))
+    ack=set.intersection(*(ids((REPO/'research'/name).read_text(),'Verdict reflected') for name in ('SYNTHESIS.md','RESEARCH_TREE.md')))
     states={}
     for i in JOBS:
         k=f'E{i}'
@@ -268,394 +268,394 @@ def tick():
     if not why and 'active' in states.values() and 'paused' not in states.values():
         # A multi-day study must not suppress cross-program review.
         if now-doc.setdefault('last_program',now)>=21600:
-            why='장기 실행과 전체 연구 검토'
+            why='long run and full research review'
     elif why:
         doc['last_program']=now
-    if doc.get('states')!=states:log('자동 연구 상태 '+str(states))
+    if doc.get('states')!=states:log('automatic research state '+str(states))
     doc.update(states=states,checked=now,reason=why)
     try:wake(why,states,now,doc)
-    except Exception as exc:log('검토 신호 전송 보류 '+str(exc)[:150])
+    except Exception as exc:log('review signal delivery on hold '+str(exc)[:150])
     chat.store(f,doc)
-    lines=['# 자동 연구 상태','',time.strftime('%F %T %Z')+' · '+(why or '실행 감시 중'),'']
-    if why=='다음 연구 결정':
-        lines.extend(['메인 등록 작업 0건 실행 중 · 별도 과제는 개별 상태 참조. 자동 검토는 다음 결정을 요청하며 실험 등록을 대신하지 않는다.',''])
+    lines=['# Automatic research state','',time.strftime('%F %T %Z')+' · '+(why or 'watching runs'),'']
+    if why=='next research decision':
+        lines.extend(['0 main registered jobs running · see the individual states for separate tasks. The automatic review requests the next decision and does not replace experiment registration.',''])
     for k,v in states.items():
         link=k+'.md' if k in ready else k+'/registered.md'
         if v=='technical hold':link=k+'/TECHNICAL_HOLD.md'
         lines.append(f'- [{k}](../{link}) {v}')
         if k=='E389':
             n=len(list((ROOT/'raw').glob('E389-*.npz')))
-            lines.append(f'  Push Bar 실패 순위 · 오프라인 {n}/6')
+            lines.append(f'  Push Bar failure ranking · offline {n}/6')
         if k=='E388':
             n=len(list((ROOT/'raw').glob('E388-*.npz')))
             w=len(list((ROOT/'raw/E388').glob('*.npz')))
-            lines.append(f'  Push Bar 이력별 분산 · 물리 {w}/2048 · 학습 및 평가 {n}/12')
+            lines.append(f'  Push Bar per-history variance · physics {w}/2048 · training and evaluation {n}/12')
         if k=='E387':
             n=len(list((ROOT/'raw').glob('E387-*.npz')))
             w=len(list((ROOT/'raw/E387').glob('*.npz')))
-            lines.append(f'  Push Bar 실패 이력 선별 · 물리 {w}/2048 · 학습 및 평가 {n}/12')
+            lines.append(f'  Push Bar failure-history screening · physics {w}/2048 · training and evaluation {n}/12')
         if k=='E386':
             n=len(list((ROOT/'raw').glob('E386-*.npz')))
             w=len(list((ROOT/'raw/E386').glob('*.npz')))
-            lines.append(f'  Push Bar 분산 학습 · 물리 {w}/2048 · 학습 및 평가 {n}/12')
+            lines.append(f'  Push Bar variance training · physics {w}/2048 · training and evaluation {n}/12')
         if k=='E384':
             n=len(list((ROOT/'raw').glob('E384-*.npz')))
             lines.append(f'  DarkRoom Easy·Hard {n}/66')
         if k=='E385':
             n=len(list((ROOT/'raw').glob('E385-*.npz')))
             w=len(list((ROOT/'raw/E385').glob('*.npz')))
-            lines.append(f'  Push Bar 물리 {w}/2048 · 학습 및 평가 {n}/12')
+            lines.append(f'  Push Bar physics {w}/2048 · training and evaluation {n}/12')
         if k=='E383':
             n=sum(1 for _ in (ROOT/'raw').glob('E383-*.npz'))
-            lines.append(f'  Alchemy 대표 제한 {n}/256')
+            lines.append(f'  Alchemy representative restriction {n}/256')
         if k=='E382':
             n=sum(1 for _ in (ROOT/'raw').glob('E382-*.npz'))
-            lines.append(f'  Alchemy 오래된 반응 {n}/256')
+            lines.append(f'  Alchemy stale response {n}/256')
         if k=='E381':
             n=sum(1 for _ in (ROOT/'raw').glob('E381-*.npz'))
-            lines.append(f'  DarkRoom 첫 인접 진단 {n}/36')
+            lines.append(f'  DarkRoom first-adjacency diagnostic {n}/36')
         if k=='E380':
             n=sum(1 for _ in (ROOT/'raw').glob('E380-*.npz'))
-            lines.append(f'  DarkRoom 소진 위치 평가 {n}/72')
+            lines.append(f'  DarkRoom exhausted-location evaluation {n}/72')
         if k=='E379':
             n=sum(1 for _ in (ROOT/'raw').glob('E379-*.npz'))
-            lines.append(f'  Push Bar 접촉 전 높이 점검 {n}/128')
+            lines.append(f'  Push Bar pre-contact height check {n}/128')
         if k=='E378':
             n=sum(1 for _ in (ROOT/'raw').glob('E378-*.npz'))
-            lines.append(f'  Alchemy 점수 간격 진단 {n}/512')
+            lines.append(f'  Alchemy score-gap diagnostic {n}/512')
         if k=='E377':
             n=sum(1 for _ in (ROOT/'raw').glob('E377-*.npz'))
-            lines.append(f'  Alchemy 행동 투표와 점수 평균 진단 {n}/512')
+            lines.append(f'  Alchemy action-vote and score-mean diagnostic {n}/512')
         if k=='E376':
             n=sum(1 for _ in (ROOT/'raw').glob('E376-*.npz'))
-            lines.append(f'  Alchemy 실패 색 재사용 제외 진단 {n}/512')
+            lines.append(f'  Alchemy failed-color reuse exclusion diagnostic {n}/512')
         if k=='E375':
             n=sum(1 for _ in (ROOT/'raw').glob('E375-*.npz'))
-            lines.append(f'  Alchemy 실패 색 회피 진단 {n}/512')
+            lines.append(f'  Alchemy failed-color avoidance diagnostic {n}/512')
         if k=='E374':
             n=sum(1 for _ in (ROOT/'raw').glob('E374-*.npz'))
-            lines.append(f'  Alchemy 첫 무변화 관측 진단 {n}/512')
+            lines.append(f'  Alchemy first no-change observation diagnostic {n}/512')
         if k=='E373':
             n=sum(1 for _ in (ROOT/'raw').glob('E373-*.npz'))
-            lines.append(f'  Alchemy 관측 후 재계획 진단 {n}/512')
+            lines.append(f'  Alchemy replanning-after-observation diagnostic {n}/512')
         if k=='E372':
             n=sum(1 for _ in (ROOT/'raw').glob('E372-*.npz'))
-            lines.append(f'  Alchemy 전이 규칙 일관성 진단 {n}/256')
+            lines.append(f'  Alchemy transition-rule consistency diagnostic {n}/256')
         if k=='E371':
             n=sum(1 for _ in (ROOT/'raw').glob('E371-*.npz'))
-            lines.append(f'  DarkRoom 먼 경로 구조 진단 {n}/32')
+            lines.append(f'  DarkRoom far-path structure diagnostic {n}/32')
         if k=='E370':
             n=sum(1 for _ in (ROOT/'raw').glob('E370-*.npz'))
-            lines.append(f'  DarkRoom 같은 갈림길의 이력 진단 {n}/32')
+            lines.append(f'  DarkRoom same-fork history diagnostic {n}/32')
         if k=='E369':
             n=sum(1 for _ in (ROOT/'raw').glob('E369-*.npz'))
-            lines.append(f'  DarkRoom 공개 이력 축 교환 진단 {n}/30')
+            lines.append(f'  DarkRoom public-history axis-swap diagnostic {n}/30')
         if k=='E368':
             n=sum(1 for _ in (ROOT/'raw').glob('E368-*.npz'))
-            lines.append(f'  DarkRoom 탐색 이력 잠재 재추출 진단 {n}/30')
+            lines.append(f'  DarkRoom exploration-history latent redraw diagnostic {n}/30')
         if k=='E367':
             n=sum(1 for _ in (ROOT/'raw').glob('E367-*.npz'))
-            lines.append(f'  DarkRoom 공통 이력 미방문 방향 진단 {n}/30')
+            lines.append(f'  DarkRoom shared-history unvisited-direction diagnostic {n}/30')
         if k=='E366':
             n=sum(1 for _ in (ROOT/'raw/E366').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E366-*.npz'))
-            lines.append(f'  Push Bar 두 후보 선택 {n}/2048세계, {m}/6시드')
+            lines.append(f'  Push Bar two-candidate selection {n}/2048 worlds, {m}/6 seeds')
         if k=='E365':
             n=sum(1 for _ in (ROOT/'raw/E365').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E365-*.npz'))
-            lines.append(f'  Push Bar 로짓 결합 {n}/2048세계, {m}/6시드')
+            lines.append(f'  Push Bar logit combination {n}/2048 worlds, {m}/6 seeds')
         if k=='E364':
             n=sum(1 for _ in (ROOT/'raw/E364').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E364-*.npz'))
-            lines.append(f'  Push Bar 시간 조건 {n}/1024세계, {m}/6시드')
+            lines.append(f'  Push Bar time condition {n}/1024 worlds, {m}/6 seeds')
         if k=='E363':
             n=sum(1 for _ in (ROOT/'raw/E363').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E363-*.npz'))
-            lines.append(f'  Push Bar 명령 이력 {n}/512세계, {m}/6시드')
+            lines.append(f'  Push Bar command history {n}/512 worlds, {m}/6 seeds')
         if k=='E362':
             n=sum(1 for _ in (ROOT/'raw').glob('E362-*.npz'))
-            lines.append(f'  Alchemy 사전과 공개 반응 예측 {n}/128')
+            lines.append(f'  Alchemy prior and public-response prediction {n}/128')
         if k=='E361':
             n=sum(1 for _ in (ROOT/'raw').glob('E361-*.npz'))
-            lines.append(f'  Alchemy 첫 행동 순위와 후속 관측 {n}/128')
+            lines.append(f'  Alchemy first-action ranking and follow-up observation {n}/128')
         if k=='E360':
             n=sum(1 for _ in (ROOT/'raw').glob('E360-*.npz'))
-            lines.append(f'  Alchemy 공개 반응 동점 선별 {n}/64')
+            lines.append(f'  Alchemy public-response tie screening {n}/64')
         if k=='E359':
             n=sum(1 for _ in (ROOT/'raw').glob('E359-*.npz'))
-            lines.append(f'  Alchemy 색 구성과 동점 처리 {n}/256')
+            lines.append(f'  Alchemy color composition and tie handling {n}/256')
         if k=='E358':
             n=sum(1 for _ in (ROOT/'raw').glob('E358-*.npz'))
-            lines.append(f'  Alchemy 미래 관측과 행동 순위 {n}/128')
+            lines.append(f'  Alchemy future observation and action ranking {n}/128')
         if k=='E357':
             n=sum(1 for _ in (ROOT/'raw').glob('E357-*.npz'))
-            lines.append(f'  DarkRoom 방향 회전과 균등 제안 {n}/66')
+            lines.append(f'  DarkRoom direction rotation and uniform proposal {n}/66')
         if k=='E356':
             n=sum(1 for _ in (ROOT/'raw').glob('E356-*.npz'))
-            lines.append(f'  DarkRoom 실패 위치 이력과 행동 선별 {n}/120')
+            lines.append(f'  DarkRoom failure-location history and action screening {n}/120')
         if k=='E355':
             n=sum(1 for _ in (ROOT/'raw').glob('E355-*.npz'))
-            lines.append(f'  DarkRoom 실패 칸 표본 교체 {n}/54')
+            lines.append(f'  DarkRoom failed-cell sample replacement {n}/54')
         if k=='E354':
             n=sum(1 for _ in (ROOT/'raw').glob('E354-*.npz'))
-            lines.append(f'  DarkRoom 생성 잡음과 행동 표집 {n}/78')
+            lines.append(f'  DarkRoom generation noise and action sampling {n}/78')
         if k=='E353':
             n=sum(1 for _ in (ROOT/'raw').glob('E353-*.npz'))
-            lines.append(f'  DarkRoom 연속 보상 유지 {n}/60')
+            lines.append(f'  DarkRoom consecutive-reward retention {n}/60')
         if k=='E352':
             n=sum(1 for _ in (ROOT/'raw').glob('E352-*.npz'))
-            lines.append(f'  DarkRoom 첫 행동 교차 {n}/42')
+            lines.append(f'  DarkRoom first-action crossing {n}/42')
         if k=='E351':
             n=sum(1 for _ in (ROOT/'raw').glob('E351-*.npz'))
-            lines.append(f'  DarkRoom 보상 위치 {n}/96')
+            lines.append(f'  DarkRoom reward location {n}/96')
         if k=='E350':
             n=sum(1 for _ in (ROOT/'raw').glob('E350-*.npz'))
-            lines.append(f'  Alchemy 초기 규칙 분기 {n}/24')
+            lines.append(f'  Alchemy initial rule branching {n}/24')
         if k=='E349':
             n=sum(1 for _ in (ROOT/'raw').glob('E349-*.npz'))
-            lines.append(f'  Alchemy 가설 갱신 {n}/24')
+            lines.append(f'  Alchemy hypothesis update {n}/24')
         if k=='E348':
             n=sum(1 for _ in (ROOT/'raw').glob('E348-*.npz'))
-            lines.append(f'  Alchemy 가설 유지 {n}/24')
+            lines.append(f'  Alchemy hypothesis retention {n}/24')
         if k=='E347':
             n=sum(1 for _ in (ROOT/'raw').glob('E347-*.npz'))
-            lines.append(f'  Alchemy 행동 변동 {n}/50')
+            lines.append(f'  Alchemy action variation {n}/50')
         if k=='E346':
             n=sum(1 for _ in (ROOT/'raw').glob('E346-*.npz'))
-            lines.append(f'  Alchemy 공개 전이와 물약 기회비용 {n}/50')
+            lines.append(f'  Alchemy public transitions and potion opportunity cost {n}/50')
         if k=='E345':
             n=sum(1 for _ in (ROOT/'raw').glob('E345-*.npz'))
-            lines.append(f'  Alchemy 공개 반응과 짝 표본 {n}/44')
+            lines.append(f'  Alchemy public response and paired samples {n}/44')
         if k=='E344':
             n=sum(1 for _ in (ROOT/'raw').glob('E344-*.npz'))
-            lines.append(f'  Alchemy 규칙 판독과 정책 활용 {n}/44')
+            lines.append(f'  Alchemy rule reading and policy usage {n}/44')
         if k=='E343':
             n=sum(1 for _ in (ROOT/'raw').glob('E343-*.npz'))
-            lines.append(f'  Alchemy 공통 질의에서 이력과 행동 가치 {n}/48')
+            lines.append(f'  Alchemy history and action value on shared queries {n}/48')
         if k=='E342':
             n=sum(1 for _ in (ROOT/'raw').glob('E342-*.npz'))
-            lines.append(f'  Alchemy 규칙 이력 수집과 활용 {n}/170')
+            lines.append(f'  Alchemy rule-history collection and usage {n}/170')
         if k=='E341':
             n=sum(1 for _ in (ROOT/'raw').glob('E341-*.npz'))
-            lines.append(f'  Alchemy 48개에서 재탐색 {n}/128')
+            lines.append(f'  Alchemy re-exploration on 48 {n}/128')
         if k=='E340':
             n=sum(1 for _ in (ROOT/'raw').glob('E340-*.npz'))
-            lines.append(f'  DarkRoom 발견 이력 이전 {n}/24')
+            lines.append(f'  DarkRoom discovery-history transfer {n}/24')
         if k=='E339':
             n=sum(1 for _ in (ROOT/'raw').glob('E339-*.npz'))
-            lines.append(f'  DarkRoom 발견 회차 이력 가림과 복원 {n}/24')
+            lines.append(f'  DarkRoom discovery-episode history masking and restoration {n}/24')
         if k=='E338':
             n=sum(1 for _ in (ROOT/'raw').glob('E338-*.npz'))
-            lines.append(f'  DarkRoom 경로와 평가 모델 교차 {n}/9')
+            lines.append(f'  DarkRoom path and evaluation-model crossing {n}/9')
         if k=='E337':
             n=sum(1 for _ in (ROOT/'raw').glob('E337-*.npz'))
-            lines.append(f'  DarkRoom 이전 회차 접근과 탐색 {n}/6')
+            lines.append(f'  DarkRoom earlier-episode access and exploration {n}/6')
         if k=='E336':
             n=sum(1 for _ in (ROOT/'raw').glob('E336-*.npz'))
-            lines.append(f'  DarkRoom 과거 이력과 보상 반응 {n}/6')
+            lines.append(f'  DarkRoom past history and reward response {n}/6')
         if k=='E335':
             n=sum(1 for _ in (ROOT/'raw').glob('E335-*.npz'))
-            lines.append(f'  DarkRoom 과거 실패와 발견 경로 {n}/6')
+            lines.append(f'  DarkRoom past failures and discovery path {n}/6')
         if k=='E334':
             n=sum(1 for _ in (ROOT/'raw').glob('E334-*.npz'))
-            lines.append(f'  DarkRoom 정지 감독과 새 경로 {n}/6')
+            lines.append(f'  DarkRoom stop supervision and new paths {n}/6')
         if k=='E333':
             n=sum(1 for _ in (ROOT/'raw').glob('E333-*.npz'))
-            lines.append(f'  DarkRoom 첫 보상 전달 경로 {n}/6')
+            lines.append(f'  DarkRoom first-reward transmission path {n}/6')
         if k=='E332':
             n=sum(1 for _ in (ROOT/'raw').glob('E332-*.npz'))
-            lines.append(f'  DarkRoom 첫 보상 대응 이력 {n}/6')
+            lines.append(f'  DarkRoom first-reward paired history {n}/6')
         if k=='E331':
             n=sum(1 for _ in (ROOT/'raw').glob('E331-*.npz'))
-            lines.append(f'  DarkRoom 동일 이력에서 표본 중심과 퍼짐 {n}/6')
+            lines.append(f'  DarkRoom sample center and spread on the same history {n}/6')
         if k=='E330':
             n=sum(1 for _ in (ROOT/'raw').glob('E330-*.npz'))
-            lines.append(f'  DarkRoom Hard 이력 복구와 대조 {n}/18')
+            lines.append(f'  DarkRoom Hard history repair and contrast {n}/18')
         if k=='E329':
             n=sum(1 for _ in (ROOT/'raw').glob('E329-*.npz'))
-            lines.append(f'  DarkRoom 발견 전후 개입과 동결 대조 {n}/54')
+            lines.append(f'  DarkRoom intervention before and after discovery and frozen contrast {n}/54')
         if k=='E328':
             n=sum(1 for _ in (ROOT/'raw').glob('E328-*.npz'))
-            lines.append(f'  DarkPoint 개입 뒤 주행과 무개입 대조 {n}/6')
+            lines.append(f'  DarkPoint post-intervention rollout and no-intervention contrast {n}/6')
         if k=='E327':
             n=sum(1 for _ in (ROOT/'raw').glob('E327-*.npz'))
-            lines.append(f'  DarkPoint 유효 단일 목표 대조 {n}/7')
+            lines.append(f'  DarkPoint valid single-goal contrast {n}/7')
         if k=='E326':
             n=sum(1 for _ in (ROOT/'raw').glob('E326-*.npz'))
-            lines.append(f'  DarkPoint 수집 원 지도 분할 검산 {n}/2')
+            lines.append(f'  DarkPoint collection original-map split verification {n}/2')
         if k=='E325':
             n=sum(1 for _ in (ROOT/'raw').glob('E325-*.npz'))
-            lines.append(f'  DarkPoint 동일 교체 시점 대조 {n}/17')
+            lines.append(f'  DarkPoint same replacement-time contrast {n}/17')
         if k=='E324':
             n=sum(1 for _ in (ROOT/'raw').glob('E324-*.npz'))
-            lines.append(f'  DarkRoom Easy·Hard 동결 표본 대조 {n}/42')
+            lines.append(f'  DarkRoom Easy·Hard frozen-sample contrast {n}/42')
         if k=='E323':
             n=sum(1 for _ in (ROOT/'raw').glob('E323-*.npz'))
-            lines.append(f'  DarkPoint 새 수집 및 공개 경로 선택 {n}/17')
+            lines.append(f'  DarkPoint new collection and public path selection {n}/17')
         if k=='E322':
             n=sum(1 for _ in (ROOT/'raw').glob('E322-*.npz'))
-            lines.append(f'  DarkPoint 성공 경로 대안 검산 {n}/7')
+            lines.append(f'  DarkPoint success-path alternative verification {n}/7')
         if k=='E321':
             n=sum(1 for _ in (ROOT/'raw').glob('E321-*.npz'))
-            lines.append(f'  DarkPoint 독립 위험 지도와 경로 검산 {n}/7')
+            lines.append(f'  DarkPoint independent hazard map and path verification {n}/7')
         if k=='E320':
             n=sum(1 for _ in (ROOT/'raw/E320').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E320-??.npz'))
-            lines.append(f'  Push Bar 세부 반응 물리 {n}/512 · 동결 평가 시드 {m}/6')
+            lines.append(f'  Push Bar detailed-response physics {n}/512 · frozen evaluation seeds {m}/6')
         if k=='E319':
             n=sum(1 for _ in (ROOT/'raw/E319').glob('*.npz'))
             fits=sum(1 for _ in (ROOT/'raw').glob('E319-??-fit.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E319-??.npz'))
-            lines.append(f'  Push Bar 물리 {n}/512 · 병렬 학습 시드 {fits}/6 · 평가 시드 {m}/6')
+            lines.append(f'  Push Bar physics {n}/512 · parallel training seeds {fits}/6 · evaluation seeds {m}/6')
         if k=='E318':
             n=sum(1 for _ in (ROOT/'raw/E318').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E318-*.npz'))
-            lines.append(f'  Push Bar 독립 첫 정책 물리 {n}/512 · 동결 모델 평가 시드 {m}/6')
+            lines.append(f'  Push Bar independent first-policy physics {n}/512 · frozen-model evaluation seeds {m}/6')
         if k=='E317':
             n=sum(1 for _ in (ROOT/'raw/E317').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E317-*.npz'))
             counts=fit_counts(ROOT,k,range(84,90),('ASTEROID','DPT','DPTMask','ASTEROIDMask','Self','Near','Far'))
-            lines.append(f'  Push Bar 마지막 수집 물리 {n}/896 · 학습 저장 V100 {sum(counts[:3])}/21, A6000 {sum(counts[3:])}/21 · 시드 수신 {m}/6')
+            lines.append(f'  Push Bar last-collection physics {n}/896 · training saved V100 {sum(counts[:3])}/21, A6000 {sum(counts[3:])}/21 · seeds received {m}/6')
         if k=='E316':
             n=sum(1 for _ in (ROOT/'raw/E316').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E316-*.npz'))
             counts=fit_counts(ROOT,k,range(78,84),('ASTEROID','DPT','DPTMask','Fix5','Fix6','Fix7','Mix'))
-            lines.append(f'  Push Bar 첫 접촉 교차 물리 {n}/512 · 학습 저장 V100 {sum(counts[:3])}/21, A6000 {sum(counts[3:])}/21 · 시드 수신 {m}/6')
+            lines.append(f'  Push Bar first-contact crossing physics {n}/512 · training saved V100 {sum(counts[:3])}/21, A6000 {sum(counts[3:])}/21 · seeds received {m}/6')
         if k=='E315':
             n=sum(1 for _ in (ROOT/'raw/E315').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E315-*.npz'))
-            lines.append(f'  Push Bar 학생 이력 교차 물리 {n}/512 · 시드별 6조건 {m}/6')
+            lines.append(f'  Push Bar Student-history crossing physics {n}/512 · 6 conditions per seed {m}/6')
         if k=='E314':
             n=sum(1 for _ in (ROOT/'raw/E314').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E314-*.npz'))
             fits=sum(1 for _ in (ROOT/'reports/E314').glob('*Mask-*.pt'))
-            lines.append(f'  Push Bar 좌표 입력 물리 {n}/512 · 학습 {fits}/15 · 평가 {m}/102')
+            lines.append(f'  Push Bar coordinate-input physics {n}/512 · training {fits}/15 · evaluation {m}/102')
         if k=='E313':
             n=sum(1 for _ in (ROOT/'raw/E313').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E313-*.npz'))
-            lines.append(f'  Push Bar 좌표 표현 물리 {n}/512 · 동결 평가 {m}/162')
+            lines.append(f'  Push Bar coordinate-representation physics {n}/512 · frozen evaluation {m}/162')
         if k=='E312':
             n=sum(1 for _ in (ROOT/'raw/E312').glob('*.npz'))
             m=sum(1 for _ in (ROOT/'raw').glob('E312-*.npz'))
-            lines.append(f'  Push Bar 위치 리셋 물리 {n}/512 · 동결 평가 {m}/108')
+            lines.append(f'  Push Bar position-reset physics {n}/512 · frozen evaluation {m}/108')
         if k=='E311':
             n=sum(1 for _ in (ROOT/'raw').glob('E311-*.npz'))
-            lines.append(f'  Push Bar 교차 진단 {n}/3')
+            lines.append(f'  Push Bar crossing diagnostic {n}/3')
         if k=='E310':
             n=sum(1 for _ in (ROOT/'raw').glob('E310-*.npz'))
-            lines.append(f'  Reacher3 두 도달 단서 진단 {n}/6')
+            lines.append(f'  Reacher3 two-reach cue diagnostic {n}/6')
         if k=='E309':
             n=sum(1 for _ in (ROOT/'raw').glob('E309-*.npz'))
-            lines.append(f'  Reacher2 두 목표 정보 진단 {n}/6')
+            lines.append(f'  Reacher2 two-goal information diagnostic {n}/6')
         if k=='E308':
             n=sum(1 for _ in (ROOT/'raw').glob('E308-*.npz'))
-            lines.append(f'  Reacher2 실패 정보량 진단 {n}/6')
+            lines.append(f'  Reacher2 failure-information amount diagnostic {n}/6')
         if k=='E307':
             n=sum(1 for _ in (ROOT/'raw').glob('E307-*.npz'))
-            lines.append(f'  Reacher2 조건부 면적 진단 {n}/6')
+            lines.append(f'  Reacher2 conditional-area diagnostic {n}/6')
         if k=='E306':
             n=sum(1 for _ in (ROOT/'raw').glob('E306-*.npz'))
             fits=sum(1 for _ in (ROOT/'reports'/'E306').glob('*.pt'))
-            lines.append(f'  Push Bar 동일 라벨 학습 {fits}/15 · 평가 {n}/54')
+            lines.append(f'  Push Bar same-label training {fits}/15 · evaluation {n}/54')
         if k=='E305':
             n=sum(1 for _ in (ROOT/'raw').glob('E305-*.npz'))
-            lines.append(f'  Push Bar 거리 구분 {n}/66')
+            lines.append(f'  Push Bar distance discrimination {n}/66')
         if k=='E304':
             n=sum(1 for _ in (ROOT/'raw').glob('E304-*.npz'))
-            lines.append(f'  Push Bar 반응 교체 {n}/48')
+            lines.append(f'  Push Bar response replacement {n}/48')
         if k=='E303':
             n=sum(1 for _ in (ROOT/'raw').glob('E303-*.npz'))
-            lines.append(f'  Push Bar 독립 검증 {n}/42')
+            lines.append(f'  Push Bar independent verification {n}/42')
         if k=='E302':
             n=sum(1 for _ in (ROOT/'raw').glob('E302-*.npz'))
-            lines.append(f'  Push Bar 대응 진단 {n}/6')
+            lines.append(f'  Push Bar paired diagnostic {n}/6')
         if k=='E301':
             n=sum(1 for _ in (ROOT/'raw').glob('E301-*.npz'))
             lines.append(f'  Push Bar context {n}/36')
         if k=='E300':
             n=sum(1 for _ in (ROOT/'raw').glob('E300-*.npz'))
-            lines.append(f'  Alchemy 부분 정보 {n}/256')
+            lines.append(f'  Alchemy partial information {n}/256')
         if k=='E298':
             n=sum(1 for _ in (ROOT/'raw').glob('E298-*.npz'))
-            lines.append(f'  Alchemy 실제 규칙 일치 {n}/42')
+            lines.append(f'  Alchemy actual-rule match {n}/42')
         if k=='E297':
             n=sum(1 for _ in (ROOT/'raw').glob('E297-*.npz'))
-            lines.append(f'  Alchemy 실제 이력과 적응 계획 {n}/74')
+            lines.append(f'  Alchemy actual history and adaptive planning {n}/74')
         if k=='E296':
             n=sum(1 for _ in (ROOT/'raw').glob('E296-*.npz'))
-            lines.append(f'  Alchemy 공개 이력 가치 하한 {n}/64')
+            lines.append(f'  Alchemy lower bound on public-history value {n}/64')
         if k=='E295':
             n=sum(1 for _ in (ROOT/'raw').glob('E295-*.npz'))
-            lines.append(f'  Alchemy 방향 복원과 행동 가치 {n}/6')
+            lines.append(f'  Alchemy direction restoration and action value {n}/6')
         if k=='E294':
             n=sum(1 for _ in (ROOT/'raw').glob('E294-*.npz'))
-            lines.append(f'  Alchemy 첫 반응 전달 경로 {n}/96')
+            lines.append(f'  Alchemy first-response transmission path {n}/96')
         if k=='E292':
             n=sum(1 for _ in (ROOT/'raw').glob('E292-*.npz'))
-            lines.append(f'  Alchemy 공개 반응 선별 {n}/12')
+            lines.append(f'  Alchemy public-response screening {n}/12')
         if k=='E291':
             n=sum(1 for _ in (ROOT/'raw').glob('E291-*.npz'))
-            lines.append(f'  Alchemy 첫 회차 후보 가치 {n}/12')
+            lines.append(f'  Alchemy first-episode candidate value {n}/12')
         if k=='E290':
             n=sum(1 for _ in (ROOT/'raw').glob('E290-*.npz'))
-            lines.append(f'  동일 잡음 위험 편차 진단 {n}/12')
+            lines.append(f'  same-noise hazard-deviation diagnostic {n}/12')
         if k=='E289':
             n=sum(1 for _ in (ROOT/'raw').glob('E289-*.npz'))
-            lines.append(f'  위험 후보 행동 진단 {n}/12')
+            lines.append(f'  hazard-candidate action diagnostic {n}/12')
         if k in ('E286','E287'):
-            initial,title=(6,'채널별 기억') if k=='E287' else (5,'분리 학습')
+            initial,title=(6,'per-channel memory') if k=='E287' else (5,'separate training')
             n=sum(1 for _ in (ROOT/'raw').glob(k+'-*.npz'))
             receipt_file=ROOT/'reports'/k/'check.json'
             if receipt_file.exists():
                 progress=f'{n}/{len(chat.load(receipt_file)["sha256"])}'
             elif n<initial:
-                progress=f'예비 검산 {n}/{initial}'
+                progress=f'preliminary verification {n}/{initial}'
             elif n==initial:
-                progress=f'예비 배열 {n}개 · 조건 확인 또는 첫 주행 중'
+                progress=f'{n} preliminary arrays · checking conditions or in the first rollout'
             else:
                 progress=f'{n}/{initial+24}'
-            lines.append(f'  {title} 및 조건부 검증 {progress}')
+            lines.append(f'  {title} and conditional verification {progress}')
         if k=='E285':
             n=sum(1 for _ in (ROOT/'raw').glob('E285-*.npz'))
-            lines.append(f'  목표 기억 훈련과 진단 {n}/18')
+            lines.append(f'  goal-memory training and diagnostic {n}/18')
         if k=='E284':
             n=sum(1 for _ in (ROOT/'raw').glob('E284-*.npz'))
             m=sum(1 for s in (51,52,53) for a in ('Gaussian','Point','FM') for b in 'PS'
                   if (ROOT/f'models/E284/s{s}/{a}{b}.json').exists())
-            lines.append(f'  수집·진단 {n}/30, 학습 {m}/18')
+            lines.append(f'  collection·diagnostic {n}/30, training {m}/18')
         if k=='E283':
             n=sum(1 for _ in (ROOT/'raw').glob('E283-*.npz'))
-            lines.append(f'  공통 실패 회차 교환 검산 {n}/12')
+            lines.append(f'  shared failure-episode swap verification {n}/12')
         if k=='E282':
             n=sum(1 for _ in (ROOT/'raw').glob('E282-*.npz'))
-            lines.append(f'  동일 지도 수집 및 FM 진단 {n}/36')
+            lines.append(f'  same-map collection and FM diagnostic {n}/36')
         if k=='E281':
             n=sum(1 for _ in (ROOT/'raw').glob('E281-*-paired.npz'))
-            lines.append(f'  동일 수집기 검증 분할 {n}/27')
+            lines.append(f'  same-collector validation split {n}/27')
         if k=='E280':
             n=sum(1 for _ in (ROOT/'raw').glob('E280-*-paired.npz'))
-            lines.append(f'  FM 손실·중심 오차 대조 {n}/36')
+            lines.append(f'  FM loss·center-error contrast {n}/36')
         if k=='E279':
             n=sum(1 for _ in (ROOT/'raw').glob('E279-*-paired.npz'))
-            lines.append(f'  FM 교차 검산 {n}건 · 재현 3건, 통과 시 총 36건')
+            lines.append(f'  FM cross-verification {n} runs · 3 reproductions, 36 in total on pass')
         if k=='E278':
             n=sum(1 for _ in (ROOT/'raw').glob('E278-*-Train-paired.npz'))
-            lines.append(f'  훈련 이력 진단 {n}/3')
+            lines.append(f'  training-history diagnostic {n}/3')
         if k=='E277':
             n=sum(1 for _ in (ROOT/'raw').glob('E277-*.npz'))
-            lines.append(f'  추정기와 수집 시드 교차 {n}/12')
+            lines.append(f'  estimator and collection-seed crossing {n}/12')
         if k=='E276':
             n=sum(not p.name.endswith('.part.npz') for p in (ROOT/'raw').glob('E276-*.npz'))
-            lines.append(f'  첫 성공 다음 회차 {n}/84')
+            lines.append(f'  episode after the first success {n}/84')
         if k=='E275':
-            lines.append(f'  자료 집계 {sum(1 for _ in (ROOT/"raw").glob("E275-*-paired.npz"))}/6')
+            lines.append(f'  data aggregation {sum(1 for _ in (ROOT/"raw").glob("E275-*-paired.npz"))}/6')
         if k=='E274':
-            lines.append(f'  신규 진행 {sum(1 for _ in (ROOT/"raw").glob("E274-*-FMNormalY-*.npz"))}/6')
+            lines.append(f'  new progress {sum(1 for _ in (ROOT/"raw").glob("E274-*-FMNormalY-*.npz"))}/6')
         if k=='E273':
-            lines.append(f'  진행 {sum(1 for _ in (ROOT/"raw").glob("E273-*.npz"))}/66')
+            lines.append(f'  progress {sum(1 for _ in (ROOT/"raw").glob("E273-*.npz"))}/66')
         if k in ('E256','E258','E260','E262','E267','E269','E270','E271','E272'):
             total={'E256':3450,'E258':7590,'E260':2070,'E262':1150,'E267':230,'E269':230,'E270':1380,'E271':1380,'E272':4140}[k]
-            lines.append(f'  진행 {sum(1 for _ in (ROOT/"raw"/k).glob("*.json"))}/{total}')
+            lines.append(f'  progress {sum(1 for _ in (ROOT/"raw"/k).glob("*.json"))}/{total}')
     tmp=D/'status.tmp'
     tmp.write_text('\n'.join(lines)+'\n')
     tmp.replace(D/'status.md')
@@ -665,7 +665,7 @@ def verify_program(cfg,program):
     expected=cfg.get('sha256',cfg.get('files',{})).get(key)
     data=(REPO/key).read_bytes()
     if not expected or hashlib.sha256(data).hexdigest()!=expected:
-        raise ValueError('실행 파일과 사전 등록 해시 불일치: '+key)
+        raise ValueError('executable file and pre-registration hash mismatch: '+key)
     return data
 
 def archive_program(cfg,program):
@@ -681,7 +681,7 @@ def archive_program(cfg,program):
             try:target.hardlink_to(f.name)
             except FileExistsError:pass
     if target.read_bytes()!=data:
-        raise ValueError('보존 코드와 등록 코드 불일치: '+program)
+        raise ValueError('archived code and registered code mismatch: '+program)
 
 
 if __name__=='__main__':

@@ -116,11 +116,11 @@ def collect():
     controls = ['History','ZGMM4Mean']
     deltas = [vec(main)-vec(c) for c in controls]
     safety = [(vec(main,rule='Weighted',metric='success')-vec(c,rule='Weighted',metric='success')).mean() for c in controls]
-    verdict='미결'
+    verdict='inconclusive'
     if all(d.mean()>=5 and d.min()>0 for d in deltas) and min(safety)>=-.5:
-        verdict='추가 검증 후보'
+        verdict='candidate for further validation'
     elif any(d.max()<=0 for d in deltas):
-        verdict='이 설정에서 ZFMMean 우위 기각'
+        verdict='ZFMMean advantage rejected in this setting'
     with (D/'by_seed.csv').open('w') as f:
         fields = ['success','optimal','paired','change','flipped_paired','cell_tv','unsupported']
         w = csv.writer(f)
@@ -128,23 +128,23 @@ def collect():
         for seed,s in zip(SEEDS,data):
             for k,v in s.items():
                 w.writerow([seed,*k,*[v.get(a,'') for a in fields]])
-    lines = [f'# E41 · 두 구역 단일 선택 · {verdict}','',
-        '주 지표는 새 반복 방문 OOD에서 대칭인 두 이력 모두에 최적의 선택을 한 쌍의 비율이다. 성공 확률은 선택한 구역의 사후질량이다. 같은 선택이라도 반복 조건에서 최적이면 51.300%, 반대면 48.700%다. 두 지표의 단위는 %다.',
-        '', '|ZFMMean 대비 기준|42 차이|43 차이|44 차이|평균 차이|가중 OOD 성공 차이|',
+    lines = [f'# E41 · Two-room single choice · {verdict}','',
+        'The primary metric is the fraction of pairs in which the optimal choice was made for both symmetric histories on the new repeat-visit OOD. Success probability is the posterior mass of the chosen room. Even for the same choice, it is 51.300% if optimal under the repeat condition and 48.700% otherwise. Both metrics are in %.',
+        '', '|Baseline vs ZFMMean|42 diff|43 diff|44 diff|Mean diff|Weighted OOD success diff|',
         '|---|---:|---:|---:|---:|---:|']
     for c,d,g in zip(controls,deltas,safety):
         lines.append(f'|{c}|'+''.join(f'{a:+.3f}|' for a in [*d,d.mean(),g]))
-    lines += ['','차이는 ZFMMean에서 기준을 뺀 %p다. 두 기준 각각 평균 +5%p, 세 시드 모두 양수, 가중 OOD 성공률 하락 0.5%p 이내가 재검증 기준이다. 어느 한 기준에서 세 시드 모두 0 이하이면 기각한다. 나머지는 미결이다.',
-        '', '평가 시드 2026122441, 규칙당 64쌍, ID와 방문 순서를 구역별로 묶은 OOD 각각 384개 이력이다. 훈련 및 E40 평가의 방문 횟수 벡터를 제외했다. 아래 개발 표는 2026122440, 규칙당 128쌍, 분할별 768개 이력을 재사용했다. 같은 자료의 순서만 바꾼 두 분할이다. 8회 실패 후 한 번 선택한다. 시드 42·43·44를 동일 가중했다. 비용과 누적 주행은 정의하지 않았다.',
-        '', '## 방법',
-        '', 'Clock은 좌측, Count는 미방문 수, Exact는 최적 수식이다. History, VAE, Swap과 정확한 사후확률 토큰 Posterior는 E40 정책이다. PosteriorDraw는 사후분포 표본 하나를 준다. Memory는 위치별 방문 횟수, Random은 학습 전 인코더, RewardAE는 결정론적 보상 복원기, ZMLP는 이력을 펼친 MLP다.',
-        '', 'Raw는 16칸 one-hot, Z는 8차원 고정 코드다. 목표를 관측할 수 있는 학습 시점에만 실제 칸을 정답으로 사용한다. Point는 MSE, Gaussian은 대각 공분산, GMM4는 4성분, FM은 Euler 16, CrossFM은 매 적분 시점에 이력 토큰을 참조한다. Categorical은 칸별 확률이다. Mean은 16개 표본의 평균 한 개, Moment는 16개로 계산한 전체 공분산 Gaussian 표본, Projected와 Compatible은 각각 전체 및 관측과 양립하는 칸으로 투영한다. 단일 표본 정책은 32회 반복을 평균했다. 모든 조건의 행동 결정에 동일한 이력 Transformer 구조를 쓴다.',
-        '', 'G/F는 Gaussian/FM이다. Align은 목표 정렬, NCE는 대조 학습, Obs는 방문 횟수 복원, Mem은 방문 횟수 입력, Both는 Obs와 Mem의 결합이다. 위험 정보나 회차 전환은 이 과제에 없다. 추정기를 추가 학습하는 조건은 1000 업데이트, BC는 E40과 같이 600 업데이트다.',
-        '', '[등록 원문](E41/registered.md) · [시드별 전체 결과](E41/by_seed.csv) · [학습 추이](E41/training.csv) · [설계 검토](../checks/E41-design.md) · [로컬 W&B]('+LINK+') · [방법별 직접 링크](E41/links.md)']
+    lines += ['','Differences are ZFMMean minus the baseline, in %p. The re-validation criterion is, for each of the two baselines, a mean of +5%p, all three seeds positive, and a weighted OOD success-rate drop within 0.5%p. It is rejected if all three seeds are at or below 0 against either baseline. Everything else is inconclusive.',
+        '', 'Evaluation seed 2026122441, 64 pairs per rule, 384 histories each for ID and for the OOD that groups visit order by room. Visit-count vectors from training and the E40 evaluation were excluded. The development table below reuses 2026122440, 128 pairs per rule, 768 histories per split. The two splits are the same data with only the order changed. One choice is made after 8 failures. Seeds 42·43·44 are weighted equally. Cost and cumulative rollouts are not defined.',
+        '', '## Methods',
+        '', 'Clock is left, Count is the number of unvisited cells, Exact is the optimal formula. History, VAE, Swap and the exact posterior-probability token Posterior are the E40 policies. PosteriorDraw gives one sample from the posterior. Memory is per-position visit counts, Random is an untrained encoder, RewardAE is a deterministic reward reconstructor, and ZMLP is an MLP over the flattened history.',
+        '', 'Raw is a 16-cell one-hot, Z is an 8-dimensional fixed code. The true cell is used as the label only at training time, when the goal is observable. Point is MSE, Gaussian is diagonal covariance, GMM4 has 4 components, FM is Euler 16, and CrossFM attends to the history tokens at every integration step. Categorical is per-cell probabilities. Mean is the single mean of 16 samples, Moment is a full-covariance Gaussian sample computed from 16, and Projected and Compatible project onto all cells and onto cells compatible with the observations, respectively. Single-sample policies are averaged over 32 repeats. All conditions use the same history Transformer architecture for the action decision.',
+        '', 'G/F are Gaussian/FM. Align is goal alignment, NCE is contrastive training, Obs is visit-count reconstruction, Mem is visit-count input, and Both combines Obs and Mem. This task has no hazard information or episode transitions. Conditions that additionally train the estimator use 1000 updates; BC uses 600 updates as in E40.',
+        '', '[Registered text](E41/registered.md) · [Full per-seed results](E41/by_seed.csv) · [Training curves](E41/training.csv) · [Design review](../checks/E41-design.md) · [Local W&B]('+LINK+') · [Direct links per method](E41/links.md)']
     for sub in ('New','Dev'):
-        title = '새 평가' if sub=='New' else 'E40 개발 평가'
-        lines += ['', f'## {title}', '', '각 칸은 성공 확률 / 좌우 모두 최적인 쌍의 비율이다.',
-                 '', '|방법|ID 균일|ID 가중|ID 반복|OOD 균일|OOD 가중|OOD 반복|','|---|---:|---:|---:|---:|---:|---:|']
+        title = 'New evaluation' if sub=='New' else 'E40 development evaluation'
+        lines += ['', f'## {title}', '', 'Each cell is success probability / fraction of pairs optimal on both left and right.',
+                 '', '|Method|ID uniform|ID weighted|ID repeat|OOD uniform|OOD weighted|OOD repeat|','|---|---:|---:|---:|---:|---:|---:|']
         for m in METHODS:
             row = []
             for sp in SPLITS:
@@ -152,9 +152,9 @@ def collect():
                     values = [vec(m,sp,rule,k,sub).mean() for k in ('success','paired')]
                     row.append('%.3f / %.2f'%tuple(values))
             lines.append('|'+m+'|'+'|'.join(row)+'|')
-    lines += ['', '## 새 반복 OOD의 토큰 교환과 표본 진단','',
-              '반대편 이력의 토큰을 넣었을 때 결정이 바뀐 비율과 교환 후 쌍 최적률이다. TV는 최근접 목표로 읽은 32표본과 이론적 사후분포의 총변동거리다. 표본 유한성에 따른 오차가 포함된다. 기초 추정기의 원표본에만 표기한다. Point는 같은 점을 반복한다.','',
-              '|방법|선택 변경 %|교환 후 쌍 %|TV|','|---|---:|---:|---:|']
+    lines += ['', '## Token swap and sample diagnostics on the new repeat OOD','',
+              'The fraction of decisions that changed when the token of the opposite history was inserted, and the pair-optimal rate after the swap. TV is the total variation distance between 32 samples read as nearest goals and the theoretical posterior. It includes error from the finite sample size. It is reported only for the raw samples of the base estimators. Point repeats the same point.','',
+              '|Method|Choice changed %|Pair % after swap|TV|','|---|---:|---:|---:|']
     for m in METHODS[3:]:
         vals=[s[m,'New','OOD','Repeat'] for s in data]
         tv = f"{np.mean([v['cell_tv'] for v in vals]):.4f}" if 'cell_tv' in vals[0] else '—'
@@ -165,7 +165,7 @@ def collect():
         for meta,rows in jobs41():
             for row in rows[:-1]:
                 w.writerow([meta['config']['method'],meta['config']['seed'],next(iter(row)).split('/')[0],*row.values()])
-    links=['# E41 · 로컬 W&B','',f'[프로젝트]({LINK})에서 config.experiment_id=E41, diagnostic 필터. config.method로 그룹화하고 OOD/Repeat_paired, ID/Repeat_success, OOD/Repeat_change를 본다. train/updates와 train/bc, pretrain/updates와 pretrain/loss를 쓴다. Mean 등은 같은 기초 추정기 학습을 공유한다.','']
+    links=['# E41 · Local W&B','',f'In the [project]({LINK}), filter by config.experiment_id=E41, diagnostic. Group by config.method and look at OOD/Repeat_paired, ID/Repeat_success, OOD/Repeat_change. Use train/updates with train/bc, and pretrain/updates with pretrain/loss. Mean and the like share the same base estimator training.','']
     for m in METHODS:
         links.append('- '+m+' '+' '.join(f'[s{s}]({LINK}/runs/{rid("E41",m,s)})' for s in SEEDS))
     (D/'links.md').write_text('\n'.join(links)+'\n')

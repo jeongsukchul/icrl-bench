@@ -2,24 +2,24 @@ from bar_free import *
 from shape_publish import package,report
 
 def decision(r,coverage):
-    if min(coverage.values())<4:return '보류 · 첫 행동 변동 부족'
+    if min(coverage.values())<4:return 'on hold · insufficient first-action variation'
     h=r['OOD/primary']
     if h['mean']>=5 and min(h['lo'],r['ID/primary']['mean'],r['OOD/budget']['lo'],
                            r['OOD/DPTFirst/Near-DPTMask/success_pp']['mean'],
                            r['OOD/ASTEROIDFirst/Near-DPTMask/success_pp']['mean'])>0:
-        return '지지 · 독립 첫 정책에서 Near의 후속 성능 우위'
-    if h['hi']<5:return '기각 · 독립 첫 정책에서 Near의 5%p 우위'
-    return '보류 · 독립 첫 정책 전이 기준 미충족'
+        return 'supported · follow-up performance advantage of Near under independent first policies'
+    if h['hi']<5:return 'rejected · 5%p advantage of Near under independent first policies'
+    return 'on hold · transfer threshold for independent first policies not met'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 첫 정책 DPTFirst·ASTEROIDFirst는 E316, Own은 E317 단독 실행이다. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E318 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E318 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|84 / 85 / 86 / 87 / 88 / 89|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. The first policies DPTFirst·ASTEROIDFirst are from E316, and Own is the standalone E317 run. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E318 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E318 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|84 / 85 / 86 / 87 / 88 / 89|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
-    contacts=['# E318 · 첫 접촉 분포',rules,desc,'','|분할|첫 정책|후속|시드|사용 칸 수|0~12번 횟수|','|---|---|---|---|---|---|']
+    contacts=['# E318 · First-contact distribution',rules,desc,'','|Split|First policy|Follow-up|Seed|Cells used|Counts for cells 0~12|','|---|---|---|---|---|---|']
     coverage={t+'/'+k:0 for t in SPLITS for k in CONDITIONS[:2]}
     banks={}
     for t in SPLITS:
@@ -69,7 +69,7 @@ def publish():
                 md['id']+='eval'
                 md['config'].update(comparison_suite='push_free',comparison_variable='first_policy',training_budget='frozen E316 and E317',updates=0)
                 jobs.append((md,rec))
-    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p or _return cumulative difference|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027410318+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -96,10 +96,10 @@ def publish():
                 add(key+suffix,diff('Near',m),True)
             add('own'+suffix,v['Near','Own'][:,:,j]-v['DPTMask','Own'][:,:,j],True)
     verdict=decision(stats,coverage)
-    lines=['# E318 · 독립 첫 정책에서 후속 행동 비교','',verdict,'',desc,'',rules,
-        '[전 회차](E318/episodes.md) · [대응 대조](E318/contrasts.md) · [첫 접촉](E318/contacts.md)','',
-        'primary는 Near−DPTMask, budget은 Near−Self. 두 독립 첫 정책 평균이며 own은 E317 단독 Near−DPTMask. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.',
-        '두 칸 이상 사용한 시드 수 '+str(coverage),'',*diagnostic,'',*table,'','W&B eval ID·OOD/첫 정책/cumulative_success 및 cumulative_return.']
+    lines=['# E318 · Follow-up action comparison under independent first policies','',verdict,'',desc,'',rules,
+        '[All episodes](E318/episodes.md) · [Paired contrasts](E318/contrasts.md) · [First contact](E318/contacts.md)','',
+        'primary is Near−DPTMask, budget is Near−Self. These are means over the two independent first policies, and own is the standalone E317 Near−DPTMask. Six fixed seeds, 10,000 paired resamples of 128 pairs.',
+        'Number of seeds using at least two cells '+str(coverage),'',*diagnostic,'',*table,'','W&B eval ID·OOD/first policy/cumulative_success and cumulative_return.']
     (D/'contacts.md').write_text('\n'.join(contacts)+'\n')
     guard()
     write(D/'statistics.json',**stats)

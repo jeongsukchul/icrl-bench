@@ -35,8 +35,8 @@ class PublicTies(unittest.TestCase):
     def test_verdict(self):
         t={k:dict(mean=.1,lo=.01,hi=.2) for k in p.KEYS}
         both=dict(ID=t,OOD=t)
-        self.assertIn('지지',p.decide(both))
+        self.assertIn('supported',p.decide(both))
         t['Plan_Gini']['hi']=.04
-        self.assertIn('미달',p.decide(both))
+        self.assertIn('below threshold',p.decide(both))
         t['changed_U']['mean']=19/1024
-        self.assertIn('표본 부족',p.decide(both))
+        self.assertIn('too few samples',p.decide(both))

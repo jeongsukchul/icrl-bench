@@ -23,11 +23,11 @@ class PublicMass(TestCase):
         self.assertFalse(m.design(codes,opts)[1])
     def test_gate(self):
         data={'ID':{'mix_gain':dict(lo=-.019,hi=-.01)},'OOD':{'switch':dict(mean=.05,hi=.06),'conditional':dict(lo=.01,hi=.04)}}
-        self.assertIn('지지',m.decide(data))
+        self.assertIn('supported',m.decide(data))
         data['ID']['mix_gain']['lo']=-.02
-        self.assertIn('보류',m.decide(data))
+        self.assertIn('on hold',m.decide(data))
         data['OOD']['switch']['hi']=.049
-        self.assertIn('미달',m.decide(data))
+        self.assertIn('below threshold',m.decide(data))
     def test_instances(self):
         m.setup()
         from official_bank import tables,native

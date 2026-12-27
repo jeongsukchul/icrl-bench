@@ -4,14 +4,14 @@ import alchemy_continuity as a
 class ContinuityTest(unittest.TestCase):
     def test_gate(self):
         st={sp:{'FM_H-'+k:dict(mean=.5,lo=.01,hi=.9,seeds=[.1]*3) for k in ['FM_B','FM_T','FM_R','DPT_R','ASTEROID_R']} for sp in a.SPLITS}
-        self.assertIn('대비 지지',a.decision(st))
+        self.assertIn('action selection supported',a.decision(st))
         st['OOD']['FM_H-DPT_R']['hi']=.49
-        self.assertIn('대비 미달',a.decision(st))
+        self.assertIn('action selection below threshold',a.decision(st))
         st['OOD']['FM_H-FM_T']['hi']=.5
         st['OOD']['FM_H-FM_T']['lo']=0
-        self.assertIn('보류 · 후속 검정 미진입',a.decision(st))
+        self.assertIn('on hold · follow-up test not entered',a.decision(st))
         st['OOD']['FM_H-FM_B']['hi']=.49
-        self.assertIn('미달 · 후속 검정 미진입',a.decision(st))
+        self.assertIn('below threshold · follow-up test not entered',a.decision(st))
     def test_assign(self):
         p=np.broadcast_to(np.eye(16),(60,16,16))
         q=np.broadcast_to(np.arange(16),(60,16))

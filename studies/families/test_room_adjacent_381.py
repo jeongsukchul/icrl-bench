@@ -26,7 +26,7 @@ class TestAdjacent(TestCase):
         self.assertEqual(self.run_case([2,2],[0],[0]*8,[0])['miss_far'],1)
     def test_decision(self):
         a=[2,1,3,1,2,3]
-        self.assertTrue(verdict(a,[0,-1,1],a).startswith('지지'))
-        self.assertTrue(verdict(a,a,a).startswith('보류'))
-        self.assertTrue(verdict([1,0,1.99,1,1,1],[0,-1,1],a).startswith('실용'))
-        self.assertTrue(verdict(a,[0,-1,1],[-1]).startswith('보류'))
+        self.assertTrue(verdict(a,[0,-1,1],a).startswith('supported'))
+        self.assertTrue(verdict(a,a,a).startswith('on hold'))
+        self.assertTrue(verdict([1,0,1.99,1,1,1],[0,-1,1],a).startswith('below practical'))
+        self.assertTrue(verdict(a,[0,-1,1],[-1]).startswith('on hold'))

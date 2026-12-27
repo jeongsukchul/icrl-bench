@@ -29,7 +29,7 @@ def sweep():
             elif phase == 'collect' or ready:
                 todo.append((tag,phase,m))
     count = len(list((logs.parent/'raw').glob('E211-*.npz')))
-    text = [time.strftime('%F %T %Z'),f'신규 파일 {count}/180 · E203 재사용 36개',f'진행 {active}',f'확인 필요 {issues}']
+    text = [time.strftime('%F %T %Z'),f'New files {count}/180 · 36 reused from E203',f'In progress {active}',f'Needs checking {issues}']
     (out(E)/'status.md').write_text('\n\n'.join(text)+'\n')
     if count == 180:
         return True

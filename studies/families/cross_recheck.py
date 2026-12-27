@@ -15,10 +15,10 @@ PLAN = REPO/'research/protocols/20261221_cross_recheck.md'
 ES = {223:2026124223,224:2026124177,225:2026124209,226:2026124223}
 MATCH_PLAN = REPO/'research/protocols/20261221_matched_policy.md'
 NOTES = {
-    226:'E190 DPT·ASTEROID와 같은 ASTEROID 이력을 누적 재생한 E210 추정기 4종. E223의 동일 지도를 쓴다. 두 직접 정책 간 4셀은 E223에서 재검산해 재사용했다.',
-    223:'E190 동결. E218 및 학습 지도와 겹치지 않는 새 지도다. ID 이동 무효화 0, OOD 0.15. 이전과 같은 학습 시드를 사용했다.',
-    224:'E195의 단계별 누적 학습 추정기 4종과 기존 E177 DPT·ASTEROID. E212와 같은 평가 과제며 직접 정책끼리의 네 조합은 검산 후 재사용했다.',
-    225:'E209의 6개 정책을 동결했다. 추정기는 학생 이력 전체를 균일 재생해 학습했다. E209 평가 과제를 재사용한다. E224와 학습·평가 시드와 배치가 다르다.'}
+    226:'Four E210 estimators that cumulatively replayed the same ASTEROID history as E190 DPT·ASTEROID. Uses the same maps as E223. The 4 cells between the two direct policies were rechecked in E223 and reused.',
+    223:'E190 frozen. New maps that overlap neither E218 nor the training maps. ID move invalidation 0, OOD 0.15. The same training seeds as before were used.',
+    224:'Four stagewise cumulatively trained estimators of E195 and the existing E177 DPT·ASTEROID. Same evaluation tasks as E212; the four combinations between direct policies were reused after a check.',
+    225:'The 6 policies of E209 were frozen. The estimators were trained by uniformly replaying the whole Student history. The E209 evaluation tasks are reused. Training·evaluation seeds and batches differ from E224.'}
 
 def plan(i):
     if i==226:return MATCH_PLAN
@@ -42,7 +42,7 @@ def label(i):
     return {226:'MetaFrozenLake E210 2048',223:'MetaFrozenLake 2048',224:'Alchemy E195',225:'Alchemy E209'}[i]+' cross success'
 
 def expert(i):
-    if i in (223,226):return old.EXPERT[190]+' [휴리스틱] 평가에서 목표 도달을 전환 사건으로 지정했다.'
+    if i in (223,226):return old.EXPERT[190]+' [heuristic] Reaching the goal was designated as the switch event in evaluation.'
     return old.EXPERT[177 if i in (224,225) else BASES[i]]
 
 def source(i,m):
@@ -132,7 +132,7 @@ def register(only_lake=False):
               template='verdict, full curves, paired comparisons, safety, overlap and W&B',
               trigger='suite_report.py after 216 split files and checks',expert=expert(i))
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} {label(i)} · [설계](protocols/{protocol.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds(i)} · 평가 {evaluation(i)} · 각 {n} · K{k} H{h} · 동결\n')
+            f.write(f'\n- E{i} {label(i)} · [Design](protocols/{protocol.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds(i)} · evaluation {evaluation(i)} · {n} each · K{k} H{h} · frozen\n')
     for i in studies:
         if prepare(i):
             assert models(i)==json.loads((out(i)/'weights.json').read_text())

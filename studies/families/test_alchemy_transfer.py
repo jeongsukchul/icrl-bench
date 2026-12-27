@@ -42,11 +42,11 @@ class TransferTest(TestCase):
         np.testing.assert_allclose(z,[10,10,5,10,1,0,0,.5,1,0])
     def test_gate(self):
         t={s:{k:dict(mean=.05,lo=.01,hi=.06) for k in ['strict','strict_point','point','gain']} for s in ('ID','OOD')}
-        self.assertTrue(m.decide(t).endswith('효과 지지'))
+        self.assertTrue(m.decide(t).endswith('single MAP supported'))
         t['OOD']['gain']['hi']=.049
-        self.assertIn('미달',m.decide(t))
+        self.assertIn('below threshold',m.decide(t))
         t['OOD']['strict']['mean']=19/m.N
-        self.assertIn('보류',m.decide(t))
+        self.assertIn('on hold',m.decide(t))
     def test_draw(self):
         m.setup()
         from official_bank import tables,native

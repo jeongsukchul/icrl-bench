@@ -35,7 +35,7 @@ def collect():
         with ProcessPoolExecutor(12) as pool:
             for name,h in pool.map(one,[(s,i) for s in SPLITS for i in range(256)]):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'좌우 대응 세계 {len(hashes)}/512')
+                if len(hashes)%64==0:log(f'left-right paired worlds {len(hashes)}/512')
         assert set(hashes)==set(f.name for f in BANK.glob('*.npz'))
         write(D/'bank.json',**hashes)
 if __name__=='__main__':collect()

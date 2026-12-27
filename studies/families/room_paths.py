@@ -8,7 +8,7 @@ import room_twins as old
 E='E333'
 D=out(333)
 PLAN=REPO/'research/protocols/20261222_room_paths.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'paths_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_333'
@@ -137,16 +137,16 @@ def checked(d,s):
         return idx,data,np.stack(diffs,2)
 
 def verdict(q,err):
-    dec='보류'
+    dec='on hold'
     if q['pairs']>=20 and None not in q['seeds'] and err<=0.5:
-        if q['mean']>=18 and q['ci'][0]>0 and min(q['seeds'])>0:dec='지지'
-        elif q['ci'][1]<18:dec='기각'
-    return dec+' · Hard OOD DPT 수집에서 Gaussian8 중심을 첫 보상 위치로 옮기면 제자리 확률이 18%p 이상 증가한다는 가설'
+        if q['mean']>=18 and q['ci'][0]>0 and min(q['seeds'])>0:dec='supported'
+        elif q['ci'][1]<18:dec='rejected'
+    return dec+' · hypothesis that on Hard OOD DPT collection, moving the Gaussian8 center to the first reward location increases the stay probability by at least 18%p'
 
 def finish():
     stats={};jobs=[];maxerr=0.;support=[]
-    table=['|난이도|분할|수집|방법|제자리 %|DPT 대비 %p|ASTEROID 대비 %p|평균 거리 칸|반경 밖 %|범위 밖 %|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
-    effects=['|난이도|분할|수집|추정기|대조|확률 차이 %p [95%]|시드 42·43·44|쌍|행|','|---|---|---|---|---|---|---|---:|---:|']
+    table=['|Difficulty|Split|Collection|Method|Stay %|Versus DPT %p|Versus ASTEROID %p|Mean distance in cells|Outside radius %|Out of range %|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
+    effects=['|Difficulty|Split|Collection|Estimator|Contrast|Probability difference %p [95%]|Seeds 42·43·44|Pairs|Rows|','|---|---|---|---|---|---|---|---:|---:|']
     for d,case in TASK.items():
         n=d*d//10
         boot=np.random.default_rng(2027390333+d).integers(n,size=(10000,n))
@@ -194,19 +194,19 @@ def finish():
                                      ('interaction',b-c-e+a),('P11-P01',b-c),('P11-P10',b-e),('P11-P00',b-a)]:
                         rec=subrows[key]=old.effect(diff,ids[use],boot)
                         l,r=rec['ci']
-                        means=', '.join(f'{z:+.3f}' if z is not None else '누락' for z in rec['seeds'])
+                        means=', '.join(f'{z:+.3f}' if z is not None else 'missing' for z in rec['seeds'])
                         effects.append(label+f"{m}|{key}|{rec['mean']:+.4f} [{l:+.4f}, {r:+.4f}]|{means}|{rec['pairs']}|{rec['rows']}|")
                     inside=data['within'][use,ix+4].astype(bool)
                     support.append([case,sp,donor,m,int(inside.sum()),len(inside),float((f-b)[inside].mean()) if inside.any() else None])
     dec=verdict(stats['Hard']['OOD']['DPT']['Gaussian8']['Center-P11'],maxerr)
-    lines=['# E333 · DarkRoom 첫 보상 전달 경로','',dec,'',RULES,'',
-        '† [혼합 · 휴리스틱 포함]. DPT와 ASTEROID는 보상 이력의 원본 출력이다. 오프라인 진단이며 주행 성과는 측정하지 않았다.',
-        f'E332 원본 대비 최대 평균 차이 {maxerr:.6f}%p. 목표 쌍 재표집 95% 구간. 거리는 표본 평균에서 현재 위치까지다. 반경과 범위는 진단용이다.',
-        '',*effects,'',*table,'','|난이도|분할|수집|추정기|평균 중심 이동이 원반경 이내|전체|해당 행 Center−P11 %p|','|---|---|---|---|---:|---:|---:|']
+    lines=['# E333 · DarkRoom first-reward transmission path','',dec,'',RULES,'',
+        '† [mixed · includes heuristic]. DPT and ASTEROID are the original outputs on the reward history. An offline diagnostic; rollout performance was not measured.',
+        f'Maximum mean difference from the E332 original {maxerr:.6f}%p. 95% intervals from resampling goal pairs. Distance is from the sample mean to the current location. Radius and range are for diagnosis.',
+        '',*effects,'',*table,'','|Difficulty|Split|Collection|Estimator|Mean center shift within the original radius|All|Center−P11 %p on those rows|','|---|---|---|---|---:|---:|---:|']
     for case,sp,donor,m,n,total,v in support:
-        val='해당 없음' if v is None else f'{v:+.4f}'
+        val='not applicable' if v is None else f'{v:+.4f}'
         lines.append(f'|{case}|{sp}|{donor}|{m}|{n}|{total}|{val}|')
-    lines+=['','[통계](E333/statistics.json) · [기존 대응 이력](E332.md) · Fable 한도 [미확인]']
+    lines+=['','[Statistics](E333/statistics.json) · [existing paired history](E332.md) · Fable limit [unverified]']
     assert len(jobs)==120
     write(D/'statistics.json',verdict=dec,stats=stats,maxerr=maxerr,support=support)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -228,7 +228,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

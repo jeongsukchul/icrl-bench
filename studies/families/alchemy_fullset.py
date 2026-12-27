@@ -92,21 +92,21 @@ def decide(t):
     a=t['OOD']['total']
     if (a['mean']>=.5 and a['lo']>0 and t['ID']['total']['mean']>0
             and t['OOD']['group_gain']['lo']>0 and t['OOD']['remaining']['mean']<.5):
-        return '지지 · 전체 48개 후보에서의 재탐색 손실과 8개 사전 제한 효과'
-    if a['hi']<.5:return '미달 · 48개 후보에서도 재탐색 손실의 실용 크기 미달'
-    return '보류 · 재탐색 손실 또는 후보 제한 효과 불확실'
+        return 'supported · re-exploration loss over all 48 candidates and the effect of the 8-candidate prior restriction'
+    if a['hi']<.5:return 'below threshold · re-exploration loss under the practical size even with 48 candidates'
+    return 'on hold · re-exploration loss or candidate restriction effect uncertain'
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E341 · Alchemy 전체 물약 규칙에서 재탐색 비용 · 오프라인 진단','',dec,'',
-           'group_gain은 Eight−All48, remaining은 Known−Eight, total은 Known−All48, positive는 total 양수 비율. 등록된 동적 계획 계산만 수행했다. 학습·정책 주행 없음. 묶음별 대응 95% 구간, 재표집 10,000회. [묶음별 전체 표](E341/cells.md)','',
-           rules,'','|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E341 · Re-exploration cost under the full Alchemy potion rules · offline diagnostic','',dec,'',
+           'group_gain is Eight−All48, remaining is Known−Eight, total is Known−All48, positive is the fraction with total positive. Only the registered dynamic-programming computation was run. No training or policy rollouts. Paired 95% intervals per group, 10,000 resamples. [Full per-group table](E341/cells.md)','',
+           rules,'','|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    long=['# E341 · 묶음별 값','',rules,'','|분할|묶음|생성 시드|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
+    long=['# E341 · Per-group values','',rules,'','|Split|Group|Generation seed|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
     for sp,i in JOBS:
         with np.load(dst(sp,i)) as f:seed=int(f['source'])
         long.append(f'|{sp}|{i}|{seed}|'+''.join(f'{x:.6f}|' for x in rows[sp,i]))
@@ -149,7 +149,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E341-*.npz'))==set(dst(*j) for j in JOBS)
@@ -160,7 +160,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E341','E341')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

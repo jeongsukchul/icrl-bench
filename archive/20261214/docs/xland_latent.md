@@ -1,34 +1,34 @@
-# XLand에서 규칙 표현과 행동의 모호성 검증
+# Verifying rule representation and action ambiguity in XLand
 
-[첫 실험](xland_teacher.md)의 분할, PPO 설정, 평가 난수를 사용한다. 학습 시드 42·43·44, 평가 시드 2026121306, ID 256개·OOD 256개·진단 120쌍, H=243, K=20이다. 각 모델은 30,146,560개 전이로 처음부터 학습한다. 평가 정책은 에피소드 간 기억을 유지하지 않는다. 보상만 정의되므로 Cost·예산·위반율은 해당 없음이다.
+The split, PPO settings and evaluation random numbers of the [first experiment](xland_teacher.md) are used. Training seeds 42·43·44, evaluation seed 2026121306, 256 ID · 256 OOD · 120 diagnostic pairs, H=243, K=20. Each model is trained from scratch on 30,146,560 transitions. The evaluation policy keeps no memory across episodes. Only reward is defined, so Cost, budget and violation rate are not applicable.
 
-## 학습 표현
+## Learned representation
 
-목표와 규칙 인코더는 규칙별 48차원 ReLU 출력을 합산하고 목표의 one-hot 표현과 결합해 tanh를 적용한 z를 출력한다. d는 32 또는 64다. 물체 ID를 직접 복사하는 좌표는 없다. 정책은 각 칸의 종류·색 임베딩 합과 z에서 만든 세 개의 16차원 쿼리 간 내적에 tanh를 적용한다. 여기에 칸 유형 4개와 z를 연결해 actor와 V에 전달한다. Teacher는 학습 중 10% 에피소드에서 규칙을 가린다. 동일 구조의 Goal-only는 항상 규칙을 가린다. 이전 실험과는 관측 처리 방식도 다르므로 구조 내부에서 Teacher와 Goal-only의 차이를 우선 비교한다.
+The goal and rule encoder sums the 48-dimensional ReLU outputs of the rules, combines them with the one-hot representation of the goal, and outputs z after applying tanh. d is 32 or 64. There are no coordinates that copy object IDs directly. The policy applies tanh to the inner products between each cell's summed type·color embedding and three 16-dimensional queries built from z. These are concatenated with the 4 cell types and z and passed to the actor and V. The Teacher masks the rules in 10% of episodes during training. The Goal-only model with the same architecture always masks the rules. The observation processing also differs from the previous experiment, so the Teacher versus Goal-only difference within this architecture is compared first.
 
-## 규칙 두 개가 가능한 경우
+## When two rules are possible
 
-동일 목표·초기 물체를 갖는 두 과제 A와 B를 동일한 초기 배치에서 실행한다. 사전확률은 각각 1/2이다. 각 스텝 양쪽에 **동일한 행동 하나**를 적용한다.
+Two tasks A and B with the same goal and initial objects are run from the same initial placement. The prior is 1/2 each. At each step **one identical action** is applied to both.
 
-- 혼합 행동은 기존 Teacher 두 행동분포를 산술평균한 분포에서 하나 뽑는다. 실제로 어느 규칙이 맞는지에 따라 행동을 고르지 않는다.
-- 공개 정보 대조군은 규칙을 받지 않는 Goal-only 정책에서 행동을 뽑는다.
-- 새 Teacher는 첫 조건의 행동을 재생한다. 모든 유효 스텝과 구분 시점이 일치하는지 검사한다.
+- The mixture action is drawn from the arithmetic mean of the two action distributions of the existing Teacher. The action is not chosen according to which rule is actually true.
+- The public-information control draws actions from the Goal-only policy, which does not receive the rules.
+- The new Teacher replays the actions of the first condition. It is checked that all valid steps and distinguishing times match.
 
-5×5 관측, 보상, 종료 여부 중 하나라도 처음 달라진 시점에서 비교를 끝낸다. 그 전까지 같은 관측에 두 코드를 대입한 행동분포를 비교한다. 보고할 때 한 쌍의 유효 스텝을 먼저 평균한 뒤 120쌍에 동일 가중치를 준다. 신뢰구간은 학습 시드를 평균한 뒤 쌍을 10,000회 복원추출한다.
+The comparison ends at the first time any of the 5×5 observation, reward or termination flag differs. Until then, the action distributions obtained by plugging the two codes into the same observation are compared. For reporting, the valid steps of a pair are averaged first and the 120 pairs are then weighted equally. Confidence intervals average training seeds and then resample pairs with replacement 10,000 times.
 
-고정 배치·두 가설·결정적 전이에서 공통 기록은 1비트, 구분 가능한 기록은 0비트다. K회 동안 한 번이라도 구분했는지 분석자가 누적한다. 정책 자체는 기록을 넘겨받지 않는다. 이는 모든 규칙·미관측 배치를 주변화한 Student의 posterior가 아니다. 쌍 집합은 ID 또는 OOD의 무작위 표본도 아니다.
+With a fixed placement, two hypotheses and deterministic transitions, a common record is 1 bit and a distinguishable record is 0 bits. The analyst accumulates whether they were distinguished at least once over K episodes. The policy itself is not handed the record. This is not the posterior of a Student marginalized over all rules and unobserved placements. The set of pairs is not a random sample of ID or OOD either.
 
-등확률인 두 코드와 평균·공분산을 일치시킨 Gaussian 사이의 거리는 다음과 같다.
+The distance between the two equiprobable codes and the Gaussian with matched mean and covariance is as follows.
 
 $$
 W_2=\frac{\|z_A-z_B\|_2}{2}\sqrt{2-2\sqrt{2/\pi}}.
 $$
 
-이는 두 점 가설에서 해석적으로 결정된다. 코드 스케일을 따라가므로 차원 간 우열이나 FM의 성능 이득을 뜻하지 않는다.
+This is determined analytically for two point hypotheses. It follows the code scale, so it does not indicate which dimension is better or any performance gain of FM.
 
-## 재현
+## Reproduction
 
-각 d에 대해 기존 분할 npz를 runs/xland_z32 또는 runs/xland_z64로 복사한다. 학습과 평가에는 동일한 루트 경로를 준다.
+For each d, copy the existing split npz to runs/xland_z32 or runs/xland_z64. Give the same root path to training and evaluation.
 
 ```bash
 d=32
@@ -50,22 +50,22 @@ for path in runs/xland_teacher/{ambiguity,public_probe} "$root/matched"; do
 done
 ```
 
-## 실험 결과
+## Experiment results
 
-두 차원의 평가 후 `python tools/report_xland_phase.py`로 같은 초기화·행동 난수와 체크포인트 해시를 검증한다. 성공 길이는 성공한 에피소드에서만 평균하며 성공한 과제의 구성 차이가 포함된다.
+After evaluating both dimensions, `python tools/report_xland_phase.py` verifies the same initialization·action random numbers and the checkpoint hashes. Success length is averaged only over successful episodes and includes differences in the composition of the successful tasks.
 
-|분할|표현|조건|Return|성공률|성공 길이|Cost|위반율|
+|Split|Representation|Condition|Return|Success rate|Success length|Cost|Violation rate|
 |---|---|---|---:|---:|---:|---:|---:|
-|ID|기존|teacher|0.6816|82.88%|47.9|—|—|
-|ID|기존|goal|0.5179|64.69%|53.8|—|—|
-|ID|기존|masked|0.4763|58.68%|50.8|—|—|
-|OOD|기존|teacher|0.4359|60.31%|74.8|—|—|
-|OOD|기존|goal|0.3198|46.21%|83.2|—|—|
-|OOD|기존|masked|0.2829|40.76%|82.6|—|—|
-|paired|기존|teacher|0.8284|94.94%|34.4|—|—|
-|paired|기존|goal|0.6290|81.54%|61.7|—|—|
-|paired|기존|masked|0.5668|73.51%|61.8|—|—|
-|paired|기존|swapped|0.5593|65.32%|38.8|—|—|
+|ID|existing|teacher|0.6816|82.88%|47.9|—|—|
+|ID|existing|goal|0.5179|64.69%|53.8|—|—|
+|ID|existing|masked|0.4763|58.68%|50.8|—|—|
+|OOD|existing|teacher|0.4359|60.31%|74.8|—|—|
+|OOD|existing|goal|0.3198|46.21%|83.2|—|—|
+|OOD|existing|masked|0.2829|40.76%|82.6|—|—|
+|paired|existing|teacher|0.8284|94.94%|34.4|—|—|
+|paired|existing|goal|0.6290|81.54%|61.7|—|—|
+|paired|existing|masked|0.5668|73.51%|61.8|—|—|
+|paired|existing|swapped|0.5593|65.32%|38.8|—|—|
 |ID|z64|teacher|0.5098|59.91%|40.2|—|—|
 |ID|z64|goal|0.5156|63.39%|50.4|—|—|
 |ID|z64|masked|0.4556|54.63%|44.8|—|—|
@@ -87,23 +87,23 @@ done
 |paired|z32|masked|0.5200|63.90%|50.3|—|—|
 |paired|z32|swapped|0.5748|69.51%|46.7|—|—|
 
-[20회 전체 기록](../runs/xland_teacher/phase_curves.csv) · [z32 시드별](../runs/xland_z32/eval-920/summary.csv) · [z64 시드별](../runs/xland_z64/eval-920/summary.csv)
+[Full 20-episode record](../runs/xland_teacher/phase_curves.csv) · [z32 per seed](../runs/xland_z32/eval-920/summary.csv) · [z64 per seed](../runs/xland_z64/eval-920/summary.csv)
 
-## 같은 기록에서의 규칙 민감도
+## Rule sensitivity on the same record
 
-|행동 생성|평가 표현|최빈 행동 불일치|평균 TV|평균 JS (nat)|TV>0.5 경험 비율|1·5·20회 후 남은 불확실성 (bit)|
+|Action generation|Evaluated representation|Modal action mismatch|Mean TV|Mean JS (nat)|Fraction experiencing TV>0.5|Remaining uncertainty after 1·5·20 episodes (bit)|
 |---|---|---:|---:|---:|---:|---:|
-|혼합|[기존](../runs/xland_teacher/ambiguity/summary.csv)|25.64%|0.219|0.098|53.94%|0.242 · 0.044 · 0.014|
-|혼합|[z32](../runs/xland_z32/matched/summary.csv)|16.36%|0.148|0.048|40.82%|0.242 · 0.044 · 0.014|
-|혼합|[z64](../runs/xland_z64/matched/summary.csv)|19.10%|0.168|0.059|42.64%|0.242 · 0.044 · 0.014|
-|Goal-only|[기존](../runs/xland_teacher/public_probe/summary.csv)|20.32%|0.177|0.072|54.29%|0.283 · 0.083 · 0.019|
+|mixture|[existing](../runs/xland_teacher/ambiguity/summary.csv)|25.64%|0.219|0.098|53.94%|0.242 · 0.044 · 0.014|
+|mixture|[z32](../runs/xland_z32/matched/summary.csv)|16.36%|0.148|0.048|40.82%|0.242 · 0.044 · 0.014|
+|mixture|[z64](../runs/xland_z64/matched/summary.csv)|19.10%|0.168|0.059|42.64%|0.242 · 0.044 · 0.014|
+|Goal-only|[existing](../runs/xland_teacher/public_probe/summary.csv)|20.32%|0.177|0.072|54.29%|0.283 · 0.083 · 0.019|
 
-혼합 행동을 재생한 세 조건에서 불확실성은 설계상 같다. TV>0.5 경험 비율은 각 반복의 공통 기록 중 한 번이라도 두 행동분포의 총변동거리가 0.5를 넘은 비율이다.
+In the three conditions that replay the mixture actions, the uncertainty is the same by design. The fraction experiencing TV>0.5 is the fraction of repeats whose common record had, at least once, a total variation distance above 0.5 between the two action distributions.
 
-ID 목표 물체가 없는 172개 과제에서 기존 Teacher의 성공률은 76.62%, z32는 42.15%, z64는 42.41%였다. 새 구조에는 목표와 입력 물체를 직접 대조하는 연산이 없다. 규칙 표현과 물체 대조를 독립적으로 바꾸는 비교가 필요하다. 이 결과만으로 FM의 유리함이나 최적 행동의 다봉성을 판단할 수 없다.
+On the 172 ID tasks without the goal object, the success rate was 76.62% for the existing Teacher, 42.15% for z32 and 42.41% for z64. The new architecture has no operation that directly matches the goal against the input objects. A comparison that changes the rule representation and the object matching independently is needed. These results alone cannot decide an advantage of FM or multimodality of the optimal action.
 
-## 규칙 정보가 남아 있는가
+## Does rule information remain
 
-`python tools/xland_rule_probe.py`는 규칙 한 개가 있는 학습 과제 31,254개에서 고정된 z로 첫 입력 물체의 종류와 색을 따로 예측하는 ridge 선형 분류기 두 개를 적합한다. 규제 계수는 1이다. 규칙 하나를 가진 미학습 ID 134개에서 두 예측이 모두 맞은 비율은 z32 29.10%, z64 68.66%, 훈련 최빈 종류·색 조합 1.49%다. [시드별 결과](../runs/xland_teacher/linear_probe.csv)
+`python tools/xland_rule_probe.py` fits, on the 31,254 training tasks with a single rule, two ridge linear classifiers that separately predict the type and the color of the first input object from the fixed z. The regularization coefficient is 1. On the 134 unseen ID tasks with a single rule, the fraction with both predictions correct is 29.10% for z32, 68.66% for z64, and 1.49% for the most frequent training type·color combination. [Per-seed results](../runs/xland_teacher/linear_probe.csv)
 
-z64에서 물체 정보를 읽어낼 수 있으나 해당 정보를 정책이 효과적으로 이용하는지는 별도 문제다. 이 검사는 두 번째 입력, 변환 결과, 다중 규칙의 순서를 복원할 수 있는지 측정하지 않는다.
+Object information can be read out of z64, but whether the policy uses that information effectively is a separate question. This check does not measure whether the second input, the transformation result or the order of multiple rules can be recovered.

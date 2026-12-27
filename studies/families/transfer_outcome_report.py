@@ -12,7 +12,7 @@ from outcome_report import fmt
 def entry(i,s,m,rows,job='eval'):
     task,n,k,h=TASKS[ENV[i]][:4]
     steps=rows[-1]['train/updates'] if job=='train' else 0
-    meta,_=package(f'E{i}',task+' 추정과 성과 기억','FirstFM',m,s,rows,environment=task,
+    meta,_=package(f'E{i}',task+' estimate and outcome memory','FirstFM',m,s,rows,environment=task,
                    eval_seed=eval_seed(ENV[i]),K=k,H=2 if i==132 else h,trials_per_split=n,retained_history=True,
                    protocol_sha=digest(PLAN),evaluation_protocol=PLAN.name,required_baselines=list(DIRECT))
     if steps:meta['id']+='fit'
@@ -100,10 +100,10 @@ def verdict(i,primary,id_delta,specific):
     delta,lo,hi,ds=primary
     threshold=DELTA[i]
     if hi<threshold or id_delta < -threshold:
-        return '확대 중단 ('+('ID 하락 한도 초과' if id_delta < -threshold else '실용 문턱 미달')+')'
+        return 'expansion stopped ('+('ID drop limit exceeded' if id_delta < -threshold else 'practical threshold not met')+')'
     if delta>=threshold and lo>0 and min(ds)>0:
-        return '성능 후보, '+('대응 효과 후보' if specific else '대응 효과 미확인')
-    return '보류'
+        return 'performance candidate, '+('paired effect candidate' if specific else 'paired effect unverified')
+    return 'on hold'
 
 def build(i):
     check(i)
@@ -122,10 +122,10 @@ def build(i):
     jobs+=trained
     def mat(sp,m):
         return {a:np.stack([values[sp,m,s][a] for s in SEEDS]) for a in values[sp,m,42]}
-    header='누적 Return|평균 성공 %|한 번 이상 성공 %|첫 성공 후 성공 %|'
-    lines=['|분할|방법|'+header,'|'+'---|'*6]
-    seeds=['|분할|방법|시드|'+header,'|'+'---|'*7]
-    episodes=['|분할|방법|k|Return|성공 %|누적 Return|누적 회차 성공 %|한 번 이상 성공 %|','|'+'---|'*8]
+    header='Cumulative Return|Mean success %|Success at least once %|Success after first success %|'
+    lines=['|Split|Method|'+header,'|'+'---|'*6]
+    seeds=['|Split|Method|Seed|'+header,'|'+'---|'*7]
+    episodes=['|Split|Method|k|Return|Success %|Cumulative Return|Cumulative episode success %|Success at least once %|','|'+'---|'*8]
     returns={}
     for sp,m in product(SPLITS,methods(i)):
         d=mat(sp,m)
@@ -136,7 +136,7 @@ def build(i):
         for t in range(k):
             episodes.append(f'|{sp}|{m}|{t+1}|'+fmt(cv[a][t] for a in ('return','success','cumulative_return','mean_success','discovered'))+'|')
     estimates={}
-    lines+=['','|분할|A − B|Δ 누적 Return|과제 95%|42 / 43 / 44|','|'+'---|'*5]
+    lines+=['','|Split|A − B|Δ Cumulative Return|Task 95%|42 / 43 / 44|','|'+'---|'*5]
     tests=[('EFM','FirstFM')]
     for name in HEADS:
         tests.extend([('E'+name,b+name) for b in ('Base','First','M','C','D','G','H','P')])
@@ -165,7 +165,7 @@ def build(i):
     decision=verdict(i,prim,delta,specific)
     label=f'E{i}'
     folder=out(i)
-    logs=['|시드|공유 수집 전이|방법|업데이트|초|마지막 손실|','|---|---|---|---|---|---|']
+    logs=['|Seed|Shared collection transitions|Method|Updates|Seconds|Final loss|','|---|---|---|---|---|---|']
     for s in SEEDS:
         p=modeldir(i,s)/'attempts.npz'
         assert digest(p)==p.with_suffix('.sha').read_text()
@@ -176,24 +176,24 @@ def build(i):
             if meta['config']['seed']==s:
                 last=rows[-1]
                 method=meta['config']['method']
-                bank='기존 훈련 이력' if method.startswith('Fit') else count
+                bank='existing training history' if method.startswith('Fit') else count
                 logs.append(f"|{s}|{bank}|{method}|{last['train/updates']}|{last['train/seconds']:.1f}|{last['train/loss']:.5f}|")
         for m in DIRECT:
             src=json.loads((modeldir(e,s)/(m+'.json')).read_text())['rows'][-1]
-            logs.append(f"|{s}|기존 {src['train/fresh_steps']} 신규 전이, 기록 라벨 {src['train/labels']}|{m}|{src['train/updates']}|{src['train/seconds']:.1f}|{src['train/loss']:.5f}|")
+            logs.append(f"|{s}|Existing {src['train/fresh_steps']} new transitions, recorded labels {src['train/labels']}|{m}|{src['train/updates']}|{src['train/seconds']:.1f}|{src['train/loss']:.5f}|")
     for file,table in [('episodes',episodes),('seeds',seeds),('training',logs)]:
         (folder/(file+'.md')).write_text('\n'.join(table)+'\n')
     info={
-        132:'48개 규칙별 32회로 OOD에서는 순서가 바뀐다. 규칙 단위로 재표집했다. First는 첫 15점으로 확인한 행, H는 확인된 모든 행을 보존한다. 회차당 한 번 선택하고 자동 제출하므로 F=E, J=G다.',
-        133:'공통 미학습 목표 20개에서 OOD는 시작점이 바뀐다. First는 최초 보상 위치, H는 추가로 해당 위치에서 정지한다.',
-        134:'OOD는 숨은 규칙이 바뀐다. First는 직전 성공 코드를 한 회차 더 사용하고 H는 처음 성공한 코드를 계속 쓴다.',
-        135:'OOD는 목표 반경이 바뀐다. First는 첫 목표의 도달 위치를, H는 각 목표의 도달 위치를 보존한다. 세 목표 모두 도달해야 성공이다. 두 과거 코드를 교환하는 실험은 3회차에만 가능하다.'}
-    front=[f'# {label} · {task} 추정 코드 및 성과 기억','',f'{decision}. OOD EFM−FirstFM 누적 Return {prim[0]:+.4f}, 95% [{prim[1]:+.4f}, {prim[2]:+.4f}], ID {delta:+.4f}. 사전 문턱 {DELTA[i]}.',
-           f'학습 시드 42·43·44, 평가 {eval_seed(e)}, ID·OOD 각 {n}개, K={k} H={2 if i==132 else h}, 회차 간 이력 유지. 비용과 예산이 없어 Cost와 위반율은 해당 없음.',
-           info[i], 'M−First는 E132 검토 후 추가한 기술 비교다. 판정은 사전등록을 따른다.', 'Base는 회차별 재추정. First 위에 M은 공개 이력만, C는 코드, D는 회차 보상 합, E는 코드와 보상 합, F는 코드와 RTG를 추가 학습한다. G/J는 E/F 평가 시 과거 코드만 섞고 P는 E 학습과 평가 모두 섞는다.',
-           f'DPTFull과 ASTEROIDFull은 E{e}의 별도 행동 정책이다. 원자료 해시 및 평가 세계를 대조했다. 나머지는 E{CTRL[i]}의 Adapt 제어기를 동결했다.',
-           '시드 평균 후 공통 과제를 4,000회 짝지어 재표집했다. 고정 모델과 재사용한 개발 과제에 대한 탐색적 비교이며 다중 비교 보정은 하지 않았다. 첫 성공 이후 성공률은 후속 회차가 있는 경우의 기술 통계다.',
-           f'[1~{k}회차]({label}/episodes.md) · [시드별]({label}/seeds.md) · [학습]({label}/training.md). W&B에서 ID/episode 또는 OOD/episode별 cumulative_return, mean_success 및 train/updates별 train/loss를 비교한다.','']
+        132:'32 episodes for each of 48 rules; in OOD the order changes. Resampled at rule level. First preserves the row confirmed by the first 15 points, H preserves all confirmed rows. Since one selection is made per episode and submitted automatically, F=E and J=G.',
+        133:'On 20 common unseen goals, OOD changes the start point. First keeps the first reward position; H additionally stops at that position.',
+        134:'OOD changes the hidden rule. First uses the last successful code for one more episode and H keeps using the first successful code.',
+        135:'OOD changes the goal radius. First preserves the reach position of the first goal, H that of each goal. Success requires reaching all three goals. The experiment swapping two past codes is possible only at episode 3.'}
+    front=[f'# {label} · {task} estimate code and outcome memory','',f'{decision}. OOD EFM−FirstFM cumulative Return {prim[0]:+.4f}, 95% [{prim[1]:+.4f}, {prim[2]:+.4f}], ID {delta:+.4f}. Pre-set threshold {DELTA[i]}.',
+           f'Training seeds 42·43·44, evaluation {eval_seed(e)}, ID·OOD each {n}, K={k} H={2 if i==132 else h}, history retained across episodes. With no cost or budget, Cost and violation rate are not applicable.',
+           info[i], 'M−First is a descriptive comparison added after the E132 review. The verdict follows the pre-registration.', 'Base re-estimates every episode. On top of First, M additionally trains on public history only, C on the code, D on the episode reward sum, E on the code and reward sum, F on the code and RTG. G/J shuffle only the past codes when evaluating E/F, and P shuffles in both training and evaluation of E.',
+           f'DPTFull and ASTEROIDFull are separate action policies of E{e}. Raw-data hashes and evaluation worlds were cross-checked. The rest froze the Adapt controller of E{CTRL[i]}.',
+           'After averaging over seeds, common tasks were pair-resampled 4,000 times. This is an exploratory comparison on fixed models and reused development tasks, without multiple-comparison correction. The success rate after the first success is a descriptive statistic for cases with follow-up episodes.',
+           f'[1~{k} episodes]({label}/episodes.md) · [Per seed]({label}/seeds.md) · [Training]({label}/training.md). In W&B, compare cumulative_return, mean_success per ID/episode or OOD/episode and train/loss per train/updates.','']
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     report(label,front+lines,decision,paths,lambda:jobs)
 if __name__=='__main__':build(int(sys.argv[1]))

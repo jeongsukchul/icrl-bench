@@ -4,12 +4,12 @@ import scale_report_386 as r
 def test_gate():
     keys=('FixedUnit','FixedMedian','GaussianVote')
     data={sp+'/GaussianMean-'+k:dict(mean=3.,lo=.1,hi=6.,seeds=[3.]*6) for sp in r.SPLITS for k in keys}
-    assert r.decision(data).count('지지')==2
+    assert r.decision(data).count('supported')==2
     data['OOD/GaussianMean-FixedMedian'].update(mean=1.,hi=2.)
     data['ID/GaussianMean-GaussianVote'].update(mean=-1.,lo=-2.)
-    assert '기각' in r.decision(data) and r.decision(data).endswith('보류')
+    assert 'rejected' in r.decision(data) and r.decision(data).endswith('on hold')
     data['ID/GaussianMean-GaussianVote'].update(mean=-3.,lo=-4.,hi=-2.01)
-    assert r.decision(data).count('기각')==2
+    assert r.decision(data).count('rejected')==2
 
 def test_tail():
     a=r.exact(np.array([[-2.],[0.],[2.]]),np.ones((3,1))*.1)

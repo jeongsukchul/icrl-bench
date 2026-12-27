@@ -51,14 +51,14 @@ class RankTest(TestCase):
         self.assertEqual([x.tolist() for x in m.aggregate_modes(t,np.arange(2))],[[1],[0],[1],[1]])
     def test_gate(self):
         t={s:{k:dict(mean=.05,lo=.01,hi=.06) for k in ['strict','strict_unit','unit','gain']} for s in ('ID','OOD')}
-        self.assertTrue(m.decide(t).endswith('효과 지지'))
+        self.assertTrue(m.decide(t).endswith('matched width supported'))
         t['OOD']['strict_unit']['mean']=0
-        self.assertTrue(m.decide(t).endswith('효과 보류'))
+        self.assertTrue(m.decide(t).endswith('matched width on hold'))
         t['OOD']['gain']['hi']=.049
-        self.assertIn('미달',m.decide(t))
-        self.assertTrue(m.decide(t).endswith('검정 미진입'))
+        self.assertIn('below threshold',m.decide(t))
+        self.assertTrue(m.decide(t).endswith('test not entered'))
         t['OOD']['strict']['mean']=19/m.N
-        self.assertIn('보류',m.decide(t))
+        self.assertIn('on hold',m.decide(t))
     def test_draw(self):
         m.setup()
         from official_bank import tables,native

@@ -8,7 +8,7 @@ import room_spread as old
 E='E337'
 D=out(337)
 PLAN=REPO/'research/protocols/20261222_room_access.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'access_room_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_337'
@@ -153,15 +153,15 @@ def effect(vals,ids,boot):
                 seeds=seeds,pairs=int((weights>0).sum()),rows=len(vals))
 def verdict(q):
     a,b=q['A'],q['B']
-    dec='보류'
+    dec='on hold'
     if a['pairs']>=20 and None not in a['seeds']:
-        if a['mean']>=7 and a['ci'][0]>0 and min(a['seeds'])>0 and b['ci'][0]>=-2:dec='지지'
-        elif a['ci'][1]<7 or b['ci'][1]<-2:dec='기각'
-    return dec+' · Hard OOD DPT 수집에서 Gaussian8 정책의 이전 회차 가림으로 보상 반응 7%p 이상 회복과 무보상 탐색 손실 2%p 이내를 함께 달성한다는 가설'
+        if a['mean']>=7 and a['ci'][0]>0 and min(a['seeds'])>0 and b['ci'][0]>=-2:dec='supported'
+        elif a['ci'][1]<7 or b['ci'][1]<-2:dec='rejected'
+    return dec+' · hypothesis that on Hard OOD DPT collection, masking earlier episodes for the Gaussian8 policy achieves both a recovery of at least 7%p in reward response and a no-reward exploration loss within 2%p'
 def finish():
     stats={};counts=[];jobs=[]
-    table=['|난이도|분할|수집|방법|무보상 %|보상 %|정지 증가 %p|미방문 이동 %|증가량 DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
-    effects=['|난이도|분할|수집|Full 대비 A·B|%p [95%]|시드 42·43·44|고유 쌍|행|','|---|---|---|---|---|---|---:|---:|']
+    table=['|Difficulty|Split|Collection|Method|No reward %|Reward %|Stop increase %p|Unvisited move %|Increase versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
+    effects=['|Difficulty|Split|Collection|A·B versus Full|%p [95%]|Seeds 42·43·44|Unique pairs|Rows|','|---|---|---|---|---|---|---:|---:|']
     for d,case in TASK.items():
         data=[checked(d,s) for s in SEEDS]
         n=d*d//10
@@ -199,22 +199,22 @@ def finish():
                 z=novel[use].mean(0)
                 result=stats[case][sp][donor]={}
                 for j,m in enumerate(ARMS):
-                    label=m+(' [혼합 · 휴리스틱 포함]' if j!=BASE[j] else '')
+                    label=m+(' [mixed · includes heuristic]' if j!=BASE[j] else '')
                     table.append(f'|{case}|{sp}|{donor}|{label}|{a[j]:.5f}|{b[j]:.5f}|{delta[j]:+.5f}|{z[j]:.5f}|{delta[j]-delta[0]:+.5f}|{delta[j]-delta[2]:+.5f}|')
                     if BASE[j]==j:continue
                     result[m]={}
                     for endpoint,obs in [('A',y),('B',novel[use])]:
                         c=result[m][endpoint]=effect(obs[:,j]-obs[:,BASE[j]],ids[use],boot)
                         l,r=c['ci']
-                        means=', '.join(f'{v:+.4f}' if v is not None else '누락' for v in c['seeds'])
+                        means=', '.join(f'{v:+.4f}' if v is not None else 'missing' for v in c['seeds'])
                         effects.append(f"|{case}|{sp}|{donor}|{label} {endpoint}|{c['mean']:+.4f} [{l:+.4f}, {r:+.4f}]|{means}|{c['pairs']}|{c['rows']}|")
     dec=verdict(stats['Hard']['OOD']['DPT']['Gaussian8Policy'])
-    lines=['# E337 · DarkRoom 이전 회차 접근 진단','',dec,'',RULES,'',
-           '평가 시드 2026125337. 경로 수집 후 다음 행동 확률의 대응 진단. A는 정지 반응 차이, B는 미방문 이동 차이(%p). 95% 구간은 목표 쌍 단위다. 첫 회차 무효 대조 최대 확률 차이 '+str(max(c[-1] for c in counts)),
-           '',*effects,'',*table,'','|격자|시드|수집|분할|미발견|회차 끝 발견|첫 회차 중간|적격|','|---|---|---|---|---|---|---|---|']
+    lines=['# E337 · DarkRoom earlier-episode access diagnostic','',dec,'',RULES,'',
+           'Evaluation seed 2026125337. Paired diagnostic of next-action probabilities after path collection. A is the stop-response difference and B the unvisited-move difference (%p). 95% intervals are in units of goal pairs. Maximum probability difference of the first-episode null contrast '+str(max(c[-1] for c in counts)),
+           '',*effects,'',*table,'','|Grid|Seed|Collection|Split|Undiscovered|Discovered at episode end|Mid first episode|Eligible|','|---|---|---|---|---|---|---|---|']
     for d,s,ex,err in counts:
         for h,sid,m,end,first,n in ex:lines.append(f'|{d}|{s}|{DONORS[h]}|{SPLITS[sid]}|{m}|{end}|{first}|{n}|')
-    lines+=['','[통계](E337/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','[Statistics](E337/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==78
     write(D/'statistics.json',verdict=dec,stats=stats,counts=counts)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -236,7 +236,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

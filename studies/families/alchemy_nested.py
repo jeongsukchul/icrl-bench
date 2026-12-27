@@ -88,21 +88,21 @@ def aggregate(rows):
     return stats
 def decide(t):
     a=t['OOD']['pair_gain']
-    if a['mean']>=.5 and a['lo']>0 and t['ID']['pair_gain']['mean']>0:return '부분 정보 가치 후보 · 관측 가능성 검토'
-    if a['hi']<.5:return '미달 · 부분 정보의 실용 크기 미달'
-    return '보류 · 부분 정보 가치 불확실'
+    if a['mean']>=.5 and a['lo']>0 and t['ID']['pair_gain']['mean']>0:return 'partial-information value candidate · review observability'
+    if a['hi']<.5:return 'below threshold · partial information under the practical size'
+    return 'on hold · partial-information value uncertain'
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E300 · Alchemy 동일 재고에서 부분 정보의 가치 · 오프라인 진단','',dec,'',
-           'pair_gain은 Pair−Eight, remaining은 Known−Pair, total은 Known−Eight, positive는 Pair−Eight 양수 비율. 등록된 동적 계획 계산만 수행했다. 학습·정책 주행 없음. 묶음별 대응 95% 구간, 재표집 10,000회. [묶음별 전체 표](E300/cells.md)','',
-           rules,'','|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E300 · Value of partial information on the same Alchemy inventory · offline diagnostic','',dec,'',
+           'pair_gain is Pair−Eight, remaining is Known−Pair, total is Known−Eight, positive is the fraction with Pair−Eight positive. Only the registered dynamic-programming computation was run. No training or policy rollouts. Paired 95% intervals per group, 10,000 resamples. [Full per-group table](E300/cells.md)','',
+           rules,'','|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    long=['# E300 · 묶음별 값','',rules,'','|분할|묶음|생성 시드|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
+    long=['# E300 · Per-group values','',rules,'','|Split|Group|Generation seed|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
     for sp,i in JOBS:
         with np.load(dst(sp,i)) as f:seed=int(f['source'])
         long.append(f'|{sp}|{i}|{seed}|'+''.join(f'{x:.6f}|' for x in rows[sp,i]))
@@ -136,7 +136,7 @@ def pipeline():
             val=calc(f['values'])
             np.testing.assert_array_equal(val,f['metrics'])
             rows[sp,i]=val
-        if (i+1)%16==0:log(f'{sp} {i+1}/{G}묶음 확인')
+        if (i+1)%16==0:log(f'{sp} {i+1}/{G} groups checked')
     guard(True)
     assert set((ROOT/'raw').glob('E300-*.npz'))==set(dst(*j) for j in JOBS)
     if not (D/'check.json').exists():publish(rows)
@@ -146,7 +146,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E300','E300')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

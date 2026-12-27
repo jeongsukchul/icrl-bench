@@ -3,8 +3,8 @@ from parity_queue import busy
 import time
 
 def jobs(pids):
-    lines=['# E227–231 · 동일 이력 학습과 Alchemy 진단',time.strftime('%F %T %Z'),'',
-        '|연구|검산 전 파일|실행|확인 필요|실행 가능|','|---|---|---|---|---|']
+    lines=['# E227–231 · Same-history training and Alchemy diagnostics',time.strftime('%F %T %Z'),'',
+        '|Study|Files before verification|Running|Needs checking|Runnable|','|---|---|---|---|---|']
     todo=[]
     running=left=0
     for rank,i in enumerate(BASE):
@@ -26,7 +26,7 @@ def jobs(pids):
             running+=len(active)
             for ix,(j,s,tag,m) in enumerate(sorted(ready)):
                 todo.append((len(active)+ix,0 if j==1 else 1,(0,done+1,rank),tag,i,'fit',m))
-        elif done<total:active.append('CPU 별도 로그 확인')
+        elif done<total:active.append('check the separate CPU log')
         lines.append(f'|E{i} {label(i)}|{done}/{total}|{", ".join(active)}|{", ".join(issues)}|{len(ready)}|')
     (ROOT/'reports/MATCHED_STATUS.md').write_text('\n'.join(lines)+'\n')
     return todo,running,left

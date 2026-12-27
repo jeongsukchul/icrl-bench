@@ -13,22 +13,22 @@ def inputs():
 
 class Test(unittest.TestCase):
     def test_boundary(self):
-        self.assertEqual(decide(*inputs())['두 대조 동시 우위'],'지지')
+        self.assertEqual(decide(*inputs())['both contrasts superior'],'supported')
     def test_mismatch_before_rounding(self):
         c,r=inputs()
         c[1]['median']=.89999
-        self.assertEqual(decide(c,r)['FM 대 ActionG'],'분산 불일치로 보류')
-        self.assertEqual(decide(c,r)['두 대조 동시 우위'],'미확인')
+        self.assertEqual(decide(c,r)['FM vs ActionG'],'on hold due to variance mismatch')
+        self.assertEqual(decide(c,r)['both contrasts superior'],'unverified')
     def test_safety(self):
         c,r=inputs()
         r[2]['delta']=1.01
-        self.assertEqual(decide(c,r)['FM 대 ActionG'],'보류')
+        self.assertEqual(decide(c,r)['FM vs ActionG'],'on hold')
     def test_rejected(self):
         c,r=inputs()
         r[3].update(delta=.15,high=.249)
-        self.assertEqual(decide(c,r)['FM 대 ActionG'],'0.25 이득 기각')
+        self.assertEqual(decide(c,r)['FM vs ActionG'],'0.25 gain rejected')
         c[1]['invalid']=1
-        self.assertEqual(decide(c,r)['FM 대 ActionG'],'분산 불일치로 보류')
+        self.assertEqual(decide(c,r)['FM vs ActionG'],'on hold due to variance mismatch')
     def test_bootstrap(self):
         x=np.arange(120,dtype=float).reshape(5,8,3,1)
         out=bootstrap(x,'ID')

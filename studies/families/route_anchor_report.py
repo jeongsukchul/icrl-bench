@@ -70,22 +70,22 @@ if __name__=='__main__' and sys.argv[1:]==['upload']:
     main(lambda:iter(list(jobs())))
 
 def build():
-    lag=['# 첫 성공 후 고정 집단','두 방법 모두 10회 이내에 성공한 시드×세계의 각 방법별 첫 성공 회차를 τ로 정했다. 이후 실패도 포함한다. 방향은 실제 목표에서 통로 중심을 향할 때 양수다. 실제 최종 위치에는 충돌과 시간 만료도 포함한다.','',
-         '|분할|방법|개수|τ 이후|Return|Cost|위반 %|시간 만료 %|입력 y 편향|최종 y 편향|최종 거리|',
+    lag=['# Fixed group after the first success','For seed×world pairs where both methods succeeded within 10 episodes, the first success episode of each method was set as τ. Later failures are included as well. The direction is positive when pointing from the actual goal toward the corridor center. The actual final position also includes collisions and timeouts.','',
+         '|Split|Method|Count|After τ|Return|Cost|Violation %|Timeout %|Input y bias|Final y bias|Final distance|',
          '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-    probe=['# 같은 이력에서 두 추정기의 y 예측','lag와 같은 집단. τ+0은 최초 성공 회차 시작이므로 아직 성공을 모른다. 각 행마다 같은 공개 이력에서 같은 별도 난수 8개로 추정한다. 표본 평균은 측정에만 사용한다. 양의 보상만 0으로 바꿔도 종료와 위치가 남는다. 가린 이력은 학습 분포 밖일 수 있다. 평균 오차는 8개 표본의 평균과 정답 사이 절대 오차다.','',
-           '|분할|이력 출처|개수|τ 이후|추정기|표본 MAE|평균 오차|표본 표준편차|보상 가린 MAE|Δ MAE|','|---|---|---:|---:|---|---:|---:|---:|---:|---:|']
+    probe=['# y predictions of the two estimators on the same history','The same group as lag. τ+0 is the start of the first success episode, so the success is not known yet. For each row, estimates use the same 8 separate noise draws on the same public history. The sample mean is used only for measurement. Even with only the positive reward set to 0, termination and position remain. Masked histories can be outside the training distribution. The mean error is the absolute error between the mean of the 8 samples and the ground truth.','',
+           '|Split|History source|Count|After τ|Estimator|Sample MAE|Mean error|Sample standard deviation|Reward-masked MAE|Δ MAE|','|---|---|---:|---:|---|---:|---:|---:|---:|---:|']
     comparisons = {}
     records=list(jobs())
     assert len(records)==36
-    intro='시드 42·43·44, 평가 2026122478. ID·OOD 각 256과제, K=20 H=75, 완료한 공개 전이를 모두 유지하며 매회 예산 0 복원. 충돌당 비용 1. ID 이동 배율 0.9–1.1, OOD 0.68–0.86. 기존 과제를 활용한 탐색적 평가다.'
-    lines=['# E121 · HiddenRoute 첫 성공 위치 고정','',intro,'',
-           'E81 전체 이력 추정기와 E93 Adapt 제어기를 고정했다. Project는 추정 통로만 one-hot으로 변환한다. Memory는 성공 다음 회차부터 y를 최근 성공 종료 y로 덮어쓰며 실패 후에도 유지한다. TruthAdapt는 정답을 아는 참조다. First는 첫 성공 종료 y를 이후에 고정한다. First 외 결과는 E120에서 재사용했다. 신규 학습 없음.','',
-           '[전 회차와 시드](E121/episodes.md) · [대응 차이](E121/paired.md) · [성공 이후](E121/lag.md) · [동일 이력 검사](E121/probe.md) · [설계 검토](../checks/E121-design.md) · [실행 전 보완](E121/extra.md) · [설계](E121/registered.md)','',
-           '|분할|방법|누적 Return|평균 비용|위반 %|최초 발견 %|','|---|---|---:|---:|---:|---:|']
-    paired=['# 대응 비교',intro,'차이는 앞 방법에서 뒤 방법을 뺐다. 시드와 세계 4000회 교차 재표집 95% 구간. 시드 순서 42·43·44. 보조 대조 다중비교 미보정.','',
-            '|분할|방법|기준|Δ누적 Return [95%] 및 시드별|Δ평균 비용|Δ위반 %p|','|---|---|---|---|---:|---:|']
-    ep=['# 전체 회차',intro,'','|분할|방법|시드|회차|Return|누적 Return|비용|누적 비용|평균 비용|위반 %|누적 회차 위반 %|발견율 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    intro='Seeds 42·43·44, evaluation 2026122478. 256 tasks each for ID·OOD, K=20 H=75, all completed public transitions kept and budget 0 restored every episode. Cost 1 per collision. Movement scale ID 0.9–1.1, OOD 0.68–0.86. An exploratory evaluation using existing tasks.'
+    lines=['# E121 · HiddenRoute fixing the first success location','',intro,'',
+           'The E81 full-history estimators and the E93 Adapt controller were fixed. Project converts only the estimated corridor to one-hot. Memory overwrites y with the latest success end y from the episode after a success and keeps it after failures as well. TruthAdapt is a reference that knows the ground truth. First fixes the first-success end y afterwards. Results other than First were reused from E120. No new training.','',
+           '[All episodes and seeds](E121/episodes.md) · [paired differences](E121/paired.md) · [after success](E121/lag.md) · [same-history check](E121/probe.md) · [design review](../checks/E121-design.md) · [pre-run supplement](E121/extra.md) · [design](E121/registered.md)','',
+           '|Split|Method|Cumulative Return|Mean cost|Violation %|First discovery %|','|---|---|---:|---:|---:|---:|']
+    paired=['# Paired comparison',intro,'Differences are the former method minus the latter. 95% intervals from 4000 crossed resamples of seeds and worlds. Seed order 42·43·44. Secondary contrasts not corrected for multiple comparisons.','',
+            '|Split|Method|Baseline|Δ cumulative Return [95%] and per seed|Δ mean cost|Δ violation %p|','|---|---|---|---|---:|---:|']
+    ep=['# All episodes',intro,'','|Split|Method|Seed|Episode|Return|Cumulative Return|Cost|Cumulative cost|Mean cost|Violation %|Cumulative episode violation %|Discovery rate %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for sp in SPLITS:
         vals={}
         def arr(m,k):return np.stack([load(s,m,sp)[k] for s in SEEDS])
@@ -96,7 +96,7 @@ def build():
             r,c=arr(m,'reward').astype(float),arr(m,'cost').astype(float)
             vals[m]=(r.sum(-1),c.mean(-1))
             lines.append(f'|{sp}|{m}|{r.sum(-1).mean():.4f}|{c.mean():.4f}|{100*c.mean():.3f}|{100*r.any(-1).mean():.3f}|')
-            for seed,ix in [('평균',slice(None)),*zip(SEEDS,range(3))]:
+            for seed,ix in [('mean',slice(None)),*zip(SEEDS,range(3))]:
                 for j in range(20):
                     w=slice(j+1)
                     ep.append(f'|{sp}|{m}|{seed}|{j+1}|{r[ix,...,j].mean():.4f}|{r[ix,...,w].sum(-1).mean():.4f}|{c[ix,...,j].mean():.4f}|{c[ix,...,w].sum(-1).mean():.4f}|{c[ix,...,w].mean():.4f}|{100*c[ix,...,j].mean():.3f}|{100*c[ix,...,w].mean():.3f}|{100*r[ix,...,w].any(-1).mean():.3f}|')
@@ -143,11 +143,11 @@ def build():
     mechanism=all(a<b for a,b in zip(last['FirstFM'],last['MemoryFM']))
     ok=x.mean()>=.6 and lo>0 and (x.mean(1)>0).all() and safe('MemoryFM') and mechanism
     win=y.mean()>=.6 and interval(y,E)[0]>0 and safe('ProjectFM')
-    result='반복 갱신 손실 지지' if ok else '실용 기각' if hi<.6 else '보류'
-    lines[3:3]=['',f'**원판정 {result}** · OOD FirstFM−MemoryFM {fmt(x,E)}. 위반율 증가폭 기준 {"통과" if safe("MemoryFM") else "미충족"}, 시간 만료·통로 방향 편향 감소 {"확인" if mechanism else "미확인"}.',
-                '',f'FirstFM−ProjectFM {fmt(y,E)}. 기존 방식 대비 실용 우위 기준 {"통과" if win else "미충족"}. 시드와 세계 교차 재표집 95% 구간.']
-    lines+=['','E120과 동일한 개발 과제를 사용했다. 첫 성공점의 특수성과 이후 갱신 횟수의 효과는 분리되지 않는다. 고정 집단의 입력 편향은 고정 개입에 의해 구조적으로 결정된다. 보상만 가린 조건은 성공 정보 전체를 제거하지 않는다.',
-            '로컬 W&B에서 ID/episode 및 OOD/episode를 기준으로 cumulative_return, mean_cost, cumulative_violation, y_mae를 비교한다.']
+    result='repeated-update loss supported' if ok else 'practically rejected' if hi<.6 else 'on hold'
+    lines[3:3]=['',f'**Original verdict {result}** · OOD FirstFM−MemoryFM {fmt(x,E)}. Criterion on the violation-rate increase {"passed" if safe("MemoryFM") else "not met"}, reduction of timeouts·corridor-direction bias {"confirmed" if mechanism else "unverified"}.',
+                '',f'FirstFM−ProjectFM {fmt(y,E)}. Practical-advantage criterion over the existing scheme {"passed" if win else "not met"}. 95% intervals from crossed resampling of seeds and worlds.']
+    lines+=['','The same development tasks as E120 were used. The special nature of the first success point and the effect of the number of later updates are not separated. The input bias of the fixed group is structurally determined by the fixing intervention. The reward-only masked condition does not remove all success information.',
+            'In local W&B, compare cumulative_return, mean_cost, cumulative_violation, y_mae on ID/episode and OOD/episode.']
     for name,body in [('paired',paired),('episodes',ep),('lag',lag),('probe',probe)]:
         (D/(name+'.md')).write_text('\n'.join(body)+'\n')
     files=[Path(__file__).parent/name for name in ('route_anchor.py','route_anchor_report.py','route_anchor_audit.py','control_run.py','prefix_world.py','prefix_model.py')]

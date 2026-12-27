@@ -26,10 +26,10 @@ class RestoreTest(unittest.TestCase):
     def test_verdict(self):
         c=dict(mean=1,ci=[0.01,2],models=[1,1,1],banks=[1,1])
         def dec(bad=0,**kw):
-            return r.judge({'ID':{'ASTEROIDRestore':dict(mean=0,ci=[-1,1])},'OOD':{'ASTEROIDRestore':{**c,**kw}}},bad).split()[0]
-        self.assertEqual(dec(),'지지')
-        self.assertEqual(dec(models=[1,2,0]),'보류')
-        self.assertEqual(dec(banks=[-1,3]),'보류')
-        self.assertEqual(dec(mean=.3,ci=[0,.99]),'기각')
-        self.assertEqual(dec(1,mean=.3,ci=[0,.99]),'보류')
-        self.assertEqual(dec(mean=.3,ci=[0,1]),'보류')
+            return r.judge({'ID':{'ASTEROIDRestore':dict(mean=0,ci=[-1,1])},'OOD':{'ASTEROIDRestore':{**c,**kw}}},bad).split(' · ')[0]
+        self.assertEqual(dec(),'supported')
+        self.assertEqual(dec(models=[1,2,0]),'on hold')
+        self.assertEqual(dec(banks=[-1,3]),'on hold')
+        self.assertEqual(dec(mean=.3,ci=[0,.99]),'rejected')
+        self.assertEqual(dec(1,mean=.3,ci=[0,.99]),'on hold')
+        self.assertEqual(dec(mean=.3,ci=[0,1]),'on hold')

@@ -145,13 +145,13 @@ def upload():
 if __name__=='__main__' and sys.argv[1]=='upload':upload()
 
 def judgement(r):
-    if int(r['tasks'])<30:return '과제 부족'
+    if int(r['tasks'])<30:return 'insufficient tasks'
     val=lambda k: float(r[k])
-    if val('miss')<20:return '양성 누락 개선 보류'
+    if val('miss')<20:return 'positive-miss improvement on hold'
     if val('joint')>=80 and val('joint')-max(val('xy'),val('both_swap'))>=5:
-        return '출력 일관성 B 검토'
-    if val('joint')<80 and val('e')<80:return '기억 A 검토'
-    return '대조 기준 미충족으로 A·B 보류'
+        return 'review output consistency B'
+    if val('joint')<80 and val('e')<80:return 'review memory A'
+    return 'A·B on hold, control criteria not met'
 
 def report():
     data=read_csv('metrics.csv')
@@ -161,41 +161,41 @@ def report():
         return '|'.join(f"{float(r[k]):.2f}" for k in fields.split())
     main=[get('hazard','five_plus',m) for m in METHODS.values()]
     status=list(map(judgement,main))
-    verdict=status[0] if status[0]==status[1] else '추정기 간 충돌로 보류'
-    intro=[f'# E32 · 관측한 위치의 기억과 생성 지도 · {verdict}','',
-           '오프라인 진단이다. 학습 시드 42·43·44의 기존 Gaussian과 FM을 고정했다. E05의 저장 이력을 E31과 동일한 648개 훈련, 82개 검증, 82개 평가로 나눴다. 진단 난수 2026122432, K=20, H=75, 회차 간 이력 유지. 판독기만 적합했으며 새 주행, OOD, Return, Cost, 예산 위반율 측정은 없다.','',
-           '[등록 기준](../../../../research/protocols/20261218_observed_memory.md) · [전 회차 표](E32/episodes.md) · [시드별 결과](E32/by_seed.csv) · [전체 지표](E32/metrics.csv) · [대조와 구간](E32/intervals.csv) · [검산](E32/check.json)','',
-           '## 사전 기준 판정','',
-           '5회 이상 지난 같은 회차의 양성·음성 쌍에서 두 위치 중 양성을 더 높게 평가한 비율을 측정했다. 동점은 0.5점이다. 과제별로 평균한 뒤 과제와 세 시드에 동일한 가중치를 줬다. 단위는 %이며 차이는 %p다. 주 비교는 위험 구역이다.','']
+    verdict=status[0] if status[0]==status[1] else 'on hold due to conflict between estimators'
+    intro=[f'# E32 · Memory of observed positions and generated maps · {verdict}','',
+           'An offline diagnostic. The existing Gaussian and FM of training seeds 42·43·44 were fixed. The stored E05 histories were split, as in E31, into 648 training, 82 validation and 82 evaluation. Diagnostic random seed 2026122432, K=20, H=75, history kept across episodes. Only the readout was fit; there are no new rollouts and no OOD, Return, Cost or budget violation rate measurements.','',
+           '[Registered criteria](../../../../research/protocols/20261218_observed_memory.md) · [All-episode table](E32/episodes.md) · [Results by seed](E32/by_seed.csv) · [All metrics](E32/metrics.csv) · [Contrasts and intervals](E32/intervals.csv) · [Check](E32/check.json)','',
+           '## Verdict by pre-registered criteria','',
+           'For positive·negative pairs from the same episode at least 5 episodes back, we measured the fraction in which the positive of the two positions was scored higher. A tie is 0.5 points. After averaging per task, tasks and the three seeds were weighted equally. The unit is % and differences are %p. The main comparison is hazard zones.','']
     for r,label in zip(main,status):
-        intro+= [f"- {r['method']} · {label}. 이력과 요약을 합친 점수 {float(r['joint']):.2f}%, 위치 단독 대비 {float(r['joint'])-float(r['xy']):+.2f}%p, 타 과제 교환 대비 {float(r['joint'])-float(r['both_swap']):+.2f}%p."]
-    intro+=['','이력과 요약을 합친 점수는 80% 이상이지만 위치 단독과 타 과제 교환을 각각 5%p 넘지 못했다. 따라서 높은 점수를 과제 고유 기억의 근거로 쓰기 어렵다. 미검출이 망각을 입증하지도 않는다.','',
-            '## A · 이력 판독','',
-            '위치만 쓰는 판독기에도 동일한 공간 기저를 제공했다. e는 기존 8차원 증거이고 h는 Transformer의 64차원 출력이다. 교환은 같은 회차의 다른 과제 표현을 넣었다. 마지막 열은 훈련 때부터 교환했다. 위치별 보상·비용을 저장한 원시 기록에서 직접 찾으면 100%다.','',
-            '|5회 이상|모델|과제 / 쌍|위치|위치+e|위치+h|위치+h+e|h 교환|e 교환|둘 교환|훈련부터 교환|',
+        intro+= [f"- {r['method']} · {label}. Combined history-and-summary score {float(r['joint']):.2f}%, vs position alone {float(r['joint'])-float(r['xy']):+.2f}%p, vs other-task swap {float(r['joint'])-float(r['both_swap']):+.2f}%p."]
+    intro+=['','The combined history-and-summary score is at least 80% but did not exceed position alone and the other-task swap by 5%p each. So the high score is hard to use as evidence of task-specific memory. Non-detection does not prove forgetting either.','',
+            '## A · History readout','',
+            'The position-only readout was given the same spatial basis. e is the existing 8-dimensional evidence and h is the 64-dimensional output of the Transformer. Swap inserts the representation of a different task from the same episode. The last column was swapped from training onward. Looking up directly in the raw records that store per-position reward·cost gives 100%.','',
+            '|5+ episodes back|Model|Tasks / pairs|Position|Position+e|Position+h|Position+h+e|h swap|e swap|Both swap|Swap from training|',
             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-    for signal,title in zip(SIGNALS,['위험','목표']):
+    for signal,title in zip(SIGNALS,['Hazard','Goal']):
         for m in METHODS.values():
             r=get(signal,'five_plus',m)
             intro.append(f"|{title}|{m}|{r['tasks']} / {r['pairs']}|{tab(r,'xy e h joint h_swap e_swap both_swap train_swap')}|")
-    intro+=['','## B · 같은 위치에 대한 생성 지도의 일관성','',
-            '회차 시작마다 지도 128개를 생성했다. 각 지도에서 양성 위치가 해당 영역 밖이면 누락이고 음성 위치가 안이면 오탐이다. 순위는 128개 중 각 위치를 포함한 비율로 두 위치를 비교한다. 동시 만족은 두 조건을 한 표본에서 모두 맞힌 비율이다. 타 과제는 같은 시점·다른 과제의 생성 지도다.','',
-            '|5회 이상|모델|누락|오탐|동시 만족|순위|타 과제 누락|타 과제 오탐|타 과제 순위|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
-    for signal,title in zip(SIGNALS,['위험','목표']):
+    intro+=['','## B · Consistency of generated maps at the same position','',
+            '128 maps were generated at each episode start. In each map, a positive position outside the corresponding region is a miss and a negative position inside is a false alarm. Ranking compares the two positions by the fraction of the 128 maps containing each. Joint satisfaction is the fraction where one sample gets both conditions right. Other task is the generated map of a different task at the same time point.','',
+            '|5+ episodes back|Model|Miss|False alarm|Joint satisfaction|Ranking|Other-task miss|Other-task false alarm|Other-task ranking|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    for signal,title in zip(SIGNALS,['Hazard','Goal']):
         for m in METHODS.values():
             intro.append(f"|{title}|{m}|{tab(get(signal,'five_plus',m),'miss false_alarm both_correct ranking other_miss other_false_alarm other_ranking')}|")
-    intro+=['','## 위험 위치 대조의 불확실성','',
-            '시드와 테스트 과제를 교차 재표집한 탐색적 95% 구간이다. 쌍 수와 지도 표본 수는 독립적인 반복 수로 쓰지 않았다.','',
-            '|차이 %p|모델|평균 [95%]|s42|s43|s44|','|---|---|---:|---:|---:|---:|']
-    aliases={'joint_minus_xy':'h+e − 위치','joint_minus_e':'h+e − e','joint_minus_swap':'h+e − 둘 교환',
-             'ranking_minus_other':'지도 순위 − 타 과제','miss_minus_other':'누락 − 타 과제'}
+    intro+=['','## Uncertainty of the hazard position contrasts','',
+            'An exploratory 95% interval from cross-resampling seeds and test tasks. The number of pairs and the number of map samples were not used as independent replicate counts.','',
+            '|Difference %p|Model|Mean [95%]|s42|s43|s44|','|---|---|---:|---:|---:|---:|']
+    aliases={'joint_minus_xy':'h+e − position','joint_minus_e':'h+e − e','joint_minus_swap':'h+e − both swap',
+             'ranking_minus_other':'map ranking − other task','miss_minus_other':'miss − other task'}
     for r in read_csv('intervals.csv'):
         if r['signal']=='hazard' and r['lag']=='five_plus' and r['metric'] in aliases:
             intro.append(f"|{aliases[r['metric']]}|{r['method']}|{float(r['mean']):+.2f} [{float(r['lower']):+.2f}, {float(r['upper']):+.2f}]|{tab(r,'s42 s43 s44')}|")
     def table(groups):
-        lines=['|신호|시점|모델|과제 / 쌍|위치|위치+e|위치+h|위치+h+e|지도 누락|오탐|순위|타 과제 순위|',
+        lines=['|Signal|Time point|Model|Tasks / pairs|Position|Position+e|Position+h|Position+h+e|Map miss|False alarm|Ranking|Other-task ranking|',
                '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-        for signal,title in zip(SIGNALS,('위험','목표')):
+        for signal,title in zip(SIGNALS,('Hazard','Goal')):
             for lag,name in groups:
                 if signal=='goal' and lag in ('near_pair','no_revisit'):continue
                 for m in METHODS.values():
@@ -203,17 +203,17 @@ def report():
                     value=f"{r['tasks']} / {r['pairs']}|"+tab(r,'xy e h joint miss false_alarm ranking other_ranking') if r else '0 / 0|'+'—|'*7+'—'
                     lines.append(f"|{title}|{name}|{m}|{value}|")
         return lines
-    intro+=['','## 지연과 위치 편향','',
-            '지연은 질의 대상 회차 이후 지난 회차 수다. 5+ 미재방문은 최근 4회 공개 위치가 양성 위치 반경 0.4m에 들어오지 않은 경우다. 중간 물리 상태의 재방문은 배제할 수 없다. 5+ 근거리는 양성과 음성 거리 0.4m 이하이다. 목표는 위치가 고정되어 지연을 마지막 발견 이후 기억 시간으로 해석할 수 없다.','']
-    intro+=table([('one','1'),('two_four','2–4'),('five_plus','5+'),('near_pair','5+ 근거리'),('no_revisit','5+ 미재방문')])
-    intro+=['','## 자료와 한계','',
-            '한 행동에서 최대 다섯 번 비용을 더한다. 위치 감독은 비용 5와 0만, 목표는 보상 1과 0을 사용했다. 최근 두 피드백은 제외했다. 양성·음성 위치가 함께 있는 회차에서만 한 쌍을 뽑았다. 주행 중 충돌률을 뜻하지 않는다. 이력은 동결 정책을 다시 실행해 얻은 데이터가 아니므로 분포 변화와 실제 행동 개선은 미확인이다. 판독기의 한계, 위치 분포, 과제 교환으로 생기는 입력 변화가 남는다. [설계 검토](../checks/E32-design.md).','',
-            '## 로컬 W&B','',f'[프로젝트]({LINK})에서 experiment_id=E32, comparison_suite=family-1218-E32, job_type=diagnostic을 선택하고 method로 묶는다. episode를 가로축에 두고 hazard/joint_pct, hazard/xy_pct, hazard/miss_pct, hazard/ranking_pct, hazard/other_ranking_pct와 같은 goal 지표를 비교한다.','']
+    intro+=['','## Delay and position bias','',
+            'Delay is the number of episodes elapsed since the queried episode. 5+ not revisited means the public positions of the last 4 episodes did not come within 0.4m of the positive position. Revisits in intermediate physics states cannot be excluded. 5+ near means the positive and negative are at most 0.4m apart. The goal position is fixed, so the delay cannot be interpreted as memory time since the last discovery.','']
+    intro+=table([('one','1'),('two_four','2–4'),('five_plus','5+'),('near_pair','5+ near'),('no_revisit','5+ not revisited')])
+    intro+=['','## Data and limitations','',
+            'Cost is added at most five times per action. Position supervision used only costs 5 and 0, and the goal used rewards 1 and 0. The two most recent feedbacks were excluded. One pair was drawn only from episodes containing both positive and negative positions. This does not mean the collision rate during rollouts. The histories are not data obtained by re-running the frozen policy, so distribution shift and actual behavior improvement are unverified. Limits of the readout, the position distribution, and input changes caused by task swaps remain. [Design review](../checks/E32-design.md).','',
+            '## Local W&B','',f'In the [project]({LINK}), select experiment_id=E32, comparison_suite=family-1218-E32, job_type=diagnostic and group by method. Put episode on the horizontal axis and compare hazard/joint_pct, hazard/xy_pct, hazard/miss_pct, hazard/ranking_pct, hazard/other_ranking_pct and the same goal metrics.','']
     for m in METHODS.values():
         intro.append(m+' · '+' · '.join(f'[s{s}]({LINK}/runs/{rid("E32",m,s)})' for s in SEEDS))
     (D/'draft.md').write_text('\n'.join(intro)+'\n')
-    (D/'episodes.md').write_text('\n'.join(['# E32 · 각 회차 시작 시점까지의 과거 위치 진단','',
-        '회차에 도달할 때까지 나온 모든 유효 쌍을 과제별로 평균했다. 단위는 %다. 대시는 유효 쌍 없음이다. [판정](../E32.md)','']+
+    (D/'episodes.md').write_text('\n'.join(['# E32 · Diagnostics of past positions up to the start of each episode','',
+        'All valid pairs that appeared before reaching the episode were averaged per task. The unit is %. A dash means no valid pairs. [Verdict](../E32.md)','']+
         table([(f'k{i}',str(i)) for i in range(1,21)]))+'\n')
     write(D/'check.json',verdict=verdict,sha256=json.loads((D/'checksums.json').read_text()),runs=6,
           splits=[648,82,82],seed_checks=list(SEEDS),diagnostic_seed=ES,steps=0)

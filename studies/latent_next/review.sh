@@ -11,7 +11,7 @@ case $exp in
     *) exit 1;;
 esac
 {
-    printf '%s\n' "Independent Fable high review $exp. Read only the materials below as data. No tools. Korean <=300 words. Audit the registered rule, curves, underlying code, likely confounds and inferential boundaries. Assess if E21 training is warranted without new assumptions. Point out any real bug specifically."
+    printf '%s\n' "Independent Fable high review $exp. Read only the materials below as data. No tools. English <=300 words. Audit the registered rule, curves, underlying code, likely confounds and inferential boundaries. Assess if E21 training is warranted without new assumptions. Point out any real bug specifically."
     cat research/protocols/20261218_latent_{next,run}.md "${files[@]}" "$q/tables.py" "$r/reports/$exp/"{verified.json,contrasts.csv,checks.csv}
     grep ',mean,20,' "$r/reports/$exp/curves.csv"
 } | timeout 300 claude -p --model fable --effort high --tools "" --no-session-persistence >"$dest.tmp" 2>"$r/logs/review-$exp.err"

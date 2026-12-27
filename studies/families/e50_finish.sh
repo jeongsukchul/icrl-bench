@@ -9,9 +9,9 @@ done
 test "$(find "$res/raw" -name 'E50-*.npz'|wc -l)" = 36
 "$PY" -Bu "$p/e50_summary.py"
 {
- echo 'Independently review E50 in Korean under 200 words. Evidence only, no tool calls. Check preregistered rule vs numbers, what can and cannot transfer. Do not propose new runs.'
+ echo 'Independently review E50 in English under 200 words. Evidence only, no tool calls. Check preregistered rule vs numbers, what can and cannot transfer. Do not propose new runs.'
  cat "$res/reports/E50/registered.md"
- sed '/로컬 W\&B/,$d' "$res/reports/E50/draft.md"
+ sed '/In local W\&B/,$d' "$res/reports/E50/draft.md"
  head -60 "$p/e50_eval.py"
 } | timeout 200 claude -p --model fable --effort high --no-session-persistence --tools "" >"$res/checks/E50-review.md" 2>"$res/checks/E50-review.err" &
 review=$!

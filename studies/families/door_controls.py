@@ -133,11 +133,11 @@ def assess(stat):
         lo,hi=np.quantile(sums[picks].sum(1)/count[picks].sum(1),[.0125,.9875])
         passes.append(d.mean()>=.05 and lo>0 and d.mean(1).min()>0)
         stops.append(hi<.05)
-        lines.append(f'- FM − {m} {d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], 시드별 '+', '.join(f'{v*100:+.2f}' for v in d.mean(1))+'%p')
-        lines.append('  - 원본별 '+', '.join(f'{u} {d[:,obj==u].mean()*100:+.2f}%p' for u in units))
-    verdict='두 대조 대비 FM 조합 이득 후보' if all(passes) else '두 대조 동시 +5%p 주장 중단' if any(stops) else '보류'
+        lines.append(f'- FM − {m} {d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], by seed '+', '.join(f'{v*100:+.2f}' for v in d.mean(1))+'%p')
+        lines.append('  - by source object '+', '.join(f'{u} {d[:,obj==u].mean()*100:+.2f}%p' for u in units))
+    verdict='candidate FM combination gain over both contrasts' if all(passes) else 'stop the claim of +5%p over both contrasts at once' if any(stops) else 'on hold'
     if not all(fm.mean()>stat(m)[:,:,-1].mean() for m in NAMES[:2]):
-        verdict+=' · 실용 우위 보류'
+        verdict+=' · practical advantage on hold'
     return verdict,lines
 
 
@@ -166,25 +166,25 @@ def finish():
         return np.stack([arrays[s,m,sp][k] for s in SEEDS])
     assert len(rows)==4830 and len(entries)==21
     verdict,contrasts=assess(stat)
-    rules=(D/'registered.md').read_text().split('## 고정 조건')[1].split('## 사전 판정')[0].strip()
-    notes=[rules,'기존 물체·학습 시드 재사용. 6개 원본 물체별 30000회 짝 재표집, 양측 97.5% 구간. 학습 시드 불확실성은 미반영. 물체 외삽과 FM 고유 우위는 [미확인].']
-    lines=['# E270 · Ambiguous Door 점추정 및 동일 기록 직접 행동 대조','',f'**{verdict}**','','[혼합 · 휴리스틱 포함] 전군. OOD 성공률 차이와 학습 시드 42·43·44 순서의 차이를 표시한다.',*contrasts,'','[전체 시도 및 시드별 대조](E270/episodes.md) · [시행별 데이터](../raw/E270-trials.json)','',*notes]
-    details=['# E270 · 시도별 누적 성공률','',*notes]
+    rules=(D/'registered.md').read_text().split('## Fixed conditions')[1].split('## Pre-registered verdict')[0].strip()
+    notes=[rules,'Existing objects and training seeds reused. 30000 paired resamples per each of the 6 source objects, two-sided 97.5% interval. Training-seed uncertainty is not reflected. Object extrapolation and an FM-specific advantage are [unverified].']
+    lines=['# E270 · Ambiguous Door point estimate and direct-action contrast on the same records','',f'**{verdict}**','','[mixed · includes heuristic] all arms. Shows the OOD success-rate difference and the differences in the order of training seeds 42·43·44.',*contrasts,'','[All attempts and contrasts by seed](E270/episodes.md) · [Per-trial data](../raw/E270-trials.json)','',*notes]
+    details=['# E270 · Cumulative success rate by attempt','',*notes]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법|성공률|평균 시도|최종 개방 비율|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        details+=['',f'## {sp}','','|방법|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method|Success rate|Mean attempts|Final opening ratio|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        details+=['',f'## {sp}','','|Method|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in NAMES:
             h=stat(m,sp)
             dpt,ast=[(h-stat(b,sp))[:,:,-1].mean(1)*100 for b in NAMES[:2]]
-            lines.append(f'|{m} [혼합 · 휴리스틱 포함]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
+            lines.append(f'|{m} [mixed · includes heuristic]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
             for j,s in enumerate(SEEDS):
-                details.append(f'|{m} [혼합 · 휴리스틱 포함]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
-    lines+=['','W&B에서 attempt를 가로축으로 ID/success_by_attempt, OOD/success_by_attempt를 비교한다.']
+                details.append(f'|{m} [mixed · includes heuristic]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
+    lines+=['','In W&B, compare ID/success_by_attempt and OOD/success_by_attempt with attempt on the horizontal axis.']
     raw=ROOT/'raw/E270-trials.json'
     write(raw,rows);write(D/'entries.json',entries)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E270',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict)
+    log('check '+verdict)
 def sync():
     from length_finish import publish,pending
     publish([e for e in json.loads((D/'entries.json').read_text()) if pending(e)])
@@ -202,9 +202,9 @@ def pipeline():
                     pending=[f for f in jobs if not f.done()]
                     bad=[jobs[f] for f in jobs if f.done() and f.result()!=0]
                     count=len(list(RAW.glob('*.json')))
-                    status=f'{count}/1380 신규 저장, 진행 {len(pending)}, 비정상 종료 {bad}'
+                    status=f'{count}/1380 newly saved, in progress {len(pending)}, abnormal exits {bad}'
                     log(status)
-                    (D/'status.md').write_text('# E270\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[설계](registered.md)\n')
+                    (D/'status.md').write_text('# E270\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Design](registered.md)\n')
                     if not pending:break
                     cf.wait(pending,timeout=30)
             if halted():raise SystemExit(8)
@@ -215,7 +215,7 @@ def pipeline():
         if halted():raise SystemExit(8)
         from finalize import finalize
         finalize('E270','E270')
-        log('보고서 발행 완료')
+        log('Report publication complete')
 
 
 if __name__=='__main__':

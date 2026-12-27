@@ -8,7 +8,7 @@ import room_spread as old
 E='E334'
 D=out(334)
 PLAN=REPO/'research/protocols/20261222_room_exposure.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'exposure_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_334'
@@ -157,15 +157,15 @@ def contrast(delta,g,seed,bs):
         seeds=[float(delta[seed==s].mean()) if (seed==s).any() else None for s in SEEDS],
         goals=int((weights>0).sum()),rows=len(delta))
 def verdict(r):
-    dec='보류'
+    dec='on hold'
     if r['goals']>=80 and None not in r['seeds']:
-        if r['mean']>=10 and r['ci'][0]>0 and min(r['seeds'])>0:dec='지지'
-        elif r['ci'][1]<10:dec='기각'
-    return dec+' · Hard 학습 목표의 새 무작위 경로에서 최초 보상 직후 ASTEROID의 정지 확률이 Gaussian8보다 10%p 이상 높다는 가설'
+        if r['mean']>=10 and r['ci'][0]>0 and min(r['seeds'])>0:dec='supported'
+        elif r['ci'][1]<10:dec='rejected'
+    return dec+' · hypothesis that on new random paths of Hard training goals, the stop probability of ASTEROID right after the first reward is at least 10%p higher than that of Gaussian8'
 def finish():
     stats={};jobs=[];counts=[];subsets=[];excluded=[]
-    table=['|난이도|자료|정책|정지 %|제자리 %|정지 DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---:|---:|---:|---:|']
-    effects=['|난이도|자료|정지 대조|%p [95%]|시드 42·43·44|목표|행|','|---|---|---|---|---|---:|---:|']
+    table=['|Difficulty|Data|Policy|Stop %|Stay %|Stop versus DPT %p|Versus ASTEROID %p|','|---|---|---|---:|---:|---:|---:|']
+    effects=['|Difficulty|Data|Stop contrast|%p [95%]|Seeds 42·43·44|Goals|Rows|','|---|---|---|---|---|---:|---:|']
     for d,case in TASK.items():
         data=[checked(d,s) for s in SEEDS]
         stats[case]={}
@@ -204,7 +204,7 @@ def finish():
                 key='ASTEROID-'+m
                 c=result[key]=contrast(score[:,1]-score[:,i],g,seed[use],boot)
                 lo,hi=c['ci']
-                means=', '.join(f'{x:+.3f}' if x is not None else '누락' for x in c['seeds'])
+                means=', '.join(f'{x:+.3f}' if x is not None else 'missing' for x in c['seeds'])
                 effects.append(f"|{case}|{label}|{key}|{c['mean']:+.4f} [{lo:+.4f}, {hi:+.4f}]|{means}|{c['goals']}|{c['rows']}|")
             if not j:
                 for seen in (False,True):
@@ -212,20 +212,20 @@ def finish():
                     subsets.append([case,seen,int(ix.sum()),score[ix].mean(0).tolist() if ix.any() else None])
     dec=verdict(stats['Hard']['Fresh']['ASTEROID-Gaussian8'])
     five=all(y[1]>=5*x[1] and x[1]>0 for case,s,x,y in counts if case=='Hard')
-    lines=['# E334 · DarkRoom 최초 보상 후 학습 기회 및 새 경로 진단','',dec,'',RULES,'',
-        'Hard 세 시드 모두 초기 시연의 직전 보상 정지 질의 하한이 고정 자료 대비 5배 이상인 조건은 '+('충족' if five else '미충족')+'이다. 이는 인과 효과가 아니다.',
-        '',*effects,'',*table,'','|난이도|시드|대상|표집|직전 보상|고유|첫 보상 직후|고유|','|---|---|---|---:|---:|---:|---:|---:|']
+    lines=['# E334 · DarkRoom training opportunities after the first reward and new-path diagnostic','',dec,'',RULES,'',
+        'The condition that, for all three Hard seeds, the lower bound of previous-reward stop queries in the initial demonstrations is at least 5 times that of the fixed data is '+('met' if five else 'not met')+'. This is not a causal effect.',
+        '',*effects,'',*table,'','|Difficulty|Seed|Target|Sampled|Previous reward|Unique|Right after first reward|Unique|','|---|---|---|---:|---:|---:|---:|---:|']
     for case,s,x,y in counts:
-        for name,v in [('고정 이력 재구성',x),('ASTEROID 초기 시연 하한',y)]:
+        for name,v in [('fixed-history reconstruction',x),('ASTEROID initial-demonstration lower bound',y)]:
             lines.append('|'+case+'|'+str(s)+'|'+name+'|'+'|'.join(map(str,v))+'|')
-    lines+=['','Archive에서 정책 학습 표집 재구성 여부에 따른 정지 확률이다. ASTEROID는 같은 질의의 비교값이다.',
-        '|난이도|표집|행|DPT %|ASTEROID %|Point %|Gaussian8 %|FM8 %|','|---|---|---:|---:|---:|---:|---:|---:|']
+    lines+=['','Stop probability by whether the policy training sampling is reconstructed from the Archive. ASTEROID is the comparison value on the same queries.',
+        '|Difficulty|Sampling|Rows|DPT %|ASTEROID %|Point %|Gaussian8 %|FM8 %|','|---|---|---:|---:|---:|---:|---:|---:|']
     for case,flag,n,v in subsets:
         lines.append(f'|{case}|{flag}|{n}|'+('|'.join(f'{x:.3f}' for x in v) if v else '—|—|—|—|—')+'|')
-    lines+=['','|난이도|시드|자료|미발견|회차말|적격|','|---|---|---|---:|---:|---:|']
+    lines+=['','|Difficulty|Seed|Data|Undiscovered|Episode end|Eligible|','|---|---|---|---:|---:|---:|']
     for case,s,ex in excluded:
         for k,(x,y,z) in zip(SETS,ex):lines.append(f'|{case}|{s}|{k}|{x}|{y}|{z}|')
-    lines+=['','[통계](E334/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','[Statistics](E334/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==30
     write(D/'statistics.json',verdict=dec,stats=stats,counts=counts,excluded=excluded,subsets=subsets,five=five)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -247,7 +247,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

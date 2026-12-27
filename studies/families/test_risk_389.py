@@ -42,9 +42,9 @@ if __name__=='__main__':
     assert t['lo']==t['hi']==128 and min(t['n'])==255
     t={sp:{k:dict(n=[50]*3,mean=3,blocks=[3]*3,lo=.1,hi=5.) for k in ('Native','GainConstant','GainPerm','GainBin')} for sp in e.SPLITS}
     t['OOD']['Native'].update(mean=54,lo=51,hi=57)
-    assert e.decision(t)=='선별 지지'
+    assert e.decision(t)=='selection supported'
     t['OOD']['GainBin']['n'][0]=49
-    assert e.decision(t)=='보류'
+    assert e.decision(t)=='on hold'
     t['OOD']['GainPerm']['hi']=2.99
-    assert e.decision(t)=='실용 기준 미달'
+    assert e.decision(t)=='below practical threshold'
     print('112 synthetic geometries, all hit patterns, ties, 24 permutations, conditional swaps, missing clusters and verdict boundaries OK')

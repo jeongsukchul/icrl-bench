@@ -177,7 +177,7 @@ def results(s):
     return y,w,valid,fallback,switched
 def calc():
     stats={};metrics={s:{} for s in SS}
-    cells=['|분할|시드|'+ '|'.join(ARMS)+'|Both−Recent %p|','|---'*9+'|']
+    cells=['|Split|Seed|'+ '|'.join(ARMS)+'|Both−Recent %p|','|---'*9+'|']
     rows=[results(s) for s in SS]
     y,w,v,fb,sw=map(np.stack,zip(*rows))
     ix=np.random.default_rng(2027150310).integers(0,96,(10000,3,96))
@@ -201,7 +201,7 @@ def calc():
     ok=(mix['diff'][1]>=1 and min(mix['ci'][0][:2])>0 and min(x[0] for x in mix['by'])>0
         and min(stats[t]['diff'][0] for t in SP[:2])>=0)
     fail=mix['ci'][1][1]<1 or mix['ci'][1][0]<=0
-    verdict='이전 목표 기억의 결정 가치 후보' if ok else '미달 · 두 관측의 추가 결정 가치 기준 미달' if fail else '보류 · 이전 목표 기억의 추가 가치 불확실'
+    verdict='decision-value candidate for previous-goal memory' if ok else 'below threshold · additional decision value of the two observations below the criterion' if fail else 'on hold · additional value of previous-goal memory uncertain'
     return stats,metrics,cells,verdict
 def run():
     guard()
@@ -211,14 +211,14 @@ def run():
     guard()
     cross()
     stats,metrics,cells,verdict=calc()
-    rules=PLAN.read_text().split('## 방법')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Method')[1].split('## Verdict')[0].strip()
     diag=stats['diagnostic']
-    lines=['# E310 · Reacher3 첫 목표 기억의 추가 가치','',verdict,'',rules,'',
-           '시드 내 시작점 쌍 대응 재표집 1만 회. [시드별 진단](E310/cells.md).',
-           f"250 이내 두 번째 도달 ID·OOD 각 288건 중 {diag['eligible']}. 우도 합 0 대체 {diag['fallback']}건. Both·Recent Brier {diag['brier']}, Fixed 0.25. 경로 변경 {diag['switches']}건.",
-           '|분할|'+ '|'.join(ARMS)+'|','|---'*7+'|']
+    lines=['# E310 · Reacher3 additional value of first-goal memory','',verdict,'',rules,'',
+           '10,000 paired resamples of start-point pairs within seed. [Per-seed diagnostic](E310/cells.md).',
+           f"Second reach within 250: {diag['eligible']} out of 288 each for ID·OOD. Likelihood-sum-0 fallback in {diag['fallback']} cases. Both·Recent Brier {diag['brier']}, Fixed 0.25. Path changed in {diag['switches']} cases.",
+           '|Split|'+ '|'.join(ARMS)+'|','|---'*7+'|']
     for sp in SP:lines.append('|'+sp+'|'+''.join(f'{x:.3f}%|' for x in stats[sp]['rate']))
-    lines+=['','|분할|대조|차이 %p|95% 구간|64 / 65 / 66|','|---'*5+'|']
+    lines+=['','|Split|Contrast|Difference %p|95% interval|64 / 65 / 66|','|---'*5+'|']
     for sp in SP:
         d=stats[sp]
         for name,a,b,c,v in zip(ARMS[1:],d['diff'],*d['ci'],np.array(d['by']).T):
@@ -231,7 +231,7 @@ def run():
     files=[f(s) for s in SS for f in [bank,dst]]
     guard()
     if not (D/'check.json').exists():
-        (D/'cells.md').write_text('\n'.join(['# E310 · 세 번째 목표 도달 면적 (%)',rules,*cells])+'\n')
+        (D/'cells.md').write_text('\n'.join(['# E310 · third-goal reach area (%)',rules,*cells])+'\n')
         write(D/'statistics.json',**stats)
         (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
         report('E310',lines,verdict,files,lambda:jobs)

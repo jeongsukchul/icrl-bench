@@ -35,12 +35,12 @@ class TestRadius(unittest.TestCase):
     def test_rules(self):
         ks=contrasts('Reach',['Uniform','Open'])+contrasts('FM8',['Reach','Open','Uniform','Point','Gaussian8','DPT','ASTEROID'])
         q={sp:{k:dict(mean=.08,lo=.01,hi=.11,seeds=[.08]*3) for k in ks} for sp in ('ID','OOD')}
-        self.assertTrue(verdict({'Hard':q}).endswith('우위 지지'))
+        self.assertTrue(verdict({'Hard':q}).endswith('advantage supported'))
         q['OOD']['Reach/straight_gain']['seeds'][0]=0
-        self.assertIn('보류',verdict({'Hard':q}))
+        self.assertIn('on hold',verdict({'Hard':q}))
         q['OOD']['Reach/straight_gain']['hi']=.079
-        self.assertIn('미달',verdict({'Hard':q}))
-        self.assertIn('미진입',verdict({'Hard':q}))
+        self.assertIn('below',verdict({'Hard':q}))
+        self.assertIn('not entered',verdict({'Hard':q}))
 
 class RadiusDirect(unittest.TestCase):
     def test_direct_policy_draw_preserves_batch(self):

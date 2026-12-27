@@ -57,7 +57,7 @@ def register():
           trigger='factorial232_report.py after 66 files and provenance checks')
     c=guard()
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-        f.write(f'\n- E232 Alchemy FM 학습 경로 · [등록](../runs/track_a_1215/families_1218/reports/E232/manifest.json) · [설계](protocols/{PROTOCOL.name}) · 52–54, 2026124209, 각 128, K10 H20. 기존 8 및 신규 3 조건, [휴리스틱] Zero는 평가만, Null 계열은 학습·평가에서 z를 0으로 둔다.\n')
+        f.write(f'\n- E232 Alchemy FM training path · [Registration](../runs/track_a_1215/families_1218/reports/E232/manifest.json) · [Design](protocols/{PROTOCOL.name}) · 52–54, 2026124209, 128 each, K10 H20. 8 existing and 3 new conditions; [heuristic] Zero is evaluation only, and the Null family sets z to 0 in training and evaluation.\n')
     for m,s,sp in product(REF,SEEDS,SPLITS):
         x=control(m,s,sp)
         assert x['method']==m and x['eval_seed']==c['eval_seed'] and x['seed']==s and x['split']==sp

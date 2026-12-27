@@ -12,13 +12,13 @@ class CrossSeedTest(unittest.TestCase):
         self.assertEqual(x.decompose(mat),dict(route=29,model=18,diagonal=47))
     def test_support(self):
         m=dict(mean=7.,ci=[1.,10.],seeds=[3.,8.,10.],pairs=20)
-        def test(**keys):return x.verdict({**m,**keys}).split()[0]
-        self.assertEqual(test(),'지지')
-        self.assertEqual(test(pairs=19),'보류')
-        self.assertEqual(test(seeds=[None,5.,6.],ci=[0,6]),'보류')
-        self.assertEqual(test(mean=5.,ci=[2,7]),'보류')
-        self.assertEqual(test(mean=1.,ci=[-2,6]),'기각')
-        self.assertEqual(test(seeds=[0,10,11]),'보류')
+        def test(**keys):return x.verdict({**m,**keys}).split(' · ')[0]
+        self.assertEqual(test(),'supported')
+        self.assertEqual(test(pairs=19),'on hold')
+        self.assertEqual(test(seeds=[None,5.,6.],ci=[0,6]),'on hold')
+        self.assertEqual(test(mean=5.,ci=[2,7]),'on hold')
+        self.assertEqual(test(mean=1.,ci=[-2,6]),'rejected')
+        self.assertEqual(test(seeds=[0,10,11]),'on hold')
         c=dict(A=dict(pooled=m,by_model=[2,10,9]),B=dict(pooled=dict(ci=[-2,2])))
         self.assertTrue(x.qualifies(c))
         c['B']['pooled']['ci'][0]=-2.01

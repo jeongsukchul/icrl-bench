@@ -3,12 +3,12 @@ from shape_publish import package,report
 
 def decision(r,counts):
     if min(min(v[:2]) for v in counts.values())<60:
-        return '보류 · 시간 조건별 쌍 부족'
+        return 'on hold · too few pairs per timing condition'
     i=r['OOD/I']
     if i['mean']>=10 and min(i['lo'],r['OOD/different']['lo'],r['ID/I']['mean'],np.mean(i['seeds'][:4]),np.mean(i['seeds'][4:]))>0:
-        return '지지 · 명령 이력의 성공 이득이 시간 불일치 쌍에 집중'
-    if i['hi']<10:return '기각 · 시간 조건별 명령 이력 이득 차이 10%p 이상'
-    return '보류 · 시간 조건별 명령 이력 이득 차이 미확정'
+        return 'supported · success gain of command history concentrated in timing-mismatched pairs'
+    if i['hi']<10:return 'rejected · difference in command-history gain across timing conditions of 10%p or more'
+    return 'on hold · difference in command-history gain across timing conditions inconclusive'
 
 def secondary(r,counts):
     return counts['OOD'][2]>=60 and all(r['OOD/'+k]['mean']>=5 and r['OOD/'+k]['lo']>0 and r['ID/'+k]['mean']>0 for k in ('same','same-SwapCmd'))
@@ -27,11 +27,11 @@ def resampling(same,pos):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E364 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E364 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] simulator geometry used. First contact at center 6 in both splits. Per-attempt values are relative to attempters, cumulative values to all worlds.'
+    curves=['# E364 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E364 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at 1 episode %|Success rate within 2 episodes %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={}; strata={}; arrays={}
     banks={}
@@ -80,7 +80,7 @@ def publish():
                 md['config'].update(comparison_suite='push_timing',comparison_variable='timing_interaction',training_budget='frozen E363, 0 updates')
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         same=strata[t]
         all_w,eq_w,ne_w=resampling(same,pos)
@@ -117,12 +117,12 @@ def publish():
             for n in ('SwapCmd','SwapAll','DPTMaskTime'):
                 add('same-'+n+suffix,gap('DPTMaskCmd',n)[:,same],eq_w[:,same],True)
     verdict=decision(stats,counts)
-    lines=['# E364 · Push Bar 시간 조건별 명령 이력의 가치','',verdict,'',desc,'',rules,
-           '[전 회차](E364/episodes.md) · [대응 대조](E364/contrasts.md)','',
-           '시간 일치·불일치·교체 가능 쌍 '+str(counts),
-           'overall·same·different는 전체·일치·불일치 DPTMaskCmd−DPTMask. I는 불일치에서 일치를 뺀 주대조. same-방법은 일치 쌍의 DPTMaskCmd−해당 방법. 고정 6시드, 쌍 단위 재표집 1만 회.',
-           '시간 일치 조건 추가 가치의 사전 보조 기준 '+('통과' if secondary(stats,counts) else '미충족'),
-           '층 구분은 사후 관측 특성이며 시점의 인과효과가 아니다. [정답 참조] Swap 두 조건은 진단 전용이다.',
+    lines=['# E364 · Push Bar value of command history by timing condition','',verdict,'',desc,'',rules,
+           '[All episodes](E364/episodes.md) · [Paired contrasts](E364/contrasts.md)','',
+           'Timing-matched, mismatched and swappable pairs '+str(counts),
+           'overall·same·different are DPTMaskCmd−DPTMask over all, matched and mismatched pairs. I is the primary contrast, mismatched minus matched. same-method is DPTMaskCmd minus that method on matched pairs. Six fixed seeds, 10,000 pair-level resamples.',
+           'Pre-specified secondary criterion for added value under the timing-matched condition '+('pass' if secondary(stats,counts) else 'not met'),
+           'The strata are post-hoc observed characteristics, not a causal effect of timing. [ground-truth reference] The two Swap conditions are diagnostic only.',
            '',*diag,'',*table,'','W&B eval ID·OOD/episode, cumulative_success, cumulative_return.']
     write(D/'counts.json',**counts)
     guard()

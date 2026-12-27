@@ -24,7 +24,7 @@ def contrast(delta):
     wins = int((delta.mean(1) > 0).sum())
     effect = blocks.mean()
     passed = wins == 3 and effect >= 1.5 and lo > 0
-    decision = '통과' if passed else '실용 우위 기각' if hi < 1.5 else '미결'
+    decision = 'passed' if passed else 'practical advantage rejected' if hi < 1.5 else 'inconclusive'
     return effect, lo, hi, wins, decision
 
 
@@ -60,19 +60,19 @@ def paired_results(metrics, sp, paths):
 
 def summarize_teacher(metrics, entries):
     d = outdir(EXP)
-    lines = ['# E62 · Alchemy 전체 규칙 Teacher latent', '',
-             'E11 Full의 시드별 표준화된 32차원 코드를 추정한다. E58은 9차원 원본 규칙 대조다. '
-             '각 추정기는 2000회, 각 Student는 행동 모방 4000회, batch 64다. 한 표본과 여덟 표본은 추정기를 공유한다. '
-             '여덟 표본은 개별 토큰이다. Exact8은 공개 관측과 양립하는 규칙 8개를 뽑아 같은 공간에 표시한다.',
-             '학습 시드 42·43·44, 평가 2026122458. 분할별 48개 규칙 × 32개 순서 = 1536과제. '
-             'K=10, H=2, 최근 10개 전이를 회차 간 유지한다. OOD는 축 순서를 모아서 제시한다. 비용·예산·위반율은 정의되지 않는다.',
-             'E58 대조군은 저장 결과를 재검산했다. DPT와 HT는 규칙 추정 표적이 없다. '
-             '목표의 차원과 스케일, 감독 정보와 관련 가중치 수가 바뀐다. 동일한 난수 키라도 잡음 벡터는 달라진다.',
-             '[전 회차](E62/episodes.md) · [시드별](E62/seeds.csv) · [학습](E62/validation.csv) · '
-             '[기존 대조군과 W&B](E58.md) · [설계 검토](../checks/E62-design.md)']
-    paths, seeds, verdicts, episodes = [], [], [], ['# E62 전 회차']
+    lines = ['# E62 · Alchemy full-rule Teacher latent', '',
+             'Estimates the per-seed standardized 32-dimensional code of E11 Full. E58 is the 9-dimensional raw-rule control. '
+             'Each estimator has 2000 updates, and each Student 4000 behavior-cloning updates, batch 64. One sample and eight samples share the estimator. '
+             'The eight samples are individual tokens. Exact8 draws 8 rules compatible with the public observations and shows them in the same space.',
+             'Training seeds 42·43·44, evaluation 2026122458. 48 rules × 32 orders = 1536 tasks per split. '
+             'K=10, H=2, the latest 10 transitions are kept across episodes. OOD presents the axis orders grouped. Cost, budget and violation rate are not defined.',
+             'The E58 controls were recomputed from stored results. DPT and HT have no rule-estimation target. '
+             'The dimension and scale of the target, the supervision and the number of related weights change. Even with the same random key the noise vector differs.',
+             '[All episodes](E62/episodes.md) · [Per seed](E62/seeds.csv) · [Training](E62/validation.csv) · '
+             '[Existing controls and W&B](E58.md) · [Design review](../checks/E62-design.md)']
+    paths, seeds, verdicts, episodes = [], [], [], ['# E62 all episodes']
     for sp in SPLITS:
-        lines += ['', f'## {sp}', '', '|방법|누적 Return|평균 성공률|42 / 43 / 44 Return|',
+        lines += ['', f'## {sp}', '', '|Method|Cumulative Return|Mean success rate|42 / 43 / 44 Return|',
                   '|---|---:|---:|---|']
         totals = {}
         for name, values in paired_results(metrics, sp, paths):
@@ -88,29 +88,29 @@ def summarize_teacher(metrics, entries):
                 for t in range(10):
                     seeds.append(dict(split=sp,method=name,seed=seed,episode=t+1,
                                       **{k:float(v[t]) for k,v in per_seed.items()}))
-        lines += ['', '|누적 Return 차이|평균|95% 대응 구간|개선 시드|판정|', '|---|---:|---|---:|---|']
+        lines += ['', '|Cumulative Return difference|Mean|95% paired interval|Improved seeds|Verdict|', '|---|---:|---|---:|---|']
         passed = []
         pairs = [PRIMARY, SECONDARY, ('FM8','FM1'), ('FM8','E58 DPT'), ('FM8','Point')]
         pairs += [(m,'E58 '+m) for m in methods(EXP) if m!='FM8']
-        for a,b in pairs + [('FM8−Gaussian8 차이의 변화',None)]:
+        for a,b in pairs + [('Change in FM8−Gaussian8 difference',None)]:
             delta = (totals[a]-totals[b] if b else
                      totals['FM8']-totals['Gaussian8']-totals['E58 FM8']+totals['E58 Gaussian8'])
             effect,lo,hi,wins,decision = contrast(delta)
             name = a+' − '+b if b else a
             if sp=='ID' and (a,b) in (PRIMARY, SECONDARY):
-                passed.append(decision=='통과')
+                passed.append(decision=='passed')
                 verdicts.append(f'{name} {decision}')
             else:
-                decision='보조'
+                decision='auxiliary'
             lines.append(f'|{name}|{effect:+.3f}|[{lo:+.3f}, {hi:+.3f}]|{wins}/3|{decision}|')
         if sp=='ID':
             eligible = all(passed) and totals['FM8'].mean() >= max(totals[m].mean() for m in ('FM1','E58 DPT'))
-            verdicts.append('FM 확대 재검토 가능' if eligible else 'FM 확대 조건 미충족')
+            verdicts.append('FM expansion can be reconsidered' if eligible else 'FM expansion condition not met')
     lines.insert(2, '**'+' · '.join(verdicts)+'**')
-    lines += ['', '주 비교는 FM8의 표적 교체다. ID +1.5 이상, 세 시드 개선, 구간 하한 양수가 통과 기준이다. '
-              '32개 순서 블록을 2000회 재표집했다. 학습 시드 불확실성과 다중 비교 보정은 포함하지 않는다.',
-              '로컬 W&B에서 job_type=train의 train/updates 대비 train/loss, eval의 ID/episode 및 OOD/episode 대비 '
-              'cumulative_return을 config.method로 묶는다. 원본 대조는 E58이다.']
+    lines += ['', 'The primary comparison is the target replacement for FM8. The passing criterion is ID +1.5 or more, improvement in all three seeds, and a positive interval lower bound. '
+              'The 32 order blocks were resampled 2000 times. Training-seed uncertainty and multiple-comparison correction are not included.',
+              'In local W&B, group by config.method the train/loss against train/updates for job_type=train, and for eval the '
+              'cumulative_return against ID/episode and OOD/episode. The raw control is E58.']
     (d/'episodes.md').write_text('\n'.join(episodes)+'\n')
     csvout(d/'seeds.csv',seeds)
     rows = [dict(seed=s,method=m,**json.loads((base(EXP,s)/(m+'.json')).read_text())['logs'][-1])

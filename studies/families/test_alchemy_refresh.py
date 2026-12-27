@@ -4,11 +4,11 @@ import alchemy_refresh as a
 class RefreshTest(unittest.TestCase):
     def test_gate(self):
         st={sp:{'FM_F-FM_U':dict(mean=.5,lo=.01,hi=.9,seeds=[.1]*3),'FM/bound':dict(hi=.5)} for sp in a.SPLITS}
-        self.assertIn('지지 · 상한만',a.decision(st))
+        self.assertIn('supported · cannot be excluded',a.decision(st))
         st['OOD']['FM_F-FM_U']['lo']=0
-        self.assertIn('보류',a.decision(st))
+        self.assertIn('on hold',a.decision(st))
         st['OOD']['FM_F-FM_U']['hi']=.49
-        self.assertIn('미달',a.decision(st))
+        self.assertIn('below threshold',a.decision(st))
         self.assertEqual(len(a.paths()),24)
     def test_surprise(self):
         tok=np.zeros((5,180,83))

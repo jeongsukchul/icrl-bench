@@ -2,9 +2,9 @@
 import numpy as np
 from reacher5_report import D,load,SEEDS,SPLITS,arms
 def revisit():
-    text=['# E118 · 이전 회차에서 도달했던 목표를 다시 찾았는가','',
-          '사후 분석. 학습 42·43·44, 평가 2026122518, ID·OOD 각 256열, K=3 H=300. 회차 간 이력 유지. 예산·비용 미정의. 이전 회차 중 한 번이라도 도달한 순번과 처음 도전하는 순번을 구분한다. 해당 순번에서 행동을 시작한 경우만 세며 회차 마지막 전이에 앞 목표를 달성해 다음 목표를 시도할 시간이 없다면 제외한다. 추정 오차는 해당 순번을 시작할 때 한 번만 계산한다. Shift도 선택 전 실제 순번을 기준으로 계산했다. 재방문한 목표는 더 쉬울 수 있고, 방법마다 방문 상태와 남은 시간이 다르다.','',
-          '|분할|방법|이전 회차 도달|시도|성공 %|시작 오차 m|반경 내 %|남은 스텝|','|---|---|---|---:|---:|---:|---:|---:|']
+    text=['# E118 · Were goals reached in earlier episodes found again','',
+          'Post-hoc analysis. Training 42·43·44, evaluation 2026122518, 256 sequences each for ID·OOD, K=3 H=300. History kept across episodes. Budget·cost undefined. Indices reached at least once in earlier episodes are distinguished from indices attempted for the first time. Only cases where acting on that index started are counted, and a case is excluded if the previous goal was achieved on the last transition of the episode so that there was no time to attempt the next goal. The estimation error is computed only once, when that index starts. Shift was also computed with respect to the actual index before selection. Revisited goals may be easier, and visited states and remaining time differ per method.','',
+          '|Split|Method|Reached in earlier episodes|Attempts|Success %|Start error m|Within radius %|Steps left|','|---|---|---|---:|---:|---:|---:|---:|']
     for sp in SPLITS:
         for m in arms:
             groups=[[],[]]
@@ -23,7 +23,7 @@ def revisit():
                                 z=a['estimates'][i,t+300*k,2*idx:2*idx+2]*.195
                                 err=np.linalg.norm(z-a['world'][i,idx],axis=1)
                             groups[past].append(np.c_[a['progress'][i,k]>idx,err,300-t])
-            for group,buf in zip(['미도달','도달'],groups):
+            for group,buf in zip(['not reached','reached'],groups):
                 y,e,t=np.concatenate(buf).T
                 stat=f'{e.mean():.4f}|{(e<.05).mean()*100:.2f}' if np.isfinite(e).all() else '—|—'
                 text.append(f'|{sp}|{m}|{group}|{len(y)}|{100*y.mean():.2f}|{stat}|{t.mean():.1f}|')

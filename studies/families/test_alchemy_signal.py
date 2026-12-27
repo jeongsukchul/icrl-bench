@@ -6,11 +6,11 @@ class CodeTest(unittest.TestCase):
         s=dict(mean=.05,seeds=[.04,.06,.05],lo=.01,hi=.10)
         t=dict(mean=.01,seeds=[.01,.01,.01],lo=-.01,hi=.04)
         st={'ID':{'FM/S':s,'FM/T':t},'OOD':{'FM/S':s,'FM/T':t,'FM/P':dict(lo=.5)}}
-        self.assertEqual(a.decision(st),'FM 표본 판독 S 지지 · 정답 코드 정책 활용 T 미달')
+        self.assertEqual(a.decision(st),'FM sample readout S supported · ground-truth-code policy use T below threshold')
         t['hi']=.05
-        self.assertTrue(a.decision(st).endswith('보류'))
+        self.assertTrue(a.decision(st).endswith('on hold'))
         st['OOD']['FM/P']['lo']=.49
-        self.assertTrue(a.decision(st).startswith('보류'))
+        self.assertTrue(a.decision(st).startswith('on hold'))
     def test_nearest_and_null(self):
         bank=np.random.default_rng(0).normal(size=(a.G,a.N,69))
         d=np.random.default_rng(1).integers(-5,6,(a.G,a.N,40))

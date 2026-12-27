@@ -140,9 +140,9 @@ def verdict(stats):
     def stage(keys):
         o=[h['OOD'][k] for k in keys]
         i=[h['ID'][k] for k in keys]
-        if min(v['hi'] for v in o)<.08 or min(v['hi'] for v in i)<-.04:return '실용 크기 미달'
-        if min(v['mean'] for v in i)>=-.04 and all(v['mean']>=.08 and min(v['lo'],*v['seeds'])>0 for v in o):return '지지'
-        return '보류'
+        if min(v['hi'] for v in o)<.08 or min(v['hi'] for v in i)<-.04:return 'below practical size'
+        if min(v['mean'] for v in i)>=-.04 and all(v['mean']>=.08 and min(v['lo'],*v['seeds'])>0 for v in o):return 'supported'
+        return 'on hold'
     x=stage(contrasts('Reach',['Uniform','Open']))
-    y=stage(contrasts('FM8',['Reach','Open','Uniform','Point','Gaussian8','DPT','ASTEROID'])) if x=='지지' else '검정 미진입'
-    return f'원거리 이력 가치 {x} · 두 후속 규칙에서 FM8 우위 {y}'
+    y=stage(contrasts('FM8',['Reach','Open','Uniform','Point','Gaussian8','DPT','ASTEROID'])) if x=='supported' else 'test not entered'
+    return f'value of distant history {x} · under the two follow-up rules, FM8 advantage {y}'

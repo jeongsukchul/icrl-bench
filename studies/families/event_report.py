@@ -29,7 +29,7 @@ def compare(i,values):
                 comparisons.append((label(m,n,'SumNLL'),label(m,n,r)))
     for direct in DIRECT:
         comparisons.extend((k,direct) for k in (*RULES,*METHODS[:-2]))
-    lines=table('분할|비교|Δ누적 Return|98.75% 구간|시드 42·43·44')
+    lines=table('Split|Comparison|ΔCumulative Return|98.75% interval|Seeds 42·43·44')
     decision=[]
     for sp,d in values.items():
         names=list(d)
@@ -44,14 +44,14 @@ def compare(i,values):
             lines.append(row(sp,a+' − '+c,avg,f'[{lo:+.5f}, {hi:+.5f}]',', '.join(f'{s:+.5f}' for s in seeds)))
             if ix<2 and sp=='OOD':
                 margin=TASKS[ENV[i]][-1]
-                verdict='지지 후보' if avg>=margin and lo>0 and min(seeds)>0 else '실용 우위 확대 중단' if hi<margin else '보류'
-                decision.append(f'{"AB"[ix]} {a} − {c} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · 양수 {sum(seeds>0)}/3 · {verdict}')
+                verdict='support candidate' if avg>=margin and lo>0 and min(seeds)>0 else 'practical-advantage expansion stopped' if hi<margin else 'on hold'
+                decision.append(f'{"AB"[ix]} {a} − {c} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · positive {sum(seeds>0)}/3 · {verdict}')
     return lines,decision
 def build(i):
     guard(i)
     folder=out(i)
     env,b,k,h=TASKS[ENV[i]][:4]
-    meta=f'평가 {ES[i]}, 학습 42·43·44. ID·OOD 각 {b}개. K={k}, H={2 if i==162 else h}. 회차 간 이력 유지. Cost·예산·위반율 해당 없음.'
+    meta=f'Evaluation {ES[i]}, training 42·43·44. {b} each for ID and OOD. K={k}, H={2 if i==162 else h}. History kept across episodes. Cost, budget and violation rate not applicable.'
     jobs=[]; files=[]; common={}; allvals={sp:{} for sp in SPLITS}
     for s in SEEDS:
         d=folder/f's{s}'
@@ -75,12 +75,12 @@ def build(i):
     assert len(files)==252 and len(jobs)==129
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     by_method={(m['config']['seed'],m['config']['method']):r for m,r in jobs}
-    cols='누적 Return|회차 성공 %|한 번 이상 성공 %'
-    tab=table('분할|방법|'+cols)
-    seeds=table('분할|방법|시드|'+cols)
-    episodes=table('분할|방법|시드|k|회차 Return|회차 성공 %|'+cols)
-    diagnostics=table('분할|방법|평균 고유 후보|MaxNLL·SumNLL 불일치 %|MinMax 동률 %|MaxNLL 동률 %|SumNLL 동률 %|학습 코드 거리|선택 코드 전이당 NLL'+('|정답 포함 %|양립 후보 존재 %|양립 선택 %|양립 규칙 수' if i==162 else ''))
-    summary=table('분할|방법|'+cols)
+    cols='Cumulative Return|Episode success %|Succeeded at least once %'
+    tab=table('Split|Method|'+cols)
+    seeds=table('Split|Method|Seed|'+cols)
+    episodes=table('Split|Method|Seed|k|Episode Return|Episode success %|'+cols)
+    diagnostics=table('Split|Method|Mean unique candidates|MaxNLL·SumNLL disagreement %|MinMax tie %|MaxNLL tie %|SumNLL tie %|Trained code distance|NLL per transition of chosen code'+('|Answer included %|Compatible candidate exists %|Compatible chosen %|Compatible rule count' if i==162 else ''))
+    summary=table('Split|Method|'+cols)
     def avg(sp,m,key):
         return np.mean([r[sp+'/'+key] for s in SEEDS for r in by_method[s,m][1:]])
     for sp,v in allvals.items():
@@ -91,7 +91,7 @@ def build(i):
             tab.append(row(sp,m,*x.mean(0)[-1,2:]))
             if m in (*RULES,'Prior','Learned',*DIRECT):
                 summary.append(tab[-1])
-            for s,a in zip((*SEEDS,'평균'),[*x,x.mean(0)]):
+            for s,a in zip((*SEEDS,'mean'),[*x,x.mean(0)]):
                 seeds.append(row(sp,m,s,*a[-1,2:]))
                 episodes.extend(row(sp,m,s,t+1,*r) for t,r in enumerate(a))
             if m in METHODS and m not in DIRECT:
@@ -102,24 +102,24 @@ def build(i):
                     values.append(avg(sp,m,'consistent_rules'))
                 diagnostics.append(row(sp,m,*values))
     diffs,decision=compare(i,allvals)
-    val=table('시드|검증 NLL|섞은 코드 NLL|양성 %')
+    val=table('Seed|Validation NLL|Shuffled-code NLL|Positive %')
     gaps=[]
     for s in SEEDS:
         a=by_method[s,'EventFit'][-1]
         gaps.append(a['valid/shuffled_nll']-a['valid/nll'])
         val.append(row(s,a['valid/nll'],a['valid/shuffled_nll'],100*a['valid/hit_rate']))
     disagree=np.mean([avg('OOD',label(m,n,'AllMax'),'max_sum_change') for m,n in product(SOURCES,NS)])
-    gate=f'보류 이력에서 정답 코드 NLL이 더 낮은 시드 {sum(x>0 for x in gaps)}/3. OOD AllMax 2~{k}회차 동일 후보에서 MaxNLL과 SumNLL 선택 코드 불일치 {100*disagree:.3f}%. '+('기전 해석 최소 조건 통과.' if min(gaps)>0 and disagree>=.05 else '기전 미식별. 성능 판정은 유지한다.')
-    spec=('48개 규칙마다 32개 순서, OOD는 축별 묶음. 회차당 물약 선택과 제출 한 번. 결과와 보상은 범주 하나로 센다. 모든 제안을 최근접 signed permutation으로 투영했다. 정답 포함과 이력 양립은 사후 열거다.' if i==162 else
-          '기존 ID·OOD 규칙에서 새 초기 배치로 평가했다. 각 전이의 성공 여부와, 실패한 조작에서 다음 시야가 있으면 변화 여부의 조건부 NLL을 더했다. 공개 목표와 학습 규칙의 조합은 실제 생성기와 다를 수 있다. 학습 제안은 연속 코드다. 고유 코드 수는 고정 투영값으로 근사했다.')
-    desc=f'각 분포와 N에 동일 가중치. Prior는 Uniform·TrainPrior, Learned는 Gaussian·GMM4·FM의 SumNLL 평균이다. A·B OOD만 주 대조다. 실용 문턱 +{TASKS[ENV[i]][-1]}, 구간 하한 양수 및 3시드 양수면 지지 후보, 상한이 문턱 미만이면 확대 중단, 나머지는 보류다. 시드와 규칙을 대응 재표집한 8,000회 구간이다. 시드 3개로 일반화에 한계가 있다.'
+    gate=f'Seeds where the true-code NLL is lower on held-out histories {sum(x>0 for x in gaps)}/3. On the same candidates of OOD AllMax episodes 2~{k}, MaxNLL and SumNLL chosen-code disagreement {100*disagree:.3f}%. '+('Minimum condition for mechanism interpretation passed.' if min(gaps)>0 and disagree>=.05 else 'Mechanism not identified. The performance verdict is kept.')
+    spec=('32 orders for each of the 48 rules, OOD is grouped by axis. One potion choice and one submission per episode. Outcome and reward count as one category. Every proposal was projected to the nearest signed permutation. Answer inclusion and history compatibility are post-hoc enumerations.' if i==162 else
+          'Evaluated with new initial layouts on the existing ID and OOD rules. The conditional NLL of the success of each transition and, for a failed manipulation with a next view, of whether it changed, were added. The combination of the public goal and trained rules can differ from the actual generator. Trained proposals are continuous codes. The number of unique codes was approximated with fixed projection values.')
+    desc=f'Equal weight for each distribution and N. Prior is the SumNLL mean of Uniform·TrainPrior, Learned that of Gaussian·GMM4·FM. Only A·B OOD are primary contrasts. With practical threshold +{TASKS[ENV[i]][-1]}, a positive interval lower bound and 3 positive seeds it is a support candidate, with the upper bound below the threshold expansion is stopped, and everything else is on hold. Intervals come from 8,000 paired resamples of seeds and rules. With 3 seeds, generalization is limited.'
     for name,rows in [('episodes',episodes),('seeds',seeds),('deltas',diffs),('diagnostics',diagnostics),('summary',tab)]:
         (folder/(name+'.md')).write_text('\n'.join([f'# E{i} · {env} · {name}','',meta,spec,desc,'',*rows])+'\n')
-    links=' · '.join(f'[{title}](E{i}/{file}.md)' for file,title in [('episodes','전 회차'),('seeds','시드'),('deltas','대응 비교'),('diagnostics','후보 진단'),('summary','전체 평균')])
-    lines=[f'# E{i} · {env} 관측 누적과 최대 단일 NLL','',*decision,'',meta,spec,desc,'',gate,'',links,'',*summary,'',
-           '## 주요 차이','',*diffs[:8],*diffs[2+(len(diffs)-2)//2:8+(len(diffs)-2)//2],'',
-           '## 사건 예측기 검증','',*val,'','검증 이력 48개, 전이당 평균. 양성은 Alchemy에서 +15, XLand에서 양의 보상이다. 동률과 불일치 등 후보 진단은 빈 이력을 제외한다. 규칙 분기 후 제어 이력은 달라질 수 있다.',
-           'W&B에서 job_type=eval, config.method로 그룹화하고 ID/episode, OOD/episode에 cumulative_return, mean_success, discovered를 본다. EventFit은 train/updates와 train/nll이다.','',
-           '## 전체 조건','',*tab]
+    links=' · '.join(f'[{title}](E{i}/{file}.md)' for file,title in [('episodes','All episodes'),('seeds','Seeds'),('deltas','Paired comparison'),('diagnostics','Candidate diagnostics'),('summary','Overall mean')])
+    lines=[f'# E{i} · {env} observation accumulation and max single NLL','',*decision,'',meta,spec,desc,'',gate,'',links,'',*summary,'',
+           '## Main differences','',*diffs[:8],*diffs[2+(len(diffs)-2)//2:8+(len(diffs)-2)//2],'',
+           '## Event predictor validation','',*val,'','48 validation histories, mean per transition. Positive is +15 in Alchemy and positive reward in XLand. Candidate diagnostics such as ties and disagreement exclude empty histories. Control histories can differ after a rule branch.',
+           'In W&B, group by job_type=eval, config.method and look at cumulative_return, mean_success, discovered on ID/episode, OOD/episode. EventFit uses train/updates and train/nll.','',
+           '## All conditions','',*tab]
     report(f'E{i}',lines,' · '.join(decision),files,lambda:jobs)
 if __name__=='__main__':build(int(sys.argv[1]))

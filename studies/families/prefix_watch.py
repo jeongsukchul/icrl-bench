@@ -6,10 +6,10 @@ LOG=ROOT/'logs'
 def todo(e,s):
     return [(b+c,modeldir(e,s)/(b+c+'.diag.json')) for b in bases(e)[:5] for c in cases(e)]
 def diag_table(e):
-    lines=[f'# E{e} · 오프라인 이력 진단','',
-        '방법마다 같은 훈련 분포 8개 이력의 회차 시작점에 질의했다. 분포 모델은 같은 이력에서 64회 표집한다. 이산 과제는 행동 확률, 연속은 명령을 사용한다. 분산은 좌표 분산 합이다.',
-        '첫 축의 KDE 다봉 비율은 다차원 분포 전체를 대표하지 않는다. 원거리 효과는 최근 L개를 남기고 이전 전이를 가렸을 때 같은 난수의 행동 벡터 제곱 변화량이다. 정책 오차는 연속 MSE 또는 이산 argmax 오류율이다. 평가 Return과 분리한 진단이다.','',
-        '|seed|방법|회차|표본 MSE|잠재 분산|행동 분산|잠재 다봉 비율|행동 다봉 비율|원거리 효과|정책 오차|','|--|--|--:|--:|--:|--:|--:|--:|--:|--:|']
+    lines=[f'# E{e} · offline history diagnostic','',
+        'For each method, queries were made at the episode start points of the same 8 training-distribution histories. Distribution models draw 64 samples from the same history. Discrete tasks use action probabilities and continuous ones use commands. Variance is the sum of coordinate variances.',
+        'The KDE multimodal ratio of the first axis does not represent the whole multidimensional distribution. The long-range effect is the squared change of the action vector under the same noise when the latest L are kept and earlier transitions are masked. The policy error is the continuous MSE or the discrete argmax error rate. This diagnostic is separate from the evaluation Return.','',
+        '|seed|Method|Episode|Sample MSE|Latent variance|Action variance|Latent multimodal ratio|Action multimodal ratio|Long-range effect|Policy error|','|--|--|--:|--:|--:|--:|--:|--:|--:|--:|']
     count=0
     for s in SEEDS:
         for m,path in todo(e,s):
@@ -20,7 +20,7 @@ def diag_table(e):
             for r in rows:
                 lines.append(f'|{s}|{m}|'+''.join((f'{r[a]:.5g}' if a in r else '—')+'|' for a in
                     ['episode','sample_mse','latent_variance','action_variance','latent_peak_fraction','action_peak_fraction','action_shift','action_error']))
-    lines.insert(2,f'확인한 정책 {count}/{len(todo(e,42))*3}개.')
+    lines.insert(2,f'{count}/{len(todo(e,42))*3} policies checked.')
     p=out(e)/'diagnostics.md'
     p.with_suffix('.part').write_text('\n'.join(lines)+'\n')
     p.with_suffix('.part').replace(p)

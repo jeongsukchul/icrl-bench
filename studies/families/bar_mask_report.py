@@ -3,12 +3,12 @@ from shape_publish import package,report
 def publish():
     verify()
     assert set((ROOT/'raw').glob('E314-*.npz'))==set(paths())
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
     data={};jobs=[];stats={}
-    curves=['# E314 · 전 회차 · 전 정책 [혼합 · 휴리스틱 포함], Truth [정답 참조]',desc,'',
-      '|분할|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|위반율|',
+    curves=['# E314 · All episodes · all policies [mixed · includes heuristic], Truth [ground-truth reference]',desc,'',
+      '|Split|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Violation rate|',
       '|---|---|---|---|---|---|---|---|---|---|---|']
-    budget=['|방법|시드|라벨|학생 전이|손실 표본|두 번째 질의|학습 초|','|---|---|---|---|---|---|---|']
+    budget=['|Method|Seed|Labels|Student transitions|Loss samples|Second queries|Training seconds|','|---|---|---|---|---|---|---|']
     def pack(m,s,kind,rows):
         md,records=package('E314','Push mask','DPT',m,s,rows,K=2,H=500,history='retain',eval_seed=ES,
                            trials_per_split=256,rules=desc)
@@ -85,9 +85,9 @@ def publish():
                         curves.append(f'|{sp}|{m}|{s}|{k+1}|{h.sum()}|{ok:.3f}|{score:.4f}|{sr:.3f}|{r:.4f}|—|—|')
             pack(m,s,'eval',rows)
     entries={}
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|위반율|배정 이득 %p|','|---|---|---|---|---|---|---|---|']
-    pairs=['# E314 · 대응 차이 · 전 정책 [혼합 · 휴리스틱 포함], Truth 및 배정 진단 [정답 참조]',desc,'',
-           '|분할|대조|지표|평균|95% 구간|52 / 53 / 54|평균 Cost|위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Violation rate|Assignment gain %p|','|---|---|---|---|---|---|---|---|']
+    pairs=['# E314 · Paired differences · all policies [mixed · includes heuristic], Truth and assignment diagnostics [ground-truth reference]',desc,'',
+           '|Split|Contrast|Metric|Mean|95% interval|52 / 53 / 54|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|---|']
     for j,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027280314+j).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -107,14 +107,14 @@ def publish():
     def gap(a,b,t='OOD'):return entries[f'{t}/{a}-{b}/success_pp']
     g=gap('DPTMask','DPT')
     if g['mean']>=5 and gap('DPTMask','DPT','ID')['mean']>=0 and min(g['lo'],*g['seeds'])>0:
-        verdict='지지 · 직접 행동의 좌표 제거 효과'
-    elif g['hi']<5:verdict='미달 · 직접 행동의 좌표 제거 실용 크기 미달'
-    else:verdict='보류 · 직접 행동의 좌표 제거 기준 미충족'
-    lines=['# E314 · Push Bar 좌표 입력과 반응 전용 학습','',verdict,'',
-         '초기 실행에서 학습 기록 모듈 누락으로 첫 DPT 저장에 실패했다. [기술 기록](E314/technical.md). 기존 원 정책 60건은 보존했다.',
-         '주대조는 OOD DPTMask−DPT다. [전 회차](E314/episodes.md) · [대응 차이](E314/contrasts.md)',
-         '시도별 값은 시도자 기준, 누적은 전체 기준이다. 고정 시드 평균 후 분할별 128쌍을 1만 회 대응 재표집했다.','',desc,'',
-         '전 정책 [혼합 · 휴리스틱 포함], Truth와 배정 진단은 [정답 참조].','',*table,'']
+        verdict='supported · coordinate-removal effect for direct action'
+    elif g['hi']<5:verdict='below threshold · coordinate removal for direct action under the practical size'
+    else:verdict='on hold · coordinate-removal threshold for direct action not met'
+    lines=['# E314 · Push Bar coordinate input and reaction-only training','',verdict,'',
+         'In the initial run the first DPT save failed because the training-logging module was missing. [Technical record](E314/technical.md). The 60 existing original-policy results were preserved.',
+         'The primary contrast is OOD DPTMask−DPT. [All episodes](E314/episodes.md) · [Paired differences](E314/contrasts.md)',
+         'Per-attempt values are relative to those attempting; cumulative values are relative to all. After averaging fixed seeds, 128 pairs per split were paired-resampled 10,000 times.','',desc,'',
+         'All policies [mixed · includes heuristic]; Truth and assignment diagnostics are [ground-truth reference].','',*table,'']
     for t in SPLITS:
         comparisons=[(m+'Mask',m) for m in src.METHODS[2:]]+[('Nearest','NearestFull'),('DPTMask','Nearest')]
         comparisons.extend(('FMModeMask',m+'Mask') for m in ('DPT','ASTEROID','Point','GaussianMode','FMMean'))
@@ -122,7 +122,7 @@ def publish():
             v=gap(a,b,t)
             lines.append(f"- {t} {a}−{b} {v['mean']:+.3f}%p [{v['lo']:+.3f}, {v['hi']:+.3f}]")
     guard()
-    lines+=['',*budget,'','로컬 W&B train/update 및 loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines+=['',*budget,'','Local W&B train/update and loss, eval ID·OOD/cumulative_success and cumulative_return.']
     write(D/'statistics.json',**entries)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')

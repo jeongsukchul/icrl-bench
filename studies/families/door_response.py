@@ -105,8 +105,8 @@ def compare(delta,obj):
     sums=np.bincount(group,weights=delta)
     draws=np.random.default_rng(BS).integers(0,6,(30000,6))
     lo,hi=np.quantile(sums[draws].sum(1)/count[draws].sum(1),[.025,.975])
-    verdict=('관측 반응 기여 후보' if delta.mean()>=.05 and lo>0 else
-             '+5%p 관측 반응 이득 주장 중단' if hi<.05 else '보류')
+    verdict=('candidate contribution of the observed response' if delta.mean()>=.05 and lo>0 else
+             'stop the claim of a +5%p gain from the observed response' if hi<.05 else 'on hold')
     return verdict,f'{delta.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}]'
 
 
@@ -162,26 +162,26 @@ def finish():
     objects=np.array([obj.split('_')[0] for sp,obj,_ in CASES if sp=='OOD'])
     delta=(value('SCOUT5')-value(NEW))[0]
     verdict,interval=compare(delta,objects)
-    rules=(D/'registered.md').read_text().split('## 조건 및 규칙')[1].split('## 판정과 중단')[0]
-    lines=['# E267 · SCOUT 반응 입력 대조','',f'**{verdict}** · OOD SCOUT5 − SCOUT5Zero {interval}',
-           '원본 6개 단위로 30,000회 짝 재표집한 95% 구간이다. 외부 모델 1개로 훈련 변동은 미반영. 기존 평가 세계 재사용, 탐색 비교. E262 판정 유지.',
-           f'관측군만 성공 {sum(delta>0)}건, 영벡터군만 성공 {sum(delta<0)}건. 첫 접촉까지 일치 확인.',
-           '[전체 시도 및 시드별 대조](E267/episodes.md) · [시행별 데이터](../raw/E267-trials.json)',rules]
-    detail=['# E267 · 시도별 누적 성공률','',rules]
+    rules=(D/'registered.md').read_text().split('## Conditions and rules')[1].split('## Verdict and stopping')[0]
+    lines=['# E267 · SCOUT response input contrast','',f'**{verdict}** · OOD SCOUT5 − SCOUT5Zero {interval}',
+           '95% interval from 30,000 paired resamples over the 6 source objects. With a single external model, training variation is not reflected. Existing evaluation worlds reused, exploratory comparison. E262 verdict kept.',
+           f'Success only in the observed arm {sum(delta>0)} cases, only in the zero-vector arm {sum(delta<0)} cases. Agreement up to the first contact confirmed.',
+           '[All attempts and contrasts by seed](E267/episodes.md) · [Per-trial data](../raw/E267-trials.json)',rules]
+    detail=['# E267 · Cumulative success rate by attempt','',rules]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법 [혼합 · 휴리스틱 포함]|성공률|평균 시도|최종 개방률|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        detail+=['',f'## {sp}','','|방법 [혼합 · 휴리스틱 포함]|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method [mixed · includes heuristic]|Success rate|Mean attempts|Final opening rate|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        detail+=['',f'## {sp}','','|Method [mixed · includes heuristic]|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in ARMS:
             dif=[(value(m,sp)-value(b,sp)).mean(1)*100 for b in ARMS[:2]]
             lines.append(f'|{m}|{value(m,sp).mean():.2%}|{value(m,sp,2).mean():.2f}|{value(m,sp,3).mean():.2%}|{dif[0].mean():+.2f}|{dif[1].mean():+.2f}|')
             for j,(s,curve,_,_) in enumerate(arrays[m][sp]):
                 ds=[v[j] if s else v.mean() for v in dif]
-                detail.append(f'|{m}|{s or "외부"}|{ds[0]:+.2f}|{ds[1]:+.2f}|'+ '|'.join(f'{v:.2%}' for v in curve.mean(0))+'|')
-        lines+=['',f'{sp} 보조 대조 SCOUT5Zero−SCOUT0 {(value(NEW,sp)-value("SCOUT0",sp)).mean()*100:+.2f}%p, SCOUT5−SCOUT0 {(value("SCOUT5",sp)-value("SCOUT0",sp)).mean()*100:+.2f}%p. 외부 모델 차이는 자체 모델 세 시드 평균 대비다.']
-    lines+=['','## OOD 원본별 성공률','','|방법 [혼합 · 휴리스틱 포함]|'+'|'.join(np.unique(objects))+'|','|---|'+'---:|'*6]
+                detail.append(f'|{m}|{s or "external"}|{ds[0]:+.2f}|{ds[1]:+.2f}|'+ '|'.join(f'{v:.2%}' for v in curve.mean(0))+'|')
+        lines+=['',f'{sp} secondary contrasts SCOUT5Zero−SCOUT0 {(value(NEW,sp)-value("SCOUT0",sp)).mean()*100:+.2f}%p, SCOUT5−SCOUT0 {(value("SCOUT5",sp)-value("SCOUT0",sp)).mean()*100:+.2f}%p. External-model differences are relative to the three-seed mean of our own model.']
+    lines+=['','## OOD success rate by source object','','|Method [mixed · includes heuristic]|'+'|'.join(np.unique(objects))+'|','|---|'+'---:|'*6]
     for m in ARMS:
         lines.append('|'+m+'|'+'|'.join(f'{value(m)[:,objects==u].mean():.2%}' for u in np.unique(objects))+'|')
-    lines+=['','W&B attempt 대비 ID/success_by_attempt 및 OOD/success_by_attempt.']
+    lines+=['','W&B ID/success_by_attempt and OOD/success_by_attempt against attempt.']
     raw=ROOT/'raw/E267-trials.json'
     for path,payload in [(raw,records),(D/'entries.json',entries)]:
         tmp=path.with_suffix('.tmp')
@@ -214,9 +214,9 @@ def pipeline():
                     if not base.idle(gpu):continue
                     with (ROOT/'logs'/f'E267-{gpu}.log').open('a') as out:
                         children[gpu]=subprocess.Popen(['bash',str(P/'device.sh'),str(gpu),f'E267-{gpu}',Path(__file__).name],stdout=out,stderr=subprocess.STDOUT)
-            status=f'{n}/230 저장, V100 {list(children)}'
+            status=f'{n}/230 saved, V100 {list(children)}'
             log(status)
-            (D/'status.md').write_text('# E267\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[사전 설계](registered.md)\n')
+            (D/'status.md').write_text('# E267\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Pre-registered design](registered.md)\n')
             time.sleep(20)
         if not (D/'check.json').exists():
             finish()
@@ -227,7 +227,7 @@ def pipeline():
         guard()
         from finalize import finalize
         finalize('E267','E267')
-        log('발행 완료')
+        log('Publication complete')
 
 
 if __name__=='__main__':

@@ -93,19 +93,19 @@ def decision():
     sizes,ds,ci=compare(81,a,b,'OOD')
     x,y=[avg(81,*arm,'OOD')[1] for arm in (a,b)]
     ok=min(sizes)>=10 and ds.mean()>=.05 and np.all(ds>0) and x[2]>y[2] and x[6]-y[6]<=.05
-    verdict='표현 후보' if ok else ('실용 개선 기각' if min(sizes)>=10 and ci[1]<.05 else '보류')
-    text=(f"**원판정 {verdict}** · HiddenRoute OOD ASTEROIDFull, Full Gaussian−Scalar Gaussian 표본 MAE {ds.mean():+.4f} "
-          f"[{ci[0]:+.4f}, {ci[1]:+.4f}]. 시드별 {', '.join(f'{x:+.4f}' for x in ds)}. "
-          f"CRPS {x[2]:.4f} → {y[2]:.4f}, 통로 정확도 {x[6]:.2%} → {y[6]:.2%}.")
+    verdict='representation candidate' if ok else ('practical improvement rejected' if min(sizes)>=10 and ci[1]<.05 else 'on hold')
+    text=(f"**Original verdict {verdict}** · HiddenRoute OOD ASTEROIDFull, Full Gaussian−Scalar Gaussian sample MAE {ds.mean():+.4f} "
+          f"[{ci[0]:+.4f}, {ci[1]:+.4f}]. By seed {', '.join(f'{x:+.4f}' for x in ds)}. "
+          f"CRPS {x[2]:.4f} → {y[2]:.4f}, corridor accuracy {x[6]:.2%} → {y[6]:.2%}.")
     return verdict,text
 
 def diagnostics():
-    lines=['# E124 · 성공 직전과 직후의 변화', '',
-           '각 칸은 3개 학습 시드별 평균의 단순평균이다. 시드별 성공 이력이 없는 경우는 제외하고 n을 따로 적었다. 목표의 표본 MAE를 표시한다. 보상 가림은 첫 성공 회차 종료 이력의 성공 보상만 0으로 바꾼 결과다. 관측과 종료는 유지했다. Δ는 가림−직후다. 첫 성공 직전은 성공 전이 전체를 받기 전이다. CRPS도 낮을수록 좋다.',
-           '', '사후 설명을 위해 가림 CRPS, 시드별 Δ와 함께 표시한다. 통로 정확도는 HiddenRoute에서만 계산한다. G는 같은 값을 반복하는 점 추정이므로 분포의 포함률은 평가하지 않는다.','']
+    lines=['# E124 · Change just before and just after success', '',
+           'Each cell is the simple mean of the per-seed means over 3 training seeds. Seeds without a success history are excluded and n is listed separately. The sample MAE of the goal is shown. Reward masking is the result of setting only the success reward in the history at the end of the first success episode to 0. Observations and terminations were kept. Δ is masked − just after. Just before the first success is before the full success transition is received. Lower CRPS is also better.',
+           '', 'For post hoc explanation, the masked CRPS and per-seed Δ are shown alongside. Corridor accuracy is computed only on HiddenRoute. G is a point estimate that repeats the same value, so the coverage of the distribution is not evaluated.','']
     for e,sp,source in itertools.product(TASK,SPLITS,reversed(SOURCES)):
         lines.extend([f'## {TASK[e]} · {sp} · {source}', '',
-          '|표현|방법|n (42/43/44)|직전|직후|가림|Δ|Δ42|Δ43|Δ44|직후 CRPS|가림 CRPS|통로 정확도|','|'+'---|'*13])
+          '|Representation|Method|n (42/43/44)|Just before|Just after|Masked|Δ|Δ42|Δ43|Δ44|Just-after CRPS|Masked CRPS|Corridor accuracy|','|'+'---|'*13])
         for v,h in arms(e):
             n,after=avg(e,v,h,sp,source)
             pre=avg(e,v,h,sp,source,0)[1][0]
@@ -115,8 +115,8 @@ def diagnostics():
             row=[pre,after[0],masked('masked'),after[1],*delta,after[2],masked('masked_crps'),after[6]]
             lines.append(f"|{v}|{h}|{'/'.join(map(str,n))}|{fmt(row)}|")
         lines.append('')
-    lines+=['## 최적화 기록','','마지막 100번 업데이트의 gradient clipping 비율이며 E123 재사용 모델은 해당 항목을 기록하지 않았다. 학습 손실의 단위가 달라 직접 비교하지 않는다.','',
-            '|과제|표현|방법|42|43|44|','|'+'---|'*6]
+    lines+=['## Optimization record','','Gradient clipping rate over the last 100 updates; the models reused from E123 did not record this item. Training losses have different units and are not compared directly.','',
+            '|Task|Representation|Method|42|43|44|','|'+'---|'*6]
     for e in TASK:
         for v,h in arms(e):
             rates=[json.loads(file(e,s,v,h).with_suffix('.json').read_text())['rows'][-1].get('train/clip_fraction',np.nan) for s in SEEDS]
@@ -127,24 +127,24 @@ def build():
     guard()
     verdict,main=decision()
     diagnostics()
-    lines=['# E124 · Context의 표현과 학습 손실','',main,'',
-           '평가 2026123124, 학습 42·43·44. 각 과제 ID·OOD 각 256세계, K20 H75, 회차 사이 공개 전이 전체 유지. 동결 ASTEROIDFull의 성공 이력을 주분석, DPTFull을 보조로 사용했다. 이력별 32표본, 시드별 평균 후 균등 가중했다. 표의 n은 성공 이력 수(시드 42/43/44)다. 빈 출처는 0점으로 대체하지 않았다. 추정기로 행동을 고르지 않았으므로 주행 성적은 없다.','',
-           '첫 성공 회차 직후 목표의 표본 MAE와 CRPS는 낮을수록 좋다. Δ는 성공 보상을 0으로 지웠을 때의 MAE 증가량이다. 종료·위치가 남고 분포 밖 입력일 수 있다. 평균 MAE는 추정 표본 평균의 오차, SD는 퍼짐, 포함률은 정답 좌표가 경험적 중앙 90% 구간 안인 비율이다. 결정론 MSE는 같은 점을 반복한다. 통로는 샘플별 정확도, Mixed는 argmax다. z평균 복원은 Teacher 표본의 평균을 복원한 오류다.','',
-           'Full은 통로 one-hot+y 또는 목표 xy+위험 8곳 xy. Goal은 목표만, Scalar는 통로 중심+y, Gain은 Full+배율, Two/Four는 저장된 첫 2/4개 위험을 포함한다. Teacher는 HiddenRoute의 BC latent 8, DarkPoint의 기존 latent 32에 학습 전용 복원기를 붙였다. A Full Gaussian, B Goal Gaussian, C Mixed(통로 또는 위험 좌표별 16구간 CE와 목표 NLL), D Beta05·Beta10, E Full FM, F Goal FM, G Full MSE.','',
-           '[설계](E124/registered.md) · [성공 보상 대조](E124/response.md) · [시드와 시점](E124/seeds.md) · [5회 추적](E124/followup.md) · [대응 비교](E124/paired.md) · [학습과 복원](E124/training.md) · [사전 검토](../checks/E124-context-design.md)','']
-    seedlines=['# 시드·이력별 지표','', '|과제|분할|이력|표현|방법|시드|시점|n|표본 MAE|Δ|CRPS|평균 MAE|SD|포함률|통로|z평균 복원|','|---|'*16]
+    lines=['# E124 · Context representation and training loss','',main,'',
+           'Evaluation 2026123124, training 42·43·44. For each task, 256 worlds each for ID and OOD, K20 H75, all public transitions kept between episodes. The success histories of the frozen ASTEROIDFull were used for the primary analysis and DPTFull as secondary. 32 samples per history, equally weighted after per-seed means. n in the tables is the number of success histories (seeds 42/43/44). Empty sources were not replaced with a score of 0. No estimator was used to choose actions, so there are no rollout scores.','',
+           'Lower is better for the sample MAE and CRPS of the goal just after the first success episode. Δ is the MAE increase when the success reward is erased to 0. Termination and position remain, and the input may be out of distribution. Mean MAE is the error of the mean of the estimated samples, SD is the spread, and coverage is the fraction for which the true coordinate lies inside the empirical central 90% interval. Deterministic MSE repeats the same point. Corridor is per-sample accuracy; Mixed uses argmax. z-mean reconstruction is the error of reconstructing the mean of the Teacher samples.','',
+           'Full is corridor one-hot+y, or goal xy + xy of 8 hazards. Goal is the goal only, Scalar is corridor center+y, Gain is Full+scale, and Two/Four include the first 2/4 stored hazards. For Teacher, a training-only decoder was attached to the BC latent 8 of HiddenRoute and the existing latent 32 of DarkPoint. A Full Gaussian, B Goal Gaussian, C Mixed (16-bin CE per corridor or hazard coordinate plus goal NLL), D Beta05·Beta10, E Full FM, F Goal FM, G Full MSE.','',
+           '[Design](E124/registered.md) · [Success reward contrast](E124/response.md) · [Seeds and time points](E124/seeds.md) · [5-episode follow-up](E124/followup.md) · [Paired comparison](E124/paired.md) · [Training and reconstruction](E124/training.md) · [Prior review](../checks/E124-context-design.md)','']
+    seedlines=['# Metrics by seed and history','', '|Task|Split|History|Representation|Method|Seed|Time point|n|Sample MAE|Δ|CRPS|Mean MAE|SD|Coverage|Corridor|z-mean reconstruction|','|---|'*16]
     seedlines[-1]='|'+'---|'*16
-    seedlines[1]='\n시점 0은 최초 성공 전이 직전, 1은 첫 성공 회차 종료, 2는 5회 뒤. Δ는 가림 MAE−원래 MAE.\n'
-    follow=['# 첫 성공 뒤 5회가 남은 동일 집단','', '시점별 MAE. 5회 뒤에는 추가 성공 단서도 포함된다.','',
-            '|과제|분할|이력|표현|방법|n|직전|직후|5회 뒤|','|'+'---|'*9]
-    pairs=['# 첫 성공 직후 대응 차이','', '왼쪽−오른쪽 표본 MAE. 양수이면 오른쪽이 유리하다. 세 시드를 고정하고 동일 세계 단위로 3000회 재추출한 95% 구간이다. 출처 결측 시 관측된 시드만 사용하며 보조 대조 다중검정 미보정.','',
-           '|과제|분할|이력|왼쪽|오른쪽|42|43|44|평균|하한|상한|','|'+'---|'*11]
-    train=['# 학습 및 복원 진단','', '학습 분할, 시드별 표본 구성 동일. 각 추정기 배치 64, 2000회 업데이트. A/E 및 Full GMM4는 E123 재사용. 모든 중간 MAE는 OOD ASTEROIDFull에서 확인했고 모델 선택에 사용하지 않았다. 원본 z 복원은 모든 평가 세계에서 계산했다.','',
-           '|과제|분할|시드|참 z 복원 MAE|판독기|','|'+'---|'*5]
+    seedlines[1]='\nTime point 0 is just before the first success transition, 1 is the end of the first success episode, 2 is 5 episodes later. Δ is masked MAE − original MAE.\n'
+    follow=['# Same cohort with 5 episodes remaining after the first success','', 'MAE by time point. After 5 episodes, additional success cues are also included.','',
+            '|Task|Split|History|Representation|Method|n|Just before|Just after|5 episodes later|','|'+'---|'*9]
+    pairs=['# Paired differences just after the first success','', 'Left − right sample MAE. Positive means the right side is better. 95% interval from 3000 resamples at the level of identical worlds with the three seeds fixed. When a source is missing, only the observed seeds are used; secondary contrasts are not corrected for multiple testing.','',
+           '|Task|Split|History|Left|Right|42|43|44|Mean|Lower|Upper|','|'+'---|'*11]
+    train=['# Training and reconstruction diagnostics','', 'Training split, same sample composition per seed. Each estimator uses batch 64 and 2000 updates. A/E and Full GMM4 are reused from E123. All intermediate MAEs were checked on OOD ASTEROIDFull and were not used for model selection. Reconstruction of the original z was computed on all evaluation worlds.','',
+           '|Task|Split|Seed|True z reconstruction MAE|Decoder|','|'+'---|'*5]
     for e,sp,s in itertools.product(TASK,SPLITS,SEEDS):
         err=get(e,s,'Teacher','FM',sp)['oracle_error'].mean()
-        train.append(f"|{TASK[e]}|{sp}|{s}|{err:.5f}|{'보류' if err>=.05 else '통과'}|")
-    train+=['','|과제|표현|방법|시드|파라미터|500|1000|1500|2000|','|'+'---|'*9]
+        train.append(f"|{TASK[e]}|{sp}|{s}|{err:.5f}|{'on hold' if err>=.05 else 'pass'}|")
+    train+=['','|Task|Representation|Method|Seed|Parameters|500|1000|1500|2000|','|'+'---|'*9]
     for e in TASK:
         for v,h in arms(e):
             for s in SEEDS:
@@ -161,7 +161,7 @@ def build():
                 train.append(f"|{TASK[e]}|{v}|{h}|{s}|{meta['n_params']}|{fmt(steps)}|")
     for source,e,sp in itertools.product(reversed(SOURCES),TASK,SPLITS):
         lines+=[f'## {TASK[e]} · {sp} · {source}','',
-                '|표현|방법|n|표본 MAE|Δ|CRPS|평균 MAE|SD|포함률|통로|z평균 복원|','|'+'---|'*11]
+                '|Representation|Method|n|Sample MAE|Δ|CRPS|Mean MAE|SD|Coverage|Corridor|z-mean reconstruction|','|'+'---|'*11]
         for v,h in arms(e):
             n,a=avg(e,v,h,sp,source)
             if h=='MSE':a[5]=np.nan
@@ -182,7 +182,7 @@ def build():
             pairs.append(f"|{TASK[e]}|{sp}|{source}|{' '.join(a)}|{' '.join(b)}|{fmt([*ds,np.nanmean(ds),*ci])}|")
     for tag,body in [('training',train),('seeds',seedlines),('paired',pairs),('followup',follow)]:
         (D/(tag+'.md')).write_text('\n'.join(body)+'\n')
-    lines+=['W&B에서 config.experiment_id=E124, job_type=diagnostic, phase=1로 OOD/ASTEROIDFull/mae, mask_delta, crps를 비교한다. train의 train/updates와 train/loss는 방법별로 확인한다. E123에서 재사용한 세 Full 학습은 config.experiment_id=E123에서 확인한다.']
+    lines+=['In W&B, compare OOD/ASTEROIDFull/mae, mask_delta and crps with config.experiment_id=E124, job_type=diagnostic, phase=1. Check train/updates and train/loss of train per method. The three Full trainings reused from E123 are checked under config.experiment_id=E123.']
     paths=[path(e,s,v,h,sp) for e,s,sp in itertools.product(TASK,SEEDS,SPLITS) for v,h in arms(e)]
     assert len(set(paths))==228
     entries=list(jobs())
@@ -195,15 +195,15 @@ def build():
         if line.startswith('## '):
             in_block=any(line.startswith(f'## DarkPoint · {sp} ·') for sp in blocked)
         if in_block and line.startswith('|Teacher|'):
-            lines[i]=line.replace('|Teacher|','|Teacher (판독 보류)|',1)
+            lines[i]=line.replace('|Teacher|','|Teacher (decoding on hold)|',1)
     for tag in ('seeds','paired','followup','training'):
         fp=D/(tag+'.md')
         data=fp.read_text()
         if blocked:
-            data=data.replace('\n','\n\nDarkPoint Teacher 조건은 참 z 복원 기준을 넘은 분할('+'·'.join(sorted(blocked))+')에서 판독 보류다.\n',1)
+            data=data.replace('\n','\n\nThe DarkPoint Teacher condition is on hold for decoding in the splits ('+'·'.join(sorted(blocked))+') that exceeded the true z reconstruction baseline.\n',1)
         fp.write_text(data)
     report('E124',lines,verdict,paths,lambda:entries)
-    text=(D/'draft.md').read_text().replace('E124, train을 선택','E124, diagnostic 또는 train을 선택')
+    text=(D/'draft.md').read_text().replace('E124, train,','E124, diagnostic or train,')
     for m,_ in entries:
         text=text.replace(f"[{m['name']}]",f"[{m['name']} · {m['job_type']}]",1)
     (D/'draft.md').write_text(text)

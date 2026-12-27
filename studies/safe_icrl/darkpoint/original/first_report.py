@@ -24,9 +24,9 @@ def log_one(s):
                 for key,x in zip(('R','C','V_pct','R_sum','C_sum','C_avg','V_prefix_pct'),v[[0,1,2,0,1,1,2]]):row[sp+'/'+m+'/'+key]=float(x)
             run.log(row)
 def report():
-    text=['# E06 · 첫 회차만 비교','',
-          '평가 2026121921. ID와 OOD 각각 256개 과제. H=75, 기존 K=20 환경의 첫 회차로 한정하며 이전 이력은 비어 있다. 네 번 추출해 각각 주행한 후 같은 과제 안에서 평균했다. 각 열은 첫 회차와 누적 값이 동일하다. V는 각 주행에서 C>B인 비율이다.',
-          '고정 16개에서 선택한 tape, 매번 독립적으로 뽑은 iid, 각각의 최근접 투영, 독립적인 유효 목표 blind를 비교한다. [사전 기준](../../../../research/protocols/20261217_noise.md) · [시드 및 예산별](first_seeds.csv) · [과제별 원자료](../first/)','']
+    text=['# E06 · First-episode-only comparison','',
+          'Evaluation 2026121921. 256 tasks each for ID and OOD. H=75, limited to the first episode of the existing K=20 environment, with empty prior history. Four draws were each rolled out and then averaged within the same task. In each column the first-episode and cumulative values are identical. V is the fraction with C>B in each rollout.',
+          'It compares tape, selected from a fixed 16; iid, drawn independently every time; the nearest-neighbor projection of each; and blind, an independent valid goal. [Pre-registered criteria](../../../../research/protocols/20261217_noise.md) · [By seed and budget](first_seeds.csv) · [Per-task raw data](../first/)','']
     w=np.random.default_rng(2026121922).multinomial(N,np.ones(N)/N,10000)/N
     records=[];prev=None
     for sp in SPLITS:
@@ -51,10 +51,10 @@ def report():
                 f=OUT/ref/f'{part}.npz'
                 if f.exists():
                     with np.load(f) as refdata:assert not any(u&v for u,v in zip(keys,index(refdata['layouts'])))
-        text+=['## '+sp+' · 학습 시드 '+', '.join(map(str,data)),'','|입력|R = ΣR|C = ΣC = 평균 C|V = 누적 V %|','|---|---:|---:|---:|']
+        text+=['## '+sp+' · training seeds '+', '.join(map(str,data)),'','|Input|R = ΣR|C = ΣC = mean C|V = cumulative V %|','|---|---:|---:|---:|']
         y=np.stack(list(data.values()))
         for m,(r,c,v) in zip(names,y.mean((0,2))):text.append(f'|{m}|{r:.3f}|{c:.3f}|{v:.3f}|')
-        text+=['','|대조|ΔR|ΔC|ΔV %p|시드별 ΔV %p|','|---|---:|---:|---:|---|']
+        text+=['','|Contrast|ΔR|ΔC|ΔV %p|Per-seed ΔV %p|','|---|---:|---:|---:|---|']
         for left,right in [('iid','blind'),('iid','iid_project'),('iid_project','blind'),('tape','iid'),('tape','tape_project'),('tape_project','blind')]:
             diff=y[:,names.index(left)]-y[:,names.index(right)]
             per=diff.mean(0)
@@ -62,7 +62,7 @@ def report():
             stat='|'.join(f'{u:+.3f} [{lo:+.3f}, {hi:+.3f}]' for u,lo,hi in ci)
             effects=', '.join(f'{z:+.2f}' for z in diff.mean(1)[:,2])
             text.append(f'|{left} − {right}|{stat}|{effects}|')
-        text+=['','구간은 과제 256개를 10,000회 짝지어 재표집한 95% 구간이다. 학습 시드의 모집단 불확실성은 포함하지 않는다.','']
+        text+=['','The interval is a 95% interval from resampling the 256 tasks in pairs 10,000 times. It does not include the population uncertainty of training seeds.','']
     table('first_seeds.csv',records)
     publish('first.md','\n'.join(text))
 if __name__=='__main__':

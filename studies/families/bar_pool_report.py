@@ -4,22 +4,22 @@ from shape_publish import package,report
 def decision(r):
     def avg(k):return r['OOD/'+k]['mean']
     g=r['OOD/online']
-    if g['mean']<5 or g['lo']<=0:return '보류 · 원 하락 재현 기준 미충족'
+    if g['mean']<5 or g['lo']<=0:return 'on hold · threshold for reproducing the original drop not met'
     h=r['OOD/primary']
     u,v=np.array(h['seeds']).reshape(2,3).mean(1)
-    if min(h['lo'],u,v,avg('A-C'),avg('B-D'))>0:return '지지 · 수집 손실 우선'
-    if max(h['hi'],u,v,-avg('A-B'),-avg('C-D'))<0:return '지지 · 입력 손실 우선'
-    return '보류 · 수집과 입력 손실 구분 불확실'
+    if min(h['lo'],u,v,avg('A-C'),avg('B-D'))>0:return 'supported · collection loss first'
+    if max(h['hi'],u,v,-avg('A-B'),-avg('C-D'))<0:return 'supported · input loss first'
+    return 'on hold · distinction between collection and input loss uncertain'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E315 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E315 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|72 / 73 / 74 / 75 / 76 / 77|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E315 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E315 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|72 / 73 / 74 / 75 / 76 / 77|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
-    budget=['|시드|방법|학생 전이 신규|두 번째 질의 노출|학습 초|','|---|---|---|---|---|']
+    budget=['|Seed|Method|New Student transitions|Second-query exposures|Training seconds|','|---|---|---|---|---|']
     banks={}
     for t in SPLITS:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
@@ -70,7 +70,7 @@ def publish():
                     md['id']+=kind
                     md['config'].update(comparison_suite='push_pool',comparison_variable='collector_by_learner',training_budget='384 labels 1200x128',updates=1200)
                     jobs.append((md,rec))
-    diagnostic=['|분할|성공률 차이 %p|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027310315+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -96,10 +96,10 @@ def publish():
         for key,v in [('online',a-d),('collection',lc),('input',li),('primary',b-c),('A-C',a-c),('B-D',b-d),('A-B',a-b),('C-D',c-d),('DPTMask-DPT',q-p)]:
             add(key,v,True)
     verdict=decision(stats)
-    lines=['# E315 · Push Bar 학생 이력과 학습 입력','',verdict,'',desc,'',rules,
-        '[전 회차](E315/episodes.md) · [대응 대조](E315/contrasts.md)','',
-        'online=A−D. [휴리스틱] 두 순서 동률 평균으로 collection과 input을 구한다. 주대조 primary=B−C=collection−input. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.','',
-        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines=['# E315 · Push Bar Student history and training input','',verdict,'',desc,'',rules,
+        '[All episodes](E315/episodes.md) · [Paired contrasts](E315/contrasts.md)','',
+        'online=A−D. [heuristic] collection and input are obtained by tie-averaging the two orders. Primary contrast primary=B−C=collection−input. Six fixed seeds, 10,000 paired resamples of 128 pairs.','',
+        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')

@@ -72,14 +72,14 @@ def fmt(a):
 def build():
     records=list(jobs())
     assert len(records)==33
-    title='학습 42·43·44. 평가 2026123001·2026123011·2026123021 각각 ID/OOD 256세계, 분할당 768. K20 H75, 회차 간 전체 공개 이력 유지, 회차마다 예산 0. 충돌 비용 1. 동결 가중치 평가.'
-    table=['|분할|방법|누적 Return|평균 Cost|위반 %|발견 %|','|---|---|---:|---:|---:|---:|']
-    lines=['# E122 · HiddenRoute 새 평가 세계','',title,'','Project는 y 재추정, Memory는 최신 성공점, First는 첫 성공점, Second는 첫 성공 뒤 두 번째 성공에서 한 번 더 갱신하고 고정한다. 추정 통로는 매회 one-hot 투영한다. TruthAdapt는 특권 참조.','',
-      '[전 회차](E122/episodes.md) · [평가·학습 시드](E122/seeds.md) · [대응 비교](E122/paired.md) · [설계 검토](../checks/E122-123-design.md)','']
-    paired=['# 대응 차이',title,'시드와 묶음 내 세계 대응 재표집 4000회 95% 구간. 차이는 앞에서 뒤를 뺐다. 시드 순서는 위와 같다. 보조 대조 다중 검정 미보정.','',
-     '|분할|방법|기준|ΔReturn|Δ평균 비용|Δ위반 %p|평가별 ΔR|학습별 ΔR|','|---|---|---|---|---|---|---|---|']
-    ep=['# 전 회차',title,'','|분할|방법|학습|평가|회차|Return|누적 Return|비용|누적 비용|평균 비용|위반 %|누적 회차 위반 %|발견 %|','|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-    seeds=['# 시드별 결과',title,'','|분할|방법|학습|평가|누적 Return|평균 비용|위반 %|발견 %|','|---|---|---|---|---:|---:|---:|---:|']
+    title='Training 42·43·44. Evaluations 2026123001·2026123011·2026123021, 256 ID/OOD worlds each, 768 per split. K20 H75, full public history kept across episodes, budget 0 every episode. Collision cost 1. Frozen-weight evaluation.'
+    table=['|Split|Method|Cumulative Return|Mean Cost|Violation %|Discovery %|','|---|---|---:|---:|---:|---:|']
+    lines=['# E122 · HiddenRoute new evaluation worlds','',title,'','Project re-estimates y, Memory uses the latest success point, First the first success point, and Second updates once more at the second success after the first and then fixes it. The estimated corridor is projected to one-hot every episode. TruthAdapt is a privileged reference.','',
+      '[All episodes](E122/episodes.md) · [evaluation·training seeds](E122/seeds.md) · [paired comparison](E122/paired.md) · [design review](../checks/E122-123-design.md)','']
+    paired=['# Paired differences',title,'95% intervals from 4000 paired resamples of seeds and worlds within bundle. Differences are the former minus the latter. The seed order is as above. Secondary contrasts not corrected for multiple testing.','',
+     '|Split|Method|Baseline|ΔReturn|Δ mean cost|Δ violation %p|ΔR per evaluation|ΔR per training seed|','|---|---|---|---|---|---|---|---|']
+    ep=['# All episodes',title,'','|Split|Method|Training|Evaluation|Episode|Return|Cumulative Return|Cost|Cumulative cost|Mean cost|Violation %|Cumulative episode violation %|Discovery %|','|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    seeds=['# Per-seed results',title,'','|Split|Method|Training|Evaluation|Cumulative Return|Mean cost|Violation %|Discovery %|','|---|---|---|---|---:|---:|---:|---:|']
     safe=True
     for sp in SPLITS:
         lines+=table
@@ -88,8 +88,8 @@ def build():
             r,c=[np.stack([load(s,m,sp)[key] for s in SEEDS]).astype(float) for key in ('reward','cost')]
             vals[m]=r.sum(2),c.mean(2)
             lines.append(f'|{sp}|{m}|{r.sum(2).mean():.4f}|{c.mean():.4f}|{c.mean()*100:.3f}|{100*r.any(2).mean():.3f}|')
-            for s,i in [('평균',slice(None)),*zip(SEEDS,range(3))]:
-                for es,w in [('평균',slice(None)),*zip(ES,[slice(256*j,256*j+256) for j in range(3)])]:
+            for s,i in [('mean',slice(None)),*zip(SEEDS,range(3))]:
+                for es,w in [('mean',slice(None)),*zip(ES,[slice(256*j,256*j+256) for j in range(3)])]:
                     a,b=r[i,w].reshape(-1,20),c[i,w].reshape(-1,20)
                     seeds.append(f'|{sp}|{m}|{s}|{es}|{a.sum(1).mean():.4f}|{b.mean():.5f}|{100*b.mean():.3f}|{100*a.any(1).mean():.3f}|')
                     for j in range(20):
@@ -107,11 +107,11 @@ def build():
                 if sp=='OOD':primary,per=dr,by
     lo,hi=interval(primary)
     ok=primary.mean()>=.6 and lo>0 and np.all(per>0) and safe
-    verdict='새 세계 재현' if ok else '실용 기각' if hi<.6 else '보류'
-    lines[3:3]=['',f'**원판정 {verdict}** · OOD FirstFM−ProjectFM {fmt(primary)}, 평가별 {triple(per)}. 기준 +0.6, 양 분할 위반율 증가 ≤1%p {"충족" if safe else "미충족"}.']
+    verdict='replicated on new worlds' if ok else 'practically rejected' if hi<.6 else 'on hold'
+    lines[3:3]=['',f'**Original verdict {verdict}** · OOD FirstFM−ProjectFM {fmt(primary)}, per evaluation {triple(per)}. Criterion +0.6, violation-rate increase ≤1%p on both splits {"met" if safe else "not met"}.']
     for name,body in [('episodes',ep),('seeds',seeds),('paired',paired)]:
         (out(122)/(name+'.md')).write_text('\n'.join(body)+'\n')
-    lines+=['기존 학습 시드의 새 세계 재평가다. 마지막 위치 고정과 입력 잡음 제거, 성공 정보 재활용이 동시에 달라진다. W&B ID·OOD/episode에 cumulative_return, mean_cost, cumulative_violation.']
+    lines+=['A re-evaluation of the existing training seeds on new worlds. Fixing the last location, removing input noise, and reusing success information change at the same time. W&B: cumulative_return, mean_cost, cumulative_violation on ID·OOD/episode.']
     report('E122',lines,verdict,[raw(122,s,m,sp) for s,m,sp in product(SEEDS,ARMS,SPLITS)],lambda:records)
 if __name__=='__main__':
     if sys.argv[1:]==['upload']:

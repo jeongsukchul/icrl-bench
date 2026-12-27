@@ -43,15 +43,15 @@ def draw():
 def export():
     df = pd.read_csv(D/'scores.csv').query('seed=="mean"')
     gaps = pd.read_csv(D/'review115_contrasts.csv')
-    rows = ['# E80–112 · 같은 제어기 안에서의 비교','',
-            'E115까지의 사후 종합에 사용한 14개 방법. 학습 시드 42·43·44. 해시와 대응 세계를 확인한 분할 파일 924개. 각 분할의 N은 시드별 평가 행 수이며 세 시드가 같은 과제를 공유한다. 추가한 FMStudent와 Truth 진단 행은 기존 검산표에서 인용했다. 전체 이력 유지, 회차 예산 복원. Alchemy는 자동 제출까지 H=2이며 기록하는 결정은 하나다.',
-            '', '모든 방법의 [전 회차 및 시드](episodes.csv) · [대조와 구간](review115_contrasts.csv) · [기존 평가 보기](viewer.html) · [W&B](http://127.0.0.1:8080/sukchul/icrl-bench)', '',
-            'Δ는 FM−Gaussian 누적 Return. 상호작용은 Adapt에서의 Δ에서 BC의 Δ를 뺀 값. 각 구간은 시드와 과제를 교차 재표집한 사후 95% 범위로 다중 비교 보정은 없다. 사전 판정은 각 원문을 따른다. 서로 다른 학습 절차와 과제 난도를 구분한다.']
+    rows = ['# E80–112 · comparison within the same controller','',
+            'The 14 methods used in the post-hoc synthesis up to E115. Training seeds 42·43·44. 924 split files with hashes and paired worlds checked. N of each split is the number of evaluation rows per seed, and the three seeds share the same tasks. The added FMStudent and Truth diagnostic rows are quoted from the existing verification table. Full history kept, episode budget restored. Alchemy has H=2 including the automatic submission, and one decision is recorded.',
+            '', '[All episodes and seeds](episodes.csv) of every method · [contrasts and intervals](review115_contrasts.csv) · [view existing evaluations](viewer.html) · [W&B](http://127.0.0.1:8080/sukchul/icrl-bench)', '',
+            'Δ is the FM−Gaussian cumulative Return. The interaction is the Δ under Adapt minus the Δ of BC. Each interval is a post-hoc 95% range from cross-resampling seeds and tasks, with no multiple-comparison correction. Pre-registered verdicts follow each original text. Different training procedures and task difficulties are kept distinct.']
     for i,e in f.ENV.items():
         task,n,k,h,*_ = f.TASKS[e]
-        rows += ['',f'## {task} · N={n}, K={k}, H={2 if e==90 else h}, 평가 {f.eval_seed(e)}','',
+        rows += ['',f'## {task} · N={n}, K={k}, H={2 if e==90 else h}, evaluation {f.eval_seed(e)}','',
                  ' · '.join(f'[E{j}](../E{j}.md)' for j in [e,f.PARENTS[i],i]),'',
-                 '|방법|ID 누적 R / 평균 C / 위반율|ID 회차 성공률|OOD 누적 R / 평균 C / 위반율|OOD 회차 성공률|','|---|---:|---:|---:|---:|']
+                 '|Method|ID cumulative R / mean C / violation rate|ID episode success rate|OOD cumulative R / mean C / violation rate|OOD episode success rate|','|---|---:|---:|---:|---:|']
         for m in METHODS+('FMStudent','TruthStudent','TruthBC','TruthAdapt'):
             if not ((df.id==i)&(df.method==m)).any():
                 continue
@@ -61,9 +61,9 @@ def export():
                 cost = f'{z.C:.3f} / {z.V:.2f}%' if np.isfinite(z.C) else '— / —'
                 line += f'{z.R:.3f} / {cost}|{z.S:.2f}%|'
             rows.append(line)
-        rows += ['','|분할|대조|42|43|44|평균 [95%]|','|---|---|---:|---:|---:|---:|']
+        rows += ['','|Split|Contrast|42|43|44|Mean [95%]|','|---|---|---:|---:|---:|---:|']
         for v in gaps[gaps.task==task].itertuples():
-            label = dict(Adapt_gap='Adapt Δ',BC_gap='BC Δ',Adapt_gap_minus_BC_gap='상호작용').get(v.contrast)
+            label = dict(Adapt_gap='Adapt Δ',BC_gap='BC Δ',Adapt_gap_minus_BC_gap='Interaction').get(v.contrast)
             if label:
                 rows.append(f'|{v.split}|{label}|{v.s42:+.3f}|{v.s43:+.3f}|{v.s44:+.3f}|{v.delta:+.3f} [{v.lo:+.3f}, {v.hi:+.3f}]|')
     (D/'review115_tables.md').write_text('\n'.join(rows)+'\n')

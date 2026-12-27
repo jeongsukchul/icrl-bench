@@ -26,14 +26,14 @@ for part in 0 1 2 3; do
     pids+=($!)
 done
 {
-    echo 'Independently check decision and principal limitation in Korean, 100 words. New training seeds 45-50 on identical eval maps, 42-44 original descriptive only. No tools. Source excerpts below.'
+    echo 'Independently check decision and principal limitation in English, 100 words. New training seeds 45-50 on identical eval maps, 42-44 original descriptive only. No tools. Source excerpts below.'
     head -10 "$d/draft.md"
     if [[ $id == 148 ]]; then
         sed -n '33,69p' "$p/p0_probe.py"
-        grep -E '^\|(ID|OOD|Train)\|(FM|FullFM|EmptyFM|목표 y|통로)\|' "$d/draft.md"
+        grep -E '^\|(ID|OOD|Train)\|(FM|FullFM|EmptyFM|goal y|corridor)\|' "$d/draft.md"
     else
         sed -n '17,74p' "$p/p0_route.py"
-        grep -E '^\|(ID|OOD)\|(평균 Both − |UpdatedSample − UpdatedPoint|Both − Random|Both − Original)' "$d/draft.md"
+        grep -E '^\|(ID|OOD)\|(Mean Both − |UpdatedSample − UpdatedPoint|Both − Random|Both − Original)' "$d/draft.md"
     fi
 } | timeout 125 claude -p --model fable --effort high --tools "" >"$res/checks/E$id-review.md" 2>"$res/checks/E$id-review.err" || echo 'Fable unavailable'
 for pid in "${pids[@]}"; do wait "$pid"; done

@@ -7,7 +7,7 @@ P=REPO/'studies/families'
 PLAN=REPO/'research/protocols/20261221_fixed_handoff.md'
 BASE=dict(enumerate((190,209,189,178,179,191,180,181),242))
 ARMS=('ASTEROID','DPT','FM')
-RULE='[혼합 · 휴리스틱 포함] [휴리스틱] 평가 첫 회차 종료 시 같은 방법의 다른 학습 시드 모델로 한 번 교체. 유지군은 전환 없음.'
+RULE='[mixed · includes heuristic] [heuristic] At the end of the first evaluation episode, swap once to the model of another training seed of the same method. The keep group has no switch.'
 def model(i,m):return 210 if (i,m)==(242,'FM') else BASE[i]
 def read(f):return json.loads(f.read_text())
 def pairs(c):return itertools.product(c['seeds'],c['seeds'],SPLITS)
@@ -54,7 +54,7 @@ def register(i):
           expected=54,template='verdict, controls, paired differences, seeds, ID/OOD, episodes, W&B',
           primary='OOD 2nd success ASTEROID same minus switched',trigger='fixed_report.py after 54 validated arrays')
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-        print(f'\n- E{i} {name} [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=f)
+        print(f'\n- E{i} {name} [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=f)
     return guard(i)
 def run(i,m):
     c=guard(i)

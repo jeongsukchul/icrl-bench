@@ -5,13 +5,13 @@ import alchemy_reveal as a
 class RevealTest(unittest.TestCase):
     def test_gate(self):
         st={sp:{'FM/conditional_Z':dict(mean=.5,lo=.01,hi=.9,seeds=[.1]*3,support=True)} for sp in a.SPLITS}
-        self.assertIn('지지',a.decision(st))
+        self.assertIn('supported',a.decision(st))
         st['OOD']['FM/conditional_Z']['lo']=0
-        self.assertIn('보류',a.decision(st))
+        self.assertIn('on hold',a.decision(st))
         st['OOD']['FM/conditional_Z']['hi']=.49
-        self.assertIn('미달',a.decision(st))
+        self.assertIn('below threshold',a.decision(st))
         st['ID']['FM/conditional_Z']['support']=False
-        self.assertIn('보류',a.decision(st))
+        self.assertIn('on hold',a.decision(st))
         self.assertEqual(len(a.paths()),24)
 
     def test_match(self):

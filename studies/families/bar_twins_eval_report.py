@@ -3,12 +3,12 @@ from shape_publish import package,report
 def publish():
     verify()
     assert set((ROOT/'raw').glob('E304-*.npz'))==set(paths())
-    description=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판단')[0].strip()
+    description=PLAN.read_text().split('## Data and rules')[1].split('## Judgment')[0].strip()
     data={}
     jobs=[]
     criteria={};signs={}
-    curves=['# E304 · K2 전 회차 · 전 방법 [혼합 · 휴리스틱 포함]',description,'',
-        '|분할|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|위반율|',
+    curves=['# E304 · K2 all episodes · all methods [mixed · includes heuristic]',description,'',
+        '|Split|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Violation rate|',
         '|---|---|---|---|---|---|---|---|---|---|---|']
     for s,m in itertools.product(SEEDS,METHODS):
         rows=[{},{}]
@@ -70,15 +70,15 @@ def publish():
         jobs.append((md,records))
     def arr(sp,m,i,k=1):return np.stack([data[s,m,sp][i][:,k] for s in SEEDS]).reshape(3,128,2).mean(2)
     entries={}
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E304 · 대응 차이 · 전 방법 [혼합 · 휴리스틱 포함]',description,'','|분할|대조|지표|평균|95% 구간|52 / 53 / 54|평균 Cost|위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at 1 episode %|Success rate within 2 episodes %|Cumulative Return|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E304 · Paired differences · all methods [mixed · includes heuristic]',description,'','|Split|Contrast|Metric|Mean|95% interval|52 / 53 / 54|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|---|']
     signs_table=[]
     for t in SPLITS:
         mask=criteria[t]
         if mask.any():
             sign=[signs[t,s][mask.repeat(2)].mean() for s in SEEDS]
-            signs_table.append(f"- {t} {mask.sum()}/128쌍. z=0에서 수정 방향 적중률 {np.mean(sign):.3f}% (52·53·54 각각 "+', '.join(f'{u:.3f}%' for u in sign)+')')
-        else:signs_table.append(f'- {t} 0/128쌍, 산출 불가')
+            signs_table.append(f"- {t} {mask.sum()}/128 pairs. Correction-direction hit rate at z=0 {np.mean(sign):.3f}% (52·53·54 each "+', '.join(f'{u:.3f}%' for u in sign)+')')
+        else:signs_table.append(f'- {t} 0/128 pairs, cannot be computed')
     for subidx,sub in enumerate(['Opposite','All']):
         subset={t:criteria[t] if sub=='Opposite' else np.ones(128,bool) for t in SPLITS}
         counts={}
@@ -104,20 +104,20 @@ def publish():
                     pairs.append(f'|{sub}/{sp}|{a}−{b}|{metric}|{seed.mean():+.4f}|[{lo:+.4f}, {hi:+.4f}]|{series}|—|—|')
     def gap(m,sp='Mix',sub='Opposite'):return entries[sub+'/'+sp+'/Guided-'+m+'/success_pp']
     if min(v.sum() for v in criteria.values())<48:
-        verdict='보류 · 반대 방향 대조 쌍 부족'
+        verdict='on hold · too few opposite-direction contrast pairs'
     else:
         g=gap('RandomTarget')
         ok=g['mean']>=5 and min(g['lo'],*g['seeds'],*[gap('RandomTarget',t)['mean'] for t in SPLITS],gap('Joint',sub='All')['lo'])>0
-        verdict='개별 반응의 추가 가치 후보' if ok else '미달 · 5%p 실용 크기 미달' if g['hi']<5 else '보류 · 개별 반응의 추가 가치 기준 미충족'
-    lines=['# E304 · Push Bar 좌우 대응 세계의 반응 교체','',verdict,'',
-        'Opposite는 [정답 참조] 반대 방향으로만 성공 가능한 쌍이다. All은 전체 세계다. Mix는 분할 동률 평균이다. 시도별 점수는 시도자만, 누적은 전체를 포함한다. [전 회차](E304/episodes.md) · [대응 차이](E304/contrasts.md)','',
-        description,'','전 방법 [혼합 · 휴리스틱 포함]','',*signs_table,'','시드 평균 후 분할별 쌍 대응 재표집 1만 회, 95% 구간. 주대조는 Opposite에서 Guided−RandomTarget이다.']
+        verdict='added-value candidate for individual response' if ok else 'not met · below the 5%p practical size' if g['hi']<5 else 'on hold · added-value criterion for individual response not met'
+    lines=['# E304 · Push Bar response swap in left-right paired worlds','',verdict,'',
+        'Opposite are [ground-truth reference] pairs that can succeed only in opposite directions. All is all worlds. Mix is the equal-weight mean of the splits. Per-attempt scores include attempters only, cumulative values include all. [All episodes](E304/episodes.md) · [Paired differences](E304/contrasts.md)','',
+        description,'','All methods [mixed · includes heuristic]','',*signs_table,'','After averaging over seeds, 10,000 paired resamples per split, 95% interval. The primary contrast is Guided−RandomTarget on Opposite.']
     for sub in ['Opposite','All']:
         if sub=='Opposite' and not all(v.any() for v in criteria.values()):continue
         for m in ('RandomTarget','Joint','Outward','DPT','ASTEROID','FM'):
             v=gap(m,sub=sub)
             lines.append(f"- {sub} Guided−{m} {v['mean']:+.3f}%p [{v['lo']:+.3f}, {v['hi']:+.3f}]")
-    lines+=['',*table,'','로컬 W&B eval ID·OOD/cumulative_success 및 cumulative_return은 전체 세계 기준이다.']
+    lines+=['',*table,'','Local W&B eval ID·OOD/cumulative_success and cumulative_return are relative to all worlds.']
     write(D/'statistics.json',**entries)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')

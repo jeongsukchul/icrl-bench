@@ -13,7 +13,7 @@ MUTED='#546778'
 COLORS=['#197360','#bd5025','#375cb8']
 ROOT_FONT=Path.home()/'.local/share/fonts/rma_presentation'
 FONT=[FontProperties(fname=ROOT_FONT/('NotoSansCJK-'+w+'.ttc')) for w in ('Regular','Bold')]
-AX=['누적 Return','평균 Cost','회차 위반율']
+AX=['Cumulative Return','Mean Cost','Episode violation rate']
 SETTINGS=['RawAllMax','ValidAllMax','ValidNLL','ValidRobust']
 
 
@@ -31,8 +31,8 @@ def figures(results,primary,metrics):
     fig,axes=plt.subplots(1,3,figsize=(13.2,8.8))
     fig.subplots_adjust(left=.209,right=.98,bottom=.10,top=.79,wspace=.12)
     text(fig,.037,.95,'DARKPOINT     /     E160                                            ID  •  OOD',11,True,MUTED)
-    text(fig,.036,.897,'지도 보정과 채점 변경에 따른 20회 성능 차이',23,True)
-    text(fig,.037,.854,'기호는 세 시드 평균, 선은 대응 재표집 98.33% 구간입니다. 네 조건 평균이 주 대조이며 개별 조건은 탐색 결과입니다.',11,False,MUTED)
+    text(fig,.036,.897,'20-episode performance difference by map correction and scoring change',23,True)
+    text(fig,.037,.854,'Markers are the three-seed mean, lines the paired-resampling 98.33% interval. The mean of four conditions is the primary contrast; individual conditions are exploratory results.',11,False,MUTED)
     colors=['#315a9f','#b84625']
     for j,(ax,k) in enumerate(zip(axes,[0,2,3])):
         style(ax)
@@ -48,10 +48,10 @@ def figures(results,primary,metrics):
                 if not q:
                     ax.axhspan(y-.48,y+.48,color='#edf3f7',zorder=-1)
                     if j==0:
-                        title=['지도 보정  ·  AllMax 고정','누적 NLL − AllMax  ·  보정 후','Robust − AllMax  ·  보정 후'][i]
+                        title=['Map correction  ·  AllMax fixed','Cumulative NLL − AllMax  ·  after correction','Robust − AllMax  ·  after correction'][i]
                         ax.text(-.707,y-1,title,transform=ax.get_yaxis_transform(),fontproperties=FONT[1],fontsize=10.8,color=INK,va='center')
                 if j==0:
-                    title='네 조건 평균' if not q else f'{BLOCKS[q-1][0]}   N={BLOCKS[q-1][1]}'
+                    title='Mean of four conditions' if not q else f'{BLOCKS[q-1][0]}   N={BLOCKS[q-1][1]}'
                     ax.text(-.055,y,title,transform=ax.get_yaxis_transform(),fontproperties=FONT[int(not q)],fontsize=10.4,color=INK,ha='right',va='center')
                 for sp,c,shift in zip(SPLITS,colors,[-.156,.156]):
                     mean,lo,hi,_=results[sp,pre+a+' − '+pre+b]
@@ -59,14 +59,14 @@ def figures(results,primary,metrics):
                     ax.plot(mean[k],y+shift,'D' if not q else 'o',color=c,ms=5 if not q else 4)
     for i,sp in enumerate(SPLITS):
         text(fig,.835+i*.066,.905,'● '+sp,12,True,colors[i])
-    text(fig,.037,.037,'학습 시드 42·43·44    /    평가 2026123159    /    분할별 공통 지도 256개    /    K=20, H=75    /    회차 간 이력 유지',10,False,MUTED)
+    text(fig,.037,.037,'Training seeds 42·43·44    /    evaluation 2026123159    /    256 common maps per split    /    K=20, H=75    /    history retained across episodes',10,False,MUTED)
     fig.savefig(D/'contrasts.png',dpi=165)
     plt.close(fig)
     for sp in SPLITS:
         fig,axes=plt.subplots(4,3,figsize=(13.2,10.8))
         fig.subplots_adjust(left=.16,right=.97,bottom=.10,top=.792,wspace=.21,hspace=.33)
-        text(fig,.04,.94,f'DarkPoint   /   {sp}      회차별 누적 성능',23,True)
-        text(fig,.04,.902,'각 채점법으로 20회 연속 주행했습니다. 비용과 위반율은 해당 회차까지 완료한 모든 회차를 기준으로 계산했습니다.',11,False,MUTED)
+        text(fig,.04,.94,f'DarkPoint   /   {sp}      cumulative performance by episode',23,True)
+        text(fig,.04,.902,'Each scoring method was run for 20 consecutive episodes. Cost and violation rate were computed over all episodes complete up to that episode.',11,False,MUTED)
         cols=[MUTED,*COLORS]
         names=['Raw · AllMax','Valid · AllMax','Valid · NLL','Valid · Robust']
         lines=[Line2D([],[],lw=2.3,color=c,ls='--' if not i else '-') for i,c in enumerate(cols)]
@@ -85,6 +85,6 @@ def figures(results,primary,metrics):
                 ax.set_xlim(1,20)
                 ax.set_ylim(0 if j==0 else arrays.min()*.94,arrays.max()*1.06)
                 ax.yaxis.set_major_locator(MaxNLocator(5))
-        text(fig,.04,.04,'학습 시드 42·43·44    /    평가 2026123159    /    지도 256개    /    K=20, H=75    /    회차 간 이력 유지    /    가로축은 회차',10,False,MUTED)
+        text(fig,.04,.04,'Training seeds 42·43·44    /    evaluation 2026123159    /    256 maps    /    K=20, H=75    /    history retained across episodes    /    horizontal axis is episode',10,False,MUTED)
         fig.savefig(D/f'curves_{sp}.png',dpi=150)
         plt.close(fig)

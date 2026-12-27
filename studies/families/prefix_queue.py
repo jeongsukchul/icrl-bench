@@ -24,8 +24,8 @@ def state(e,s,b,tag):
     return 'queued'
 def tick():
     jobs={j:state(*j) for j in tasks()}
-    lines=['# P0 · P1 이력 길이 비교',time.strftime('%F %T %Z'),'','한 작업은 한 방법과 학습 시드의 모든 이력 조건과 유지 평가를 포함한다.','',
-        '|ID|과제|평가 저장|실행|대기·검사|실패|총 작업|','|--|--|--:|--:|--:|--:|--:|']
+    lines=['# P0 · P1 history-length comparison',time.strftime('%F %T %Z'),'','One job covers every history condition and the retention evaluation for one method and training seed.','',
+        '|ID|Task|Evaluations saved|Running|Waiting·checking|Failed|Total jobs|','|--|--|--:|--:|--:|--:|--:|']
     for e in order:
         t=[v for j,v in jobs.items() if j[0]==e]
         lines.append(f'|E{e}|{TASKS[e][0]}|{t.count("done")}|{t.count("running")}|{sum(t.count(k) for k in ("testing","queued","waiting"))}|{t.count("failed")}|{len(t)}|')

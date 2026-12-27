@@ -231,17 +231,17 @@ def audit(k,w,D):
         else:
             for name in ('action','reward','uuid'):eq(z[name],ref[name])
         result[m]=diagnostic(w,z,D,base,m)
-    log(f'{SPLITS[d]} s{s} 관측·표본·확률·가치 검산')
+    log(f'{SPLITS[d]} s{s} observations, samples, probabilities and values verified')
     return result
 
 def decision(st):
-    if st['OOD']['FM/P']['lo']<.5:return '보류 · 공개 단서의 기회 부족'
+    if st['OOD']['FM/P']['lo']<.5:return 'on hold · too few opportunities from public cues'
     def rule(k):
         r=st['OOD']['FM/'+k]
-        if r['hi']<.05:return '미달'
-        if r['mean']>=.05 and min(*r['seeds'],r['lo'],st['ID']['FM/'+k]['mean'])>0:return '지지'
-        return '보류'
-    return 'FM 표본 판독 S '+rule('S')+' · 정답 코드 정책 활용 T '+rule('T')
+        if r['hi']<.05:return 'below threshold'
+        if r['mean']>=.05 and min(*r['seeds'],r['lo'],st['ID']['FM/'+k]['mean'])>0:return 'supported'
+        return 'on hold'
+    return 'FM sample readout S '+rule('S')+' · ground-truth-code policy use T '+rule('T')
 def publish(raws):
     ix=np.random.default_rng(BS).integers(G,size=(10000,G))
     def stat(x):
@@ -261,19 +261,19 @@ def publish(raws):
                     if ref!=m and k in vals[ref]:q[m+'-'+ref+'/'+k]=stat(x-vals[ref][k])
             def fmt(k):
                 a=q.get(m+'/'+k)
-                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else '해당 없음'
-            brief.append('|'+sp+'|'+m+' [혼합 · 휴리스틱 포함]|'+'|'.join(map(fmt,['P','K','U','S','M','T','Z','C','hit','hit_mean']))+'|')
+                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else 'not applicable'
+            brief.append('|'+sp+'|'+m+' [mixed · includes heuristic]|'+'|'.join(map(fmt,['P','K','U','S','M','T','Z','C','hit','hit_mean']))+'|')
         for name,v in q.items():
             pairs.append(f"|{sp}|{name}|{v['mean']:.7f}|[{v['lo']:.7f}, {v['hi']:.7f}]|"+' / '.join(f'{x:.7f}' for x in v['seeds'])+f"|{v['DPT']:.7f}|{v['ASTEROID']:.7f}|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    text='오프라인 첫 질의 진단. P 공개 이력 판독, K 최적 상대 가치, U 정상 행동의 상대 가치, S 표본 판독, M 평균 판독, T 실제 코드, Z 표본, C 평균 코드의 정책 활용. hit와 hit_mean은 0~1. 직접 정책에 추정 지표는 해당 없음. 64묶음 재표집 95% 구간.'
-    (D/'contrasts.md').write_text('\n'.join(['# E344 · 대응 통계와 수집자별 평균',dec,rules,text,'','|분할|대조|평균|구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|','|---|---|---|---|---|---|---|',*pairs])+'\n')
-    lines=['# E344 · Alchemy 표본 판독과 행동 활용','',dec,'',rules,'',text,
-        '검산 수정 · Point의 동일 16개 벡터와 행동 확률은 첫 값으로 정확히 평균했다. 원래 별도 연산 결과와 차이는 [검산 기록](../../../../research/evidence/20261222_program/point_344.txt)에 보존했다.',
-        'OOD P 하한 0.50, FM S와 T 각각 0.05 기준. [시드·대응 차이](E344/contrasts.md) · [통계](E344/statistics.json)','',
-        '|분할|방법|P|K|U|S|M|T|Z|C|hit|hit_mean|','|'+'---|'*12,*brief]
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    text='Offline first-query diagnostic. P public-history readout, K optimal relative value, U relative value of the normal action, S sample readout, M mean readout, and policy use of T the actual code, Z the sample, C the mean code. hit and hit_mean are 0~1. Estimation metrics are not applicable to direct policies. 95% intervals from resampling 64 groups.'
+    (D/'contrasts.md').write_text('\n'.join(['# E344 · Paired statistics and per-collector means',dec,rules,text,'','|Split|Contrast|Mean|Interval|52 / 53 / 54|DPT collection|ASTEROID collection|','|---|---|---|---|---|---|---|',*pairs])+'\n')
+    lines=['# E344 · Sample readout and action use in Alchemy','',dec,'',rules,'',text,
+        'Verification correction · for Point, the 16 identical vectors and action probabilities were averaged exactly as the first value. The difference from the original separately computed result is preserved in the [verification record](../../../../research/evidence/20261222_program/point_344.txt).',
+        'OOD P lower bound 0.50, FM S and T thresholds 0.05 each. [Seeds and paired differences](E344/contrasts.md) · [Statistics](E344/statistics.json)','',
+        '|Split|Method|P|K|U|S|M|T|Z|C|hit|hit_mean|','|'+'---|'*12,*brief]
     for m in BASE:
         for i,s in enumerate(SS):
             row={sp+'/'+k:v['seeds'][i] for sp in SPLITS for name,v in st[sp].items() for method,k in [name.split('/')] if method==m}
@@ -311,7 +311,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E344','E344')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

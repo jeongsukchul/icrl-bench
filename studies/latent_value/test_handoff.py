@@ -22,12 +22,12 @@ class HandoffTests(unittest.TestCase):
             for b in ('GG','GF'):
                 for key in ('violation_pp','mean_cost'):
                     rows[sp,'FG',b,key] = dict(delta=1.)
-        self.assertEqual(decision(rows)['초반 FM 이점'],'지지')
+        self.assertEqual(decision(rows)['early FM advantage'],'supported')
         rows['ID','FG','GG','violation_pp']['delta']=1.1
-        self.assertEqual(decision(rows)['초반 FM 이점'],'보류')
-        self.assertEqual(decision(rows)['20회 안전 기준'],'미충족')
+        self.assertEqual(decision(rows)['early FM advantage'],'on hold')
+        self.assertEqual(decision(rows)['20-episode safety criterion'],'not met')
         rows['OOD','FG','GF','late_return'].update(delta=.3,high=.49)
-        self.assertEqual(decision(rows)['초반 FM 이점'],'기각')
+        self.assertEqual(decision(rows)['early FM advantage'],'rejected')
 
 
 class ReportTests(unittest.TestCase):

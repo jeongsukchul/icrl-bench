@@ -124,8 +124,8 @@ def cross():
     data=[]
     for s in SEEDS:
         with np.load(D/f'cross_{s}.npz') as f:data.append(dict(f))
-    result=['# 사후 교차 검사 · HiddenRoute','[원판정 유지 사유](posthoc.md). 각 출처에서 성공한 이력을 정책 시드 전체로 모은 뒤 3개 학습 시드의 각 추정기에 똑같이 제공했다. 출처별 평균에 같은 가중치를 둔다. 기존 셀의 표본 재현 오차는 절대 1e−6 이내로 검산했다. 정책 시드와 세계를 별개 독립 표본으로 간주하지 않는다.','',
-     '|분할|추정기|학습|DPT 수|ASTEROID 수|MAE|가림|Δ|시간이동|CRPS|ΔCRPS|표본 SD|평균 오차|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    result=['# Post-hoc cross-check · HiddenRoute','[Reason for keeping the original verdict](posthoc.md). The histories that succeeded in each source were pooled over all policy seeds and then given identically to each estimator of the 3 training seeds. Per-source means get the same weight. The sample reproduction error of the existing cells was verified to be within 1e−6 absolute. Policy seeds and worlds are not regarded as separate independent samples.','',
+     '|Split|Estimator|Training|DPT count|ASTEROID count|MAE|Masked|Δ|Time shift|CRPS|ΔCRPS|Sample SD|Mean error|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for sp,m in product(SPLITS,HEADS):
         arr=[]
         for s in SEEDS:
@@ -138,25 +138,25 @@ def cross():
             arr.append(combine(items))
             counts=f'{len(items[0])}|{len(items[1])}'
             result.append(f'|{sp}|{m}|{s}|{counts}|{fmt(arr[-1])}|')
-        result.append(f'|{sp}|{m}|평균|{counts}|{fmt(np.mean(arr,0))}|')
+        result.append(f'|{sp}|{m}|mean|{counts}|{fmt(np.mean(arr,0))}|')
     (D/'cross.md').write_text('\n'.join(result)+'\n')
 
 def build():
     entries=list(jobs())
     assert len(entries)==84
     cross()
-    intro='학습 42·43·44, 평가 2026123001. 공개 완료 전이 전체 유지. 동결 DPTFull·ASTEROIDFull이 만든 동일한 이력으로 32개 추정 표본을 평가했다. 추정 표본으로 제어하지 않았다. 첫 성공 회차 종료 시점의 정답 오차이며 주행 성능을 측정하지 않는다.'
-    lines=['# E123 · 성공 보상 활용의 과제별 검증','',intro,'',
-           'HiddenRoute 256×20×75는 y, DarkPoint 256×20×75는 18차원 중 목표 xy, Room10 20×40×100은 목표 xy, Alchemy 1536×10×2는 48규칙의 9차원 코드다. 수는 분할별 과제×K×H다. Room10은 기존 좌표의 시작점 이동이며 Alchemy는 순서 이동이다. 정규화와 차원이 달라 절대 오차를 과제 간 합치지 않는다.','',
-           '[설계](E123/registered.md) · [보완](E123/extra.md) · [시드와 이력 출처](E123/probes.md) · [학습량과 중간 평가](E123/training.md) · [대응 구간](E123/paired.md) · [사후 교차 검사](E123/cross.md) · [설계 검토](../checks/E122-123-design.md)','',
-           '가림은 성공 보상만 0으로 바꾼 조건이다. Δ는 가림−원본, 양수일수록 실제 성공 보상을 보았을 때 오차가 작다. 시간 이동은 보상열을 한 칸 순환한다. CRPS는 각 좌표의 경험분포 점수이며 낮을수록 좋다. SD와 평균 오차는 표본 표준편차 및 표본 평균의 절대 오차다. OldGaussian은 기존 MLP 출력층 참조다.','']
-    titles='MAE|가림|Δ|시간 이동|CRPS|ΔCRPS|SD|평균 오차|'
-    sub=['# 출처·학습 시드별 고정 이력 진단',intro,'시점은 최초 성공 전이 직전, 그 회차 종료 직후, 5회차 후다. 마지막은 추적 가능한 집단에 한한다. 수는 이력 개수이고 표본 32개는 한 이력에서 반복한 것이다.','',
-         '|과제|분할|추정기|시드|출처|시점|수|'+titles,'|---|---|---|---|---|---|'+'---:|'*9]
-    train=['# 동일 예산과 고정 평가 이력의 학습 추이','같은 과제와 시드의 세 방법에 공통 초기 가중치와 동일 학습 이력 해시를 대조했다. 출력 차원과 손실은 다르며 마지막 모델만 판정한다. 500회마다 원본 MAE 및 CRPS를 확인했다. 이력 출처별 성공 사례 평균을 같은 비중으로 합쳤다. 사전에 고정한 평가셋을 사용하며 조기 종료나 모델 선택은 없다.','',
-           '|과제|시드|추정기|파라미터|학습 전이|업데이트|손실|초|ID MAE|ID CRPS|OOD MAE|OOD CRPS|','|---|---|---|'+'---:|'*9]
-    paired=['# 성공 보상 효과의 대응 차이','효과 차이 = (FM 가림−원본)−(비교군 가림−원본). 3개 훈련 시드와 세계를 교차 재표집한 사후 95% 구간(3000회). Alchemy는 48규칙을 묶어 순서 단위로 재표집했다. 성공 사례가 없는 셀은 비교 불가로 두고 구간은 남은 셀의 기술 통계다. 보조 검정 다중비교 미보정.','',
-      '|과제|분할|대조|Δ 차이|구간|시드별 차이(42,43,44)|','|---|---|---|---:|---|---|']
+    intro='Training 42·43·44, evaluation 2026123001. All public completed transitions kept. 32 estimation samples were evaluated on the same histories produced by the frozen DPTFull·ASTEROIDFull. The estimation samples were not used for control. This is the ground-truth error at the end of the first success episode and does not measure rollout performance.'
+    lines=['# E123 · per-task verification of success-reward usage','',intro,'',
+           'HiddenRoute 256×20×75 is y, DarkPoint 256×20×75 is the goal xy among 18 dimensions, Room10 20×40×100 is the goal xy, and Alchemy 1536×10×2 is the 9-dimensional code of 48 rules. The numbers are tasks×K×H per split. Room10 is a start-point shift on the existing coordinates, and Alchemy is an order shift. Since normalization and dimensions differ, absolute errors are not pooled across tasks.','',
+           '[Design](E123/registered.md) · [supplement](E123/extra.md) · [seeds and history sources](E123/probes.md) · [training amount and interim evaluation](E123/training.md) · [paired intervals](E123/paired.md) · [post-hoc cross-check](E123/cross.md) · [design review](../checks/E122-123-design.md)','',
+           'Masked is the condition with only the success reward set to 0. Δ is masked−original; the more positive, the smaller the error when the actual success reward was seen. Time shift cyclically shifts the reward sequence by one slot. CRPS is the empirical-distribution score of each coordinate, and lower is better. SD and mean error are the sample standard deviation and the absolute error of the sample mean. OldGaussian is the existing MLP output-layer reference.','']
+    titles='MAE|Masked|Δ|Time shift|CRPS|ΔCRPS|SD|Mean error|'
+    sub=['# Fixed-history diagnostic per source·training seed',intro,'The time points are just before the first success transition, right after the end of that episode, and 5 episodes later. The last is limited to the traceable group. The count is the number of histories, and the 32 samples are repeats on one history.','',
+         '|Task|Split|Estimator|Seed|Source|Time point|Count|'+titles,'|---|---|---|---|---|---|'+'---:|'*9]
+    train=['# Training trend with the same budget and fixed evaluation histories','For the three methods of the same task and seed, the shared initial weights and the same training-history hash were checked. Output dimensions and losses differ, and only the final model is judged. The original MAE and CRPS were checked every 500 updates. The means of success cases per history source were combined with equal weight. An evaluation set fixed in advance is used, and there is no early stopping or model selection.','',
+           '|Task|Seed|Estimator|Parameters|Training transitions|Updates|Loss|Seconds|ID MAE|ID CRPS|OOD MAE|OOD CRPS|','|---|---|---|'+'---:|'*9]
+    paired=['# Paired differences of the success-reward effect','Effect difference = (FM masked−original)−(comparison masked−original). Post-hoc 95% intervals (3000 draws) cross-resampling the 3 training seeds and worlds. Alchemy bundles the 48 rules and resamples in units of orders. Cells without success cases are left as not comparable, and the interval is a descriptive statistic of the remaining cells. Secondary tests not corrected for multiple comparisons.','',
+      '|Task|Split|Contrast|Δ difference|Interval|Per-seed difference (42,43,44)|','|---|---|---|---:|---|---|']
     winners=[]
     verdicts=[]
     for e,task in TASK.items():
@@ -167,7 +167,7 @@ def build():
                 vals=[combine([cell(e,s,m,sp,h,1,it) for h in SOURCES])[[0,4]] for sp in SPLITS]
                 train.append(f"|{task}|{s}|{m}|{info['n_params']}|{info['n_steps']}|{it}|{v['train/loss']:.6g}|{v['train/seconds']:.2f}|{fmt(np.concatenate(vals))}|")
         for sp in SPLITS:
-            lines+=['### '+task+' · '+sp,'','|추정기|성공 이력 수|'+titles,'|---|'+'---:|'*9]
+            lines+=['### '+task+' · '+sp,'','|Estimator|Success histories|'+titles,'|---|'+'---:|'*9]
             values={}
             for m in HEADS:
                 xs=cells(e,m,sp)
@@ -175,7 +175,7 @@ def build():
                 u=combine(xs)
                 values[m]=u
                 lines.append(f'|{m}|{sum(counts)}|{fmt(u)}|')
-                for phase,label in enumerate(('직전','직후','5회 뒤')):
+                for phase,label in enumerate(('just before','right after','5 episodes later')):
                     for (s,src),x in zip(product(SEEDS,SOURCES),cells(e,m,sp,phase)):
                         sub.append(f'|{task}|{sp}|{m}|{s}|{src}|{label}|{len(x)}|{fmt(combine([x]))}|')
             lines+=['']
@@ -191,23 +191,23 @@ def build():
                 ok &= diff[2]>0 and diff[0]<0 and min(by)>0
             if sp=='OOD':
                 if ok:winners.append(e)
-                status='성공 사례 부족' if min(counts)<10 else '후보' if ok else '조건 미충족'
+                status='too few success cases' if min(counts)<10 else 'candidate' if ok else 'condition not met'
                 verdicts.append(task+' '+status)
-    verdict='여러 과제 후보' if 81 in winners and len(winners)>=3 else '여러 과제 후보 기준 미충족'
-    lines[3:3]=['',f'**원판정 {verdict}** · '+', '.join(verdicts)+'.','',
-                 'HiddenRoute DPT 시드 43의 성공은 두 분할 모두 0이다. 표의 HiddenRoute는 측정 가능한 5개 셀의 기술 평균으로만 읽는다. 결측은 0점으로 바꾸지 않는다. 다른 표도 같은 시드·출처 셀에 균등 가중한다.']
-    lines+=['가림 및 시간 이동은 분포 밖일 수 있다. 위치·종료와 다른 단서는 남는다. 성공한 정책의 이력만 선택한 조건부 진단이다. W&B diagnostic에서 phase=1, OOD/DPTFull 및 OOD/ASTEROIDFull 아래의 mae, mask_delta, crps를 비교한다. train은 train/updates와 train/loss.']
+    verdict='multi-task candidate' if 81 in winners and len(winners)>=3 else 'multi-task candidate criterion not met'
+    lines[3:3]=['',f'**Original verdict {verdict}** · '+', '.join(verdicts)+'.','',
+                 'HiddenRoute DPT seed 43 has 0 successes on both splits. HiddenRoute in the tables is read only as the descriptive mean of the 5 measurable cells. Missing values are not replaced with a score of 0. The other tables also weight the same seed·source cells uniformly.']
+    lines+=['Masking and time shift can be out of distribution. Position·termination and other cues remain. This is a conditional diagnostic that selects only histories of policies that succeeded. In the W&B diagnostic, compare mae, mask_delta, crps under phase=1, OOD/DPTFull and OOD/ASTEROIDFull. For train, train/updates and train/loss.']
     for name,body in [('training',train),('probes',sub),('paired',paired)]:
         (D/(name+'.md')).write_text('\n'.join(body)+'\n')
     from reward_followup import main as followup
     followup()
-    lines.append('[사후 분석 · 첫 성공 전부터 5회 뒤까지 같은 이력 추적](E123/followup.md)')
+    lines.append('[Post-hoc analysis · tracking the same histories from before the first success to 5 episodes later](E123/followup.md)')
     files=list((ROOT/'models/E123').glob('s*/*'))+list(D.glob('cross_*.npz'))+[D/'extra.md',D/'posthoc.md',PLAN]
     files+=[REPO/'studies/families'/name for name in ('reward_transfer.py','reward_fit.py','reward_probe.py','reward_probe_report.py','reward_cross.py','reward_followup.py','prefix_run.py','prefix_world.py','prefix_model.py')]
     write(D/'sources.json',sha256={str(p.relative_to(REPO)):digest(p) for p in files})
     report('E123',lines,verdict,[path(e,s,m,sp) for e,s,m,sp in product(TASK,SEEDS,HEADS,SPLITS)],lambda:entries)
     draft = D/'draft.md'
-    text = draft.read_text().replace('E123, train을 선택', 'E123, job_type=diagnostic 또는 train을 선택')
+    text = draft.read_text().replace('E123, train,', 'E123, job_type=diagnostic or train,')
     for meta,_ in entries:
         text = text.replace(f"[{meta['name']}]", f"[{meta['name']} · {meta['job_type']}]", 1)
     draft.write_text(text)

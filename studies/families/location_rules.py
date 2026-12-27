@@ -55,7 +55,7 @@ def design(d,goals):
 def verdict(st):
     d=st['Hard']['OOD']
     x=[(d['FM8/Z/direction'],5),(d['FM8/Z/return_pct'],1)]
-    if any(a['hi']<gate for a,gate in x):v='미달'
-    elif all(a['mean']>=gate and min(a['lo'],*a['seeds'])>0 for a,gate in x):v='지지'
-    else:v='보류'
-    return v+' · Hard 통제 OOD FM8 추정기의 보상 위치 일치가 첫 방향과 복귀 보상을 함께 개선'
+    if any(a['hi']<gate for a,gate in x):v='below threshold'
+    elif all(a['mean']>=gate and min(a['lo'],*a['seeds'])>0 for a,gate in x):v='supported'
+    else:v='on hold'
+    return v+' · Reward-position matching of the Hard controlled OOD FM8 estimator improves both the first direction and the return reward'

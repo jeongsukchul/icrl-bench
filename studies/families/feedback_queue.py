@@ -26,12 +26,12 @@ def state(i,s):
 
 def tick():
     states={(i,s):state(i,s) for s in SEEDS for i in order+[112]}
-    lines=['# E102–112 · 추정값으로 수집과 증류',time.strftime('%F %T %Z'),'',
-        '|ID|과제|42|43|44|신규 평가 배열|보고서|','|---|---|---|---|---|---|---|']
+    lines=['# E102–112 · Collection and distillation with estimates',time.strftime('%F %T %Z'),'',
+        '|ID|Task|42|43|44|New evaluation arrays|Report|','|---|---|---|---|---|---|---|']
     for i,e in ENV.items():
         fs=[path(i,s,m,sp) for s in SEEDS for m in NEW for sp in SPLITS]
         counts=f'{sum(f.exists() for f in fs)}/{len(fs)}'
-        report=f'[완료](E{i}.md)' if (ROOT/f'reports/E{i}.md').exists() else '대기'
+        report=f'[complete](E{i}.md)' if (ROOT/f'reports/E{i}.md').exists() else 'waiting'
         lines.append(f'|E{i}|{TASKS[e][0]}|'+''.join(f'{states[i,s]}|' for s in SEEDS)+counts+'|'+report+'|')
     for (i,s),v in states.items():
         if v in ('running','failed'):

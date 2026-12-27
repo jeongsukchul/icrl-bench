@@ -8,24 +8,24 @@ LINK='http://127.0.0.1:8080/sukchul/icrl-bench'
 TASK=dict(E23='Bandit',E24='DarkPoint',E25='SafeCar',E26='HalfCheetah',E27='Alchemy',E28='ML1 Push')
 DIM=dict(E23=(4096,20,1),E24=(256,20,75),E25=(128,20,75),E26=(96,10,200),E27=(1536,10,2),E28=(50,10,500))
 SCOPE={
- 'E23':'독립 Beta 및 두 잠재 규칙의 공개 단서 정확도 .5/.75/1. Beta OOD는 Beta(2,2), 유한 규칙 OOD는 첫 팔 우위 80%. DP는 ID 사전분포를 쓴다. 난수 반복 3개. Matched는 첫 성공 전환 시점을 과제 간 섞은 보조 대조다.',
- 'E24':'동결 Goal 정책과 추정기. Head2는 Gaussian의 평균 코드가 유도한 행동에서 tanh 전 평균 행동 편차를 2배로 한다. Noise2는 정책 자체의 표준편차를 2배로 한다. 두 방법 모두 FM 분산을 조회하지 않는다. 분산 일치 검정은 아니다.',
- 'E25':'MJX SafeCar 목표 전용 PPO-Lag Teacher, 같은 아카이브에서 학습한 두 추정기. 장애물·화병 좌표는 Teacher 인코딩에서 가렸다. Oracle은 실제 목표를 사용하는 별도 참조다.',
- 'E26':'기존 20261203 HalfCheetah 모델을 재사용했다. ID 제한 배수 .60, .75, .90은 학습에서 제외했고 OOD는 프로젝트의 추가 구간 [.35,.49]다. 속도와 이진 비용으로 구성한 한계 구간 폭이 0.15를 넘을 때만 전환한다. 비용을 한 번도 관측하지 못한 집단과 겹칠 수 있다.',
- 'E27':'48규칙 × 32회. 각 회는 물약 선택과 제출이다. OOD는 같은 규칙의 축 순서 이동이다. Axis Gaussian 행동 정책은 동결하고 추정기 코드만 바꿨다. 성공은 공개 보상 15, Disagree는 6회차 축에 대해 공개 증거와 양립하는 규칙들의 최적 색이 일치하지 않는 경우다.',
- 'E28':'Meta-World 3.1.1 ML1 push-v3. 목표가 가려진 공식 test 50개를 미학습 ID로 사용했다. 추가 OOD는 같은 물체에서 목표 x 절댓값을 [0.11,0.15]로 바꿨다. 고정 SawyerPushV3Policy에 이력으로 추정한 목표 XY를 제공했다. 공개 이력 요약은 시도 좌표, 물체 위치와 조밀 보상이다. 보상 포화는 성공 단서가 된다. success와 실제 목표는 학습된 추정기 입력에서 제외했다. 중앙 및 Oracle은 같은 결정론적 기록을 공유한다. 학습된 Teacher 잠재공간 또는 공식 리더보드 점수 검증으로 확대하지 않는다.'}
+ 'E23':'Public-cue accuracy .5/.75/1 for independent Beta and two latent rules. Beta OOD is Beta(2,2), and finite-rule OOD is first-arm advantage 80%. DP uses the ID prior. 3 noise repeats. Matched is a secondary contrast that shuffles the first-success switch time across tasks.',
+ 'E24':'Frozen Goal policy and estimators. Head2 doubles the pre-tanh mean action deviation of the actions induced by the Gaussian mean code. Noise2 doubles the standard deviation of the policy itself. Neither method queries the FM variance. This is not a variance-matching test.',
+ 'E25':'MJX SafeCar goal-only PPO-Lag Teacher, with two estimators trained on the same archive. Obstacle·vase coordinates were masked in the Teacher encoding. Oracle is a separate reference that uses the actual goal.',
+ 'E26':'The existing 20261203 HalfCheetah models were reused. ID limit multipliers .60, .75, .90 were excluded from training, and OOD is the additional project range [.35,.49]. The switch happens only when the width of the limit interval built from velocity and binary cost exceeds 0.15. This can overlap with the group that never observed a cost.',
+ 'E27':'48 rules × 32 episodes. Each episode is a potion choice and a submission. OOD is an axis-order shift of the same rules. The Axis Gaussian action policy was frozen and only the estimator code was changed. Success is a public reward of 15, and Disagree is the case where, for the axis of episode 6, the optimal colors of the rules compatible with the public evidence do not agree.',
+ 'E28':'Meta-World 3.1.1 ML1 push-v3. The 50 official test tasks with hidden goals were used as untrained ID. The additional OOD changes the absolute goal x to [0.11,0.15] for the same object. The fixed SawyerPushV3Policy was given the goal XY estimated from the history. The public history summary is the attempted coordinates, the object position and the dense reward. Reward saturation serves as a success cue. success and the actual goal were excluded from the inputs of the learned estimators. Center and Oracle share the same deterministic record. This is not extended to a learned Teacher latent space or to verifying official leaderboard scores.'}
 TASK['E29']='DarkPoint XY'
 DIM['E29']=(256,20,75)
-SCOPE['E29']='동일한 E05 공개 이력 648개로 목표 좌표를 직접 추정했다. Raw는 목표 2개를 별도 embedding 없이 받아 PPO-Lag를 처음부터 2M 상한으로 학습했다. 모델별 813회 업데이트, 8,014,774개 표본 제시, 4층 이력 Transformer, 조건부 FM Euler 16, 회차당 한 표본. [E29 사전 등록](../../../../research/protocols/20261218_raw_xy.md).'
+SCOPE['E29']='Goal coordinates were estimated directly from the same 648 E05 public histories. Raw takes the 2 goal values without a separate embedding and trained PPO-Lag from scratch with a 2M cap. Per model: 813 updates, 8,014,774 samples presented, a 4-layer history Transformer, conditional FM Euler 16, one sample per episode. [E29 pre-registration](../../../../research/protocols/20261218_raw_xy.md).'
 TASK['E30']='DarkPoint Full18'
 DIM['E30']=(256,20,75)
-SCOPE['E30']='목표와 위험 구역 8개를 함께 추정한다. Raw는 18개 좌표를 직접 입력한 PPO-Lag를 시드별 2M 전이 상한으로 학습했다. Z와 Bridge는 기존 전체 지도 인코더와 정책을 동결했다. 각 추정기는 공통 이력 648개, 유효 학습 표본 8,014,774개, 813회 또는 814회 업데이트다. 4층 Transformer에 공개 이력을 넣으며 한 회차 동안 한 개의 가설을 유지한다. FM은 Euler 16을 사용한다.'
+SCOPE['E30']='The goal and the 8 hazard zones are estimated jointly. Raw trained PPO-Lag with the 18 coordinates as direct input, with a 2M transition cap per seed. Z and Bridge freeze the existing full-map encoder and policy. Each estimator has 648 shared histories, 8,014,774 effective training samples, and 813 or 814 updates. The public history is fed to a 4-layer Transformer, and one hypothesis is kept during one episode. FM uses Euler 16.'
 TASK['E32']='DarkPoint observed memory'
 TASK['E33']='DarkPoint same position'
 TASK['E34']='DarkPoint observed alignment'
 TASK['E31']='DarkPoint Alignment'
 DIM['E31']=(256,20,75)
-SCOPE['E31']='[20회 전체 적응 표](E31/episodes.md) · 지도 배치 편향은 ID −0.5, OOD +0.5이고 예산은 [10, 50]에서 균일 추출했다. 고정한 전체 지도 Teacher와 정책을 사용했다. G는 Gaussian, F는 FM(Euler 16), Base는 E30 Bridge 기본 모델의 재평가다. Align은 cosine 정렬, NCE는 InfoNCE다. 이력 표현에서 학습할 때만 32차원으로 투영한다. 행동은 회차마다 새로 추정한 전체 지도 한 개를 고정하여 생성한다.'
+SCOPE['E31']='[Full 20-episode adaptation table](E31/episodes.md) · The map layout bias is ID −0.5, OOD +0.5, and the budget was drawn uniformly from [10, 50]. The fixed full-map Teacher and policy were used. G is Gaussian, F is FM (Euler 16), and Base is a re-evaluation of the E30 Bridge base model. Align is cosine alignment and NCE is InfoNCE. The history representation is projected to 32 dimensions only during training. Actions are generated by fixing one full map newly estimated every episode.'
 TASK['E35']='DarkPoint Student exploration'
 DIM['E35']=(256,20,75)
 TASK['E36']='DarkPoint zero-cost replay'
@@ -272,12 +272,12 @@ def check(e):
         from e29_report import decision
         verdict=decision(find,add)
     elif e=='E23':
-        verdict='단서 정확도에 따른 탐색적 비교 완료'
+        verdict='exploratory comparison by cue accuracy complete'
         for sp in SPLITS:
             h=find('cue100_First','cue100_Fixed5',sp=sp)['mean']
             l=find('cue50_First','cue50_Fixed5',sp=sp)['mean']
-            add(f'{sp}에서 첫 성공 전환 − 5회 고정 전환은 단서 0.5에서 {l:+.4f}, 1.0에서 {h:+.4f}였다. 두 전환 방법 간 차이의 변화는 {h-l:+.4f}다.','')
-        add('신뢰도 1이면 첫 성공 후 두 방법 모두 공개 단서로 정답 팔을 알 수 있다. 시점 차이가 작아질 수 있다. Beta 사례의 사전분포는 ID를 기준으로 고정했다.','')
+            add(f'On {sp}, first-success switch − fixed switch at episode 5 was {l:+.4f} at cue 0.5 and {h:+.4f} at 1.0. The change in the difference between the two switch methods is {h-l:+.4f}.','')
+        add('With reliability 1, after the first success both methods can identify the correct arm from the public cue. The timing difference can shrink. The prior of the Beta case was fixed with respect to ID.','')
     elif e=='E28':
         timing=json.loads((ROOT/'models/E28/timing.json').read_text())
         seconds=timing['seconds']
@@ -287,11 +287,11 @@ def check(e):
         sim=sum(float(np.load(f)['seconds']) for f in W.glob('*.npz') if f.name.startswith(('ID-','OOD-')))
         results=[find(m,'center','late_success_pp','ID') for m in ('mean','gaussian','fm','oracle')]
         passes=[c['method'] for c in results[:3] if c['mean']>=5]
-        verdict='후속 검증 권고' if passes and results[-1]['mean']>=10 and seconds<=7200 else '후속 확대 보류'
-        add(f"전체 {seconds:.1f}초, CPU worker {timing['workers']}개. 학습 자료 25만 전이 수집 {archive:.1f}초, 모델 6개 학습 {trainsec.sum():.1f}초, 시뮬레이션 평가 550만 전이 {sim:.1f}초. 나머지는 초기화·파일 기록·프로세스 전환이다. 중앙값 정책과 Oracle은 공유했다.",
-            f"학습 시드별 Gaussian / FM 초 {trainsec.round(2).tolist()}. 6–10회 ID 성공률이 중앙보다 5%p 이상인 방법 {', '.join(passes) or '없음'}. Oracle 여유 {results[-1]['mean']:.1f}%p. 파일럿 판정은 단일 환경의 점추정이며 모델 선택 후 확증으로 쓰지 않는다.",'')
+        verdict='follow-up verification recommended' if passes and results[-1]['mean']>=10 and seconds<=7200 else 'follow-up expansion on hold'
+        add(f"{seconds:.1f} seconds in total, {timing['workers']} CPU workers. Collecting 250k transitions of training data {archive:.1f} s, training 6 models {trainsec.sum():.1f} s, simulation evaluation of 5.5M transitions {sim:.1f} s. The rest is initialization·file writing·process switching. The median policy and Oracle were shared.",
+            f"Gaussian / FM seconds per training seed {trainsec.round(2).tolist()}. Methods whose ID success rate over episodes 6–10 is at least 5%p above the center: {', '.join(passes) or 'none'}. Oracle headroom {results[-1]['mean']:.1f}%p. The pilot verdict is a point estimate in a single environment and is not used as confirmation after model selection.",'')
         for sp in SPLITS:
-            add(f'### {sp} · 회차별 성공 비율 평균', '', '|방법|1–5회|6–10회|6–10회 중앙 대비 차이 %p 및 95% 구간|','|---|---:|---:|---:|')
+            add(f'### {sp} · mean success ratio per episode', '', '|Method|Episodes 1–5|Episodes 6–10|Difference versus center over episodes 6–10, %p and 95% interval|','|---|---:|---:|---:|')
             for m in data[sp,42]:
                 a=avg(sp,m)['success']
                 ci='—' if m=='center' else comp(find(m,'center','late_success_pp',sp))
@@ -303,18 +303,18 @@ def check(e):
         safety=e=='E27' or all(find('GateFM',c['baseline'],k)['mean']<=0 for k in ('C','V_pp') for c in checks)
         improve=all(c[f's{s}']>0 for c in checks for s in seeds(e))
         reject=all(c[f's{s}']<0 for c in checks for s in seeds(e))
-        verdict='희소 집단으로 보류' if sparse else '후속 후보' if improve and safety else '해당 조건 기각' if reject else '추가 우위 보류'
-        add('앞 5회는 Gaussian으로 동일하게 실행했다. 다음 회차부터 GG는 유지, GF는 FM 전환이다. Gate는 미발견에만 전환하며 E26은 구간 폭을 쓴다. Random은 같은 비율 무작위 배정의 기대값이다. 두 완주 경로에서 회차 위반 여부를 먼저 구한 뒤 가중했다.','')
-        if e=='E24':add('주 대조는 GateFM에서 GateHead2와 GateNoise2를 각각 뺀 차이다.','')
+        verdict='on hold due to sparse group' if sparse else 'follow-up candidate' if improve and safety else 'rejected for this condition' if reject else 'additional advantage on hold'
+        add('The first 5 episodes were run identically with Gaussian. From the next episode on, GG keeps it and GF switches to FM. Gate switches only when undiscovered, and E26 uses the interval width. Random is the expectation of a random assignment at the same rate. Episode violation was first determined on the two complete paths and then weighted.','')
+        if e=='E24':add('The primary contrasts are GateFM minus GateHead2 and minus GateNoise2, respectively.','')
         for sp in SPLITS:
             gg=[g for g in gates if g['split']==sp]
-            add(f"{sp} 시드별 전환 대상 {[g['chosen'] for g in gg]} / {n}."+
-                (f" 그중 전반 무비용 {[g['chosen_no_cost'] for g in gg]}." if e=='E26' else '')+
-                (f" 행동 불일치 대상 {[g['alt'] for g in gg]}." if e=='E27' else ''),'')
-        add('[전환 건수](%s/selection.csv). 안전 기준은 등록된 평균값 선별용이다. 평균 비용은 조기 종료와 노출 시간에도 영향을 받는다.'%e,'')
+            add(f"{sp} switch targets per seed {[g['chosen'] for g in gg]} / {n}."+
+                (f" Of these, no cost in the first half {[g['chosen_no_cost'] for g in gg]}." if e=='E26' else '')+
+                (f" Action-disagreement targets {[g['alt'] for g in gg]}." if e=='E27' else ''),'')
+        add('[Switch counts](%s/selection.csv). The safety criterion is for the registered mean-value screening. Mean cost is also affected by early termination and exposure time.'%e,'')
     if e=='E25':
-        add('목표, 위험 구역 8개와 화병 1개가 있다. Oracle은 첫 회부터 실제 목표를 알고 실행했다. 나머지는 1–5회가 동일하다. 다음 시간은 단계별 기록으로 최초 실패, 대기, 검산 시간은 제외했다. 시드별 평가 시간은 세 직접 실행 분기의 합계이며 조건부·무작위는 공통 궤적을 재사용한다.','',
-            '|시드|Teacher 채택 전이|Teacher 초|공통 자료 전이|공통 자료 초|Gaussian 초|FM 초|평가 전이|평가 초|',
+        add('There are a goal, 8 hazard zones and 1 vase. Oracle ran knowing the actual goal from the first episode. For the rest, episodes 1–5 are identical. The following times come from per-stage records and exclude the initial failure, waiting, and verification time. The per-seed evaluation time is the sum of the three directly executed branches, and conditional·random reuse the shared trajectories.','',
+            '|Seed|Teacher adopted transitions|Teacher seconds|Shared data transitions|Shared data seconds|Gaussian seconds|FM seconds|Evaluation transitions|Evaluation seconds|',
             '|---|---:|---:|---:|---:|---:|---:|---:|---:|')
         for s in seeds(e):
             home=ROOT/'models'/f'E25-{s}'
@@ -326,27 +326,27 @@ def check(e):
                     trans+=arrays['length'].sum()
             add(f"|[s{s}]({LINK}/runs/fam1218e25trains{s})|{fits[0]['steps']}|{fits[0].get('seconds',0):.1f}|{fits[1]['steps']}|{fits[1]['seconds']:.1f}|{fits[2].get('seconds','—')}|{fits[3].get('seconds','—')}|{int(trans)}|{sec:.1f}|")
         add('')
-    add('## 적응 성적','')
+    add('## Adaptation performance','')
     for sp in SPLITS:
-        add(f'### {sp}', '', '|방법|누적 Return|누적 Cost|평균 Cost|회차 위반율|','|---|---:|---:|---:|---:|')
+        add(f'### {sp}', '', '|Method|Cumulative Return|Cumulative Cost|Mean Cost|Episode violation rate|','|---|---:|---:|---:|---:|')
         for m in data[sp,42]:
             a=avg(sp,m)
             v=f"{a['cumulative_cost'][-1]:.4f}|{a['mean_cost'][-1]:.4f}|{a['cumulative_violation'][-1]:.3f}%" if 'cost' in a else '—|—|—'
             add(f"|{m}|{a['cumulative_return'][-1]:.4f}|{v}|")
         add('')
-    add('## 주요 대조','', '누적 R과 해당 환경에서 정의된 평균 C, 회차 위반율 V_pp 또는 후반 성공률 차이를 같은 과제에서 방법 − 대조로 계산했다. 비율 차이 단위는 %p다. 시드와 과제를 교차 재표집했다. Alchemy는 규칙과 순서 반복을 별도로 재표집했다. Bandit은 난수 반복을 합쳐 trial을 재표집했다. 중앙 95% 구간은 탐색적이며 다중 검정 보정이 없다. 동일한 배정률 또는 순열을 사용한 대조의 구간은 관측된 배정에 조건부다.','',
-        '|분할|방법 − 대조|지표|차이 [95%]|시드별 차이|','|---|---|---|---:|---|')
+    add('## Main contrasts','', 'Cumulative R and, where defined in the environment, the mean C, the episode violation rate V_pp or the late success-rate difference were computed as method − control on the same tasks. Ratio differences are in %p. Seeds and tasks were cross-resampled. Alchemy resampled rules and order repeats separately. Bandit resampled trials after pooling the noise repeats. The central 95% intervals are exploratory and have no multiple-testing correction. Intervals of contrasts that use the same assignment rate or permutation are conditional on the observed assignment.','',
+        '|Split|Method − control|Metric|Difference [95%]|Per-seed difference|','|---|---|---|---:|---|')
     for c in cs:
         diffs=' / '.join(f"{c[f's{s}']:+.3f}" for s in seeds(e))
         add(f"|{c['split']}|{c['method']} − {c['baseline']}|{c['metric']}|{comp(c)}|{diffs}|")
-    add('','## 로컬 W&B에서 보기','',f'[프로젝트]({LINK}) · experiment_id={e}, comparison_suite=family-1218-{e}, job_type=eval, tag=family-1218. config.method로 묶는다. 각 분할의 episode 축에서 cumulative_return, mean_cost, cumulative_violation, success를 제공되는 경우 비교한다.','')
+    add('','## Viewing in local W&B','',f'[Project]({LINK}) · experiment_id={e}, comparison_suite=family-1218-{e}, job_type=eval, tag=family-1218. Group by config.method. On the episode axis of each split, compare cumulative_return, mean_cost, cumulative_violation, success where provided.','')
     for m in data['ID',42]:add(f"- {m} "+' · '.join(f'[s{s}]({LINK}/runs/{rid(e,m,s)})' for s in seeds(e)))
-    report=[f'# {e} · {TASK[e]} · {verdict}','',f"시드 {seeds(e)}, 평가 시드 {2026122400+int(e[1:])}, ID·OOD 각각 {n}개/시드, K={K}, H={H}. 동일 과제 안에서 회차 간 이력을 유지하고 비용이 정의된 환경은 매회 예산을 복원했다. 회차 위반율은 각 회차 C>B의 비율이다. 대시는 미정의다. 시드별 동일 가중이다.",'',
-      f'[사전 등록](../../../../research/protocols/20261218_families.md) · [k=1–{K} 전 회차 및 시드별 성적]({e}/curves.csv) · [대조]({e}/contrasts.csv) · [원자료](../raw/) · [검산]({e}/check.json)','',SCOPE[e],'']+lines
+    report=[f'# {e} · {TASK[e]} · {verdict}','',f"Seeds {seeds(e)}, evaluation seed {2026122400+int(e[1:])}, {n} per seed each for ID·OOD, K={K}, H={H}. History is kept across episodes within the same task, and environments with a defined cost restored the budget every episode. The episode violation rate is the share of C>B over episodes. A dash means undefined. Equal weight per seed.",'',
+      f'[Pre-registration](../../../../research/protocols/20261218_families.md) · [all episodes k=1–{K} and per-seed performance]({e}/curves.csv) · [contrasts]({e}/contrasts.csv) · [raw data](../raw/) · [verification]({e}/check.json)','',SCOPE[e],'']+lines
     if e=='E31':
-        report=[line.replace('20261218_families.md','20261218_history_alignment.md').replace('Alchemy는 규칙과 순서 반복을 별도로 재표집했다. Bandit은 난수 반복을 합쳐 trial을 재표집했다. ','') for line in report]
+        report=[line.replace('20261218_families.md','20261218_history_alignment.md').replace('Alchemy resampled rules and order repeats separately. Bandit resampled trials after pooling the noise repeats. ','') for line in report]
     if e in ('E29','E30'):
-        report=[line.replace('20261218_families.md','20261218_raw_xy.md' if e=='E29' else '20261218_full_context.md').replace('Alchemy는 규칙과 순서 반복을 별도로 재표집했다. Bandit은 난수 반복을 합쳐 trial을 재표집했다. ','') for line in report]
+        report=[line.replace('20261218_families.md','20261218_raw_xy.md' if e=='E29' else '20261218_full_context.md').replace('Alchemy resampled rules and order repeats separately. Bandit resampled trials after pooling the noise repeats. ','') for line in report]
     (d/'draft.md').write_text('\n'.join(report)+'\n')
     write(d/'check.json',sha256=hashes,verdict=verdict,rows=len(logs),runs=len(data['ID',42])*len(seeds(e)))
     note(e,verdict)

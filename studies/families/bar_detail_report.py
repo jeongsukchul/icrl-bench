@@ -3,20 +3,20 @@ from shape_publish import package,report
 
 def decision(r,coverage):
     if min(coverage.values())<96 or r['OOD/real']['lo']<=0:
-        return '보류 · 공통 실패 쌍 또는 실제 일치 효과 부족'
+        return 'on hold · too few common failure pairs or insufficient actual match effect'
     h=r['OOD/primary']
     if h['mean']>=5 and min(h['lo'],r['OOD/L5']['mean'],r['OOD/L7']['mean'],r['ID/primary']['mean'])>0:
-        return '지지 · 접촉 일치 이득에 세부 반응이 실용적으로 기여'
-    if h['hi']<5:return '기각 · 접촉 일치 이득 중 세부 반응의 5%p 기여'
-    return '보류 · 접촉 일치 이득의 세부 반응 기여 불확실'
+        return 'supported · detailed reactions contribute practically to the contact-match gain'
+    if h['hi']<5:return 'rejected · 5%p contribution of detailed reactions to the contact-match gain'
+    return 'on hold · contribution of detailed reactions to the contact-match gain uncertain'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 분할·관측 조건·첫 접촉 칸 순서다. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E320 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E320 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|78 / 79 / 80 / 81 / 82 / 83|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. The order is split, observation condition, first-contact cell. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E320 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E320 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|78 / 79 / 80 / 81 / 82 / 83|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     banks={};twins={};coverage={}
     for t in SPLITS:
@@ -65,7 +65,7 @@ def publish():
                 md['config'].update(comparison_suite='push_detail',comparison_variable='paired_response',training_budget='frozen E316',updates=0)
                 jobs.append((md,rec))
     assert len(data)==504
-    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p or _return cumulative difference|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027470320+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -102,10 +102,10 @@ def publish():
                 for c in (5,6,7):add(f'gain/{m}/{c}'+suffix,gain(m,c))
                 add(f'gain/{m}'+suffix,sum(gain(m,c) for c in (5,6,7))/3,True)
     verdict=decision(stats,coverage)
-    lines=['# E320 · 첫 접촉 일치 효과와 세부 반응','',verdict,'',desc,'',rules,
-        '[전 회차](E320/episodes.md) · [대응 대조](E320/contrasts.md)','',
-        f'교체 가능 기하쌍 {coverage}. real과 residual은 Real과 Random에서 학습·평가 위치 일치 효과, primary는 그 차이, L5와 L7은 양옆 각각의 차이. gain은 Real−Random, aligned는 각 위치에 맞춘 Fix의 평균 gain이다. 고정 6시드, 기하쌍 1만 회 재표집.',
-        *diagnostic,'',*table,'','W&B eval ID·OOD/조건/칸/cumulative_success 및 cumulative_return.']
+    lines=['# E320 · First-contact match effect and detailed reactions','',verdict,'',desc,'',rules,
+        '[All episodes](E320/episodes.md) · [Paired contrasts](E320/contrasts.md)','',
+        f'Swappable geometry pairs {coverage}. real and residual are the training/evaluation position-match effects under Real and Random, primary is their difference, L5 and L7 are the differences on each side. gain is Real−Random, aligned is the mean gain of Fix matched to each position. 6 fixed seeds, 10,000 resamples of geometry pairs.',
+        *diagnostic,'',*table,'','W&B eval ID·OOD/condition/cell/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')

@@ -84,9 +84,9 @@ def decompose(rows):
 def verdict(t):
     avg,lo,hi,by=[np.array(t[k]) for k in ('mean','lo','hi','by')]
     if lo[4]>0:
-        if lo[7]>0 and min(by[:,7])>0 and min(avg[8:10])>0:return '행동 변화 우선'
-        if hi[7]<0 and max(by[:,7])<0 and min(avg[10:])>0:return '실행 조건 변화 우선'
-    return '보류 · 행동과 실행 조건의 상대 기여 불확실'
+        if lo[7]>0 and min(by[:,7])>0 and min(avg[8:10])>0:return 'action change first'
+        if hi[7]<0 and max(by[:,7])<0 and min(avg[10:])>0:return 'execution-condition change first'
+    return 'on hold · relative contribution of action and execution condition uncertain'
 
 def run():
     guard()
@@ -116,16 +116,16 @@ def run():
     for j,t in enumerate(SP):
         np.testing.assert_allclose(stats[MAIN]['mean'][3*j],orig[t+'/'+MAIN+'/success_pp']['mean'])
     decision=verdict(stats[MAIN])
-    rules=PLAN.read_text().split('## 방법')[1].split('## 기준')[0].strip()
-    body=['# E311 · Push Bar 위치 이동과 행동 선택의 교차 진단','',decision,'',rules,'',
-          'E306 사후 탐색. 자료 시드가 아닌 128쌍을 대응 재표집한 95% 구간이며 학습 시드는 고정했다. [시드별 진단](E311/cells.md) · [원 주행 전 회차](E306/episodes.md).',
-          '|FMMode−DPT|평균 %p|95% 구간|52 / 53 / 54|','|---|---|---|---|']
+    rules=PLAN.read_text().split('## Method')[1].split('## Criteria')[0].strip()
+    body=['# E311 · Push Bar cross diagnostic of position shift and action selection','',decision,'',rules,'',
+          'E306 post hoc exploration. 95% intervals from paired resampling of the 128 pairs rather than data seeds, with training seeds fixed. [Per-seed diagnostics](E311/cells.md) · [All episodes of the original rollouts](E306/episodes.md).',
+          '|FMMode−DPT|Mean %p|95% interval|52 / 53 / 54|','|---|---|---|---|']
     t=stats[MAIN]
     for i,key in enumerate(NAMES):
         body.append(f"|{key}|{t['mean'][i]:+.3f}|[{t['lo'][i]:+.3f}, {t['hi'][i]:+.3f}]|"+' / '.join(f'{x[i]:+.3f}' for x in t['by'])+'|')
-    body+=['','모든 정책 [혼합 · 휴리스틱 포함], Truth [정답 참조]. 변화량 단위 %p.',
-           '|방법|전체 변화|행동 기여|실행 조건 기여|','|---|---|---|---|']
-    seedlines=['# E311 · 시드별 분해','',rules,'','|방법|시드|'+'|'.join(NAMES)+'|','|---'*(len(NAMES)+2)+'|']
+    body+=['','All policies [mixed · includes heuristic], Truth [ground-truth reference]. Changes are in %p.',
+           '|Method|Total change|Action contribution|Execution-condition contribution|','|---|---|---|---|']
+    seedlines=['# E311 · Per-seed decomposition','',rules,'','|Method|Seed|'+'|'.join(NAMES)+'|','|---'*(len(NAMES)+2)+'|']
     jobs=[]
     for label,t in stats.items():
         if label!=MAIN:body.append('|'+label+'|'+''.join(f'{v:+.3f}|' for v in t['mean'][4:7]))

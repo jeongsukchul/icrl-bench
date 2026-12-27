@@ -16,8 +16,8 @@ def build():
     check(174)
     checks=json.loads((out(169)/'check.json').read_text())['sha256']
     rng=np.random.default_rng(DESIGN[174][1])
-    lines=['|분할|방법|중단 기준 b|누적 Return|평균 Cost|회차 위반 %|활성 %|활성 위반 %|','|---|---|---|---|---|---|---|---|']
-    rows=['|분할|방법|b 하한|상한 혼합률|평균 위반 %|활성 %|활성 위반 %|목표 도달|','|---|---|---|---|---|---|---|---|']
+    lines=['|Split|Method|Stopping threshold b|Cumulative Return|Mean Cost|Episode violation %|Active %|Active violation %|','|---|---|---|---|---|---|---|---|']
+    rows=['|Split|Method|b lower|Upper mixing rate|Mean violation %|Active %|Active violation %|Target reached|','|---|---|---|---|---|---|---|---|']
     for sp in SPLITS:
         ref={}
         weights=np.r_[np.full((1,256),1/256),rng.multinomial(256,np.full(256,1/256),4000)/256]
@@ -51,7 +51,7 @@ def build():
             lo,hi,t=int(a[0]),int(b[0]),float(w[0])
             active=(1-t)*eligible[...,lo]+t*eligible[...,hi]
             rate=(active*d['cost']).mean()
-            rows.append(f'|{sp}|{m}|{lo}|{t:.5f}|{100*rate:.3f}|{100*active.mean():.2f}|{100*rate/active.mean():.2f}|{"예" if ok[0] else "미도달"}|')
+            rows.append(f'|{sp}|{m}|{lo}|{t:.5f}|{100*rate:.3f}|{100*active.mean():.2f}|{100*rate/active.mean():.2f}|{"yes" if ok[0] else "not reached"}|')
             for idx,s in enumerate(SEEDS):
                 stats={}
                 for cap,wt in [(lo,1-t),(hi,t)]:

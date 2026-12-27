@@ -84,7 +84,7 @@ def prepare():
     with np.load(D/'ID.npz') as a,np.load(D/'OOD.npz') as b:
         np.testing.assert_array_equal(a['q'][:,1:],b['q'][:,1:])
         np.testing.assert_array_equal(a['z'],b['z'])
-    log('훈련 384·평가 512세계, 6개 재현, 13칸 확인')
+    log('checked 384 training and 512 evaluation worlds, 6 reproductions, 13 cells')
 def launch(s,idx):
     # uuid and all device locks checked twice. Never target local GPU 3.
     assert idx in [0,2,4,7,1,5,6]
@@ -147,7 +147,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E306','E306')
-    log('결과 발행')
+    log('results published')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         assert not (D/'manifest.json').exists() and not any(f.exists() for f in paths())

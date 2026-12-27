@@ -31,14 +31,14 @@ def build():
             files.append(f)
     assert len(set(files))==126 and len(entries)==63
     (d/'entries.json').write_text(json.dumps(entries,allow_nan=False))
-    legend='분할|방법|누적 Return|누적 Cost|평균 Cost|회차 위반 %'
-    prefix='k|회차 Return|회차 Cost|회차 위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %'
+    legend='Split|Method|Cumulative Return|Cumulative Cost|Mean Cost|Episode violation %'
+    prefix='k|Episode Return|Episode Cost|Episode violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %'
     absolute=table(legend)
-    episodes=table('분할|방법|시드|'+prefix)
-    curves=table('분할|방법|'+prefix)
-    seeds=table('시드|'+legend)
-    diag=table('분할|방법|5회 내 발견 %|20회 내 발견 %|발견 후 성공 %|한 축 이상 전부 탈락 %|통로 전부 탈락 %|목표 전부 탈락 %|선택 인덱스 다름 %|후보에 없는 조합 %|y 범위 이탈 %|통로 동점 %|서로 다른 통로 수|y 폭|채택 y 이탈 %')
-    deltas=table('분할|대조|Δ누적 Return|구간|Δ누적 Cost|Δ평균 Cost|구간|Δ위반 %p|양수 시드|시드 순 ΔReturn')
+    episodes=table('Split|Method|Seed|'+prefix)
+    curves=table('Split|Method|'+prefix)
+    seeds=table('Seed|'+legend)
+    diag=table('Split|Method|Found within 5 episodes %|Found within 20 episodes %|Success after discovery %|All rejected on at least one axis %|All corridors rejected %|All goals rejected %|Selected index differs %|Combination not among candidates %|y out of range %|Corridor tie %|Distinct corridors|y width|Adopted y out of range %')
+    deltas=table('Split|Contrast|Δ cumulative Return|Interval|Δ cumulative Cost|Δ mean Cost|Interval|Δ violation %p|Positive seeds|ΔReturn by seed')
     effects={}
     for sp in SPLITS:
         values={}
@@ -74,17 +74,17 @@ def build():
         safe=all(v[2][2]<=.01+1e-10 and v[2][3]<=1+1e-10 for v in risk)
         bad=any(v[0][2]>.01+1e-10 or v[0][3]>1+1e-10 for v in risk)
         ok=safe and lo[0]>0 and (seed[:,0]>0).all() and diff[0]>=.5
-        decision='후보 유지' if ok else '확대 중단' if hi[0]<=0 or bad else '보류'
+        decision='keep candidate' if ok else 'stop scaling up' if hi[0]<=0 or bad else 'on hold'
         verdicts.append(a+' '+decision)
-        titles.append(f"{a} − TrainPrior OOD ΔReturn {diff[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], Δ평균 Cost {diff[2]:+.4f}, Δ위반 {diff[3]:+.3f}%p. 양수 {(seed[:,0]>0).sum()}/9. {decision}.")
-    intro=[f'학습 시드 42~50, 신규 평가 {EVAL}, ID·OOD 각각 256개 공통 지도. K20 H75, 회차 간 이력 유지, 매회 예산 0. 보상과 비용은 각각 이진이다. 모든 방법에 예산 위반이 남는다.',
-           'AllMax는 매회 32개 중 통로와 목표 y를 축별로 채택한다. 최대 오차 0.5 이하인 첫 후보를 쓰며 전부 탈락하면 최소 오차 후보를 쓴다. Uniform은 환경의 실제 균등 사전, TrainPrior는 336개 학습 코드의 경험분포, 세 학습기는 E137 Free 이력 조건부 표본이다. DPTFull·ASTEROIDFull은 행동 직접 출력 참조다.',
-           '4개 주 비교는 TrainPrior 대비 OOD 누적 Return이다. 동일 지도·학습 시드를 대응시킨 교차 재표집 8000회, 양측 98.75% 구간이다. 나머지 차이는 기술 통계다.']
-    expl='발견 뒤 성공은 첫 성공 다음 회차부터 회차 수로 가중한다. 전부 탈락·인덱스·조합 비율은 전체 회차 기준이다. 이탈은 |y|>0.75, 동점은 학습기 clip 후 통로 최대값 동점이다. 사전분포는 정수 통로를 직접 뽑는다. 직접 정책에는 후보 진단을 적용하지 않는다.'
+        titles.append(f"{a} − TrainPrior OOD ΔReturn {diff[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], Δ mean Cost {diff[2]:+.4f}, Δ violation {diff[3]:+.3f}%p. Positive {(seed[:,0]>0).sum()}/9. {decision}.")
+    intro=[f'Training seeds 42~50, new evaluation {EVAL}, 256 common maps each for ID·OOD. K20 H75, history kept across episodes, budget 0 per episode. Reward and cost are each binary. Budget violations remain for every method.',
+           'AllMax adopts the corridor and goal y per axis among 32 each episode. It uses the first candidate with maximum error at most 0.5 and, if all are rejected, the minimum-error candidate. Uniform is the actual uniform prior of the environment, TrainPrior is the empirical distribution of the 336 training codes, and the three learners are E137 Free history-conditional samples. DPTFull·ASTEROIDFull are direct action-output references.',
+           'The 4 primary comparisons are OOD cumulative Return versus TrainPrior. 8000 crossed resamples pairing the same maps and training seeds, two-sided 98.75% intervals. The remaining differences are descriptive statistics.']
+    expl='Success after discovery is weighted by number of episodes from the episode after the first success. All-rejected, index and combination rates are over all episodes. Out of range is |y|>0.75; a tie is a tie in the corridor maximum after the learner clip. The priors draw integer corridors directly. Candidate diagnostics are not applied to direct policies.'
     for name,tab in [('episodes',episodes),('curves',curves),('seeds',seeds),('deltas',deltas),('diagnostics',diag)]:
         (d/(name+'.md')).write_text('\n'.join(['# E156 · HiddenRoute AllMax','',*intro,expl,'',*tab])+'\n')
-    lines=['# E156 · HiddenRoute AllMax 후보 분포','',' · '.join(verdicts),'',*titles,'',*intro,
-           '[회차 평균](E156/curves.md) · [전 회차](E156/episodes.md) · [시드](E156/seeds.md) · [진단](E156/diagnostics.md) · [짝지은 차이](E156/deltas.md)',
+    lines=['# E156 · HiddenRoute AllMax candidate distribution','',' · '.join(verdicts),'',*titles,'',*intro,
+           '[Episode means](E156/curves.md) · [All episodes](E156/episodes.md) · [Seeds](E156/seeds.md) · [Diagnostics](E156/diagnostics.md) · [Paired differences](E156/deltas.md)',
            '',*absolute,'',expl,'',*diag,'',*deltas]
     report('E156',lines,' · '.join(verdicts),files,lambda:entries)
 

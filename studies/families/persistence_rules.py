@@ -27,8 +27,8 @@ def measures(r):
 def verdict(stats):
     q=stats['Hard']['OOD']
     metrics=[q[p+'ASTEROID-FM8/'+k] for p in DONORS for k in ('window','streak')]
-    v='보류'
+    v='on hold'
     if all(min(q[p+'counts'])>=30 and q[p+'goals']>=20 for p in DONORS) and all(metrics):
-        if all(t['mean']>=4 and min(t['lo'],*t['seeds'])>0 for t in metrics):v='지지'
-        elif any(t['hi']<4 for t in metrics):v='기각'
-    return v+' · Hard OOD 두 수집자 모두에서 ASTEROID가 FM8보다 32단계 보상과 첫 이탈 전 연속 보상이 각각 4 이상 크다는 가설'
+        if all(t['mean']>=4 and min(t['lo'],*t['seeds'])>0 for t in metrics):v='supported'
+        elif any(t['hi']<4 for t in metrics):v='rejected'
+    return v+' · hypothesis that on Hard OOD, for both collectors, ASTEROID exceeds FM8 by at least 4 each in the 32-step reward and the consecutive reward before the first exit'

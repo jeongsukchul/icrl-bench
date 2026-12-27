@@ -167,13 +167,13 @@ def aggregate(rows):
 def decide(t):
     def call(key):
         o=t['OOD'][key]
-        if t['OOD']['strict' if key=='gain' else 'strict_null']['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD']['strict' if key=='gain' else 'strict_null']['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return 'supported'
+        return 'on hold'
     x=call('gain')
-    y=call('null_gain') if x=='지지' else '검정 미진입'
-    return f'같은 상태·색 외의 과거 반응 가치 {x} · 추가 무변화 반응 가치 {y}'
+    y=call('null_gain') if x=='supported' else 'test not entered'
+    return f'value of past reactions beyond the same state and color {x} · value of additional no-change reactions {y}'
 
 def publish(rows):
     t=aggregate(rows)
@@ -182,15 +182,15 @@ def publish(rows):
         for key,col in zip(KEYS,np.concatenate([rows[sp,j] for j in range(N//BATCH)]).T):
             assert abs(t[sp][key]['mean']-float(sum(col)/N))<1e-10
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E382 · Alchemy 셋째 재고와 오래된 간접 반응 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 4,096개 대응 재표집 1만 회. [전체 추출](E382/cells.md). 제한 점수 차이는 gain Full−Exact, null_gain Full−Changed, exact_gain Exact−Recent, changed_gain Changed−Exact, all_gain Full−Recent이다. strict는 최선 행동 집합이 겹치지 않는 비율, loss와 ties는 실제 점수 하락과 동점 비율이다. _null은 Full−Changed, 나머지는 Full−Exact다. versions는 남은 가설 수다.', '',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E382 · Third inventory and older indirect reactions in Alchemy · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 4,096 per split. [All draws](E382/cells.md). Restricted score differences: gain Full−Exact, null_gain Full−Changed, exact_gain Exact−Recent, changed_gain Changed−Exact, all_gain Full−Recent. strict is the fraction where the best action sets do not overlap; loss and ties are the fractions with an actual score drop and with ties. _null refers to Full−Changed, the rest to Full−Exact. versions is the number of remaining hypotheses.', '',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
-            lines.append(f"|{sp}|[휴리스틱] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E382 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+            lines.append(f"|{sp}|[heuristic] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
+    cells=['# E382 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -217,7 +217,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E382-*.npz'))==set(dst(*j) for j in JOBS)
@@ -226,11 +226,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E382','E382')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

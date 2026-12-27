@@ -101,7 +101,7 @@ def aggregate(rows):
         for flag,key in [(1,'six_gap'),(0,'other_gap')]:
             vals=x[x[:,-1]==flag,4]
             if not len(vals):
-                raise ValueError('빈 집단으로 분류 판정 보류')
+                raise ValueError('classification verdict on hold because of an empty class')
             draw.append(rng.choice(vals,(10000,len(vals))).mean(1))
             put(key,vals.mean(),draw[-1])
         put('excess',t['six_gap']['mean']-t['other_gap']['mean'],draw[0]-draw[1])
@@ -109,27 +109,27 @@ def aggregate(rows):
 def decide(t):
     a,i=t['OOD'],t['ID']
     x,z=a['six_gap'],a['excess']
-    if any(not 16<=v['six']['mean']*G<=G-16 for v in t.values()):call='표본 부족 보류'
-    elif x['hi']<.5 or z['hi']<=0:call='실용 크기 미달'
-    elif x['mean']>=.5 and min(x['lo'],z['lo'],i['six_gap']['mean'])>0:call='지지'
-    else:call='보류'
+    if any(not 16<=v['six']['mean']*G<=G-16 for v in t.values()):call='insufficient samples, on hold'
+    elif x['hi']<.5 or z['hi']<=0:call='practical size below threshold'
+    elif x['mean']>=.5 and min(x['lo'],z['lo'],i['six_gap']['mean'])>0:call='supported'
+    else:call='on hold'
     g=a['gini_gain']
-    if g['hi']<.5:info='실용 크기 미달'
-    elif g['mean']>=.5 and min(g['lo'],i['gini_gain']['mean'])>0:info='지지'
-    else:info='보류'
-    return '여섯 색 공개 분류 '+call+' · 후보 수 감소 동점 처리 '+info
+    if g['hi']<.5:info='practical size below threshold'
+    elif g['mean']>=.5 and min(g['lo'],i['gini_gain']['mean'])>0:info='supported'
+    else:info='on hold'
+    return 'six-color public classification '+call+' · candidate-count-reducing tie-breaking '+info
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E359 · Alchemy 물약 색과 정보에 따른 동점 처리 · 오프라인 진단','',dec,'',
-           'gap은 Bayes−Uniform, gini_gain은 Gini−Uniform, tie_loss는 Best−Uniform, rank_loss는 Bayes−Best, first_tv는 첫 행동 TV, six는 여섯 색 재고 비율이다. six_gap과 other_gap은 집단별 gap, excess는 둘의 차이다. 분할별 128묶음 재표집 1만 회. [모든 재고](E359/cells.md)','',
-           rules,'','|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E359 · Tie-breaking by potion color and information in Alchemy · offline diagnostic','',dec,'',
+           'gap is Bayes−Uniform, gini_gain is Gini−Uniform, tie_loss is Best−Uniform, rank_loss is Bayes−Best, first_tv is the first-action TV, six is the fraction of six-color inventories. six_gap and other_gap are the per-class gap, excess is their difference. 10,000 resamples of 128 groups per split. [All inventories](E359/cells.md)','',
+           rules,'','|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    long=['# E359 · 묶음별 값','',rules,'','|분할|묶음|생성 시드|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
+    long=['# E359 · Per-group values','',rules,'','|Split|Group|Generation seed|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
     for sp,i in JOBS:
         with np.load(dst(sp,i)) as f:seed=int(f['source'])
         long.append(f'|{sp}|{i}|{seed}|'+''.join(f'{x:.6f}|' for x in rows[sp,i]))
@@ -179,7 +179,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E359-*.npz'))==set(dst(*j) for j in JOBS)
@@ -190,7 +190,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E359','E359')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

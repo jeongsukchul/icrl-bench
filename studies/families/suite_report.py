@@ -20,7 +20,7 @@ from length_finish import pending, publish
 from shape_publish import package, report
 
 TRIO='cumulative_return mean_cost cumulative_violation'
-COL='누적 Return|평균 Cost|회차 위반 %'
+COL='Cumulative Return|Mean Cost|Episode violation %'
 WORLD=('world','starts','keys','slip','source','pots','stones','budget')
 
 
@@ -121,11 +121,11 @@ def build(i):
     safe=e in (178,179)
     assert models(i)==json.loads((root/'weights.json').read_text())
     weights=np.stack([np.bincount(row,minlength=n) for row in np.random.default_rng(cfg['eval_seed']).integers(0,n,(4000,n))]).astype(float)
-    per=table('분할|수집|후속|시드|'+COL+'|분기 수|다음 성공 %|다음 Cost|다음 위반 %|다음 Return')
-    episodes=table('분할|수집|후속|회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 위반 %|성공 %|발견 %')
-    summary=table('분할|수집|후속|'+COL+'|발견 %|분기 수|후속 회차 수|후속 성공 %|후속 Cost|후속 위반 %|후속 Return|다음 성공 %|다음 Cost|다음 위반 %|다음 Return')
-    effects=table(f'분할|대조|교집합 수 {runs}|ΔΔ 성공 %p|ΔΔ Cost|ΔΔ 위반 %p|과제 95% 구간|시드별 %p|무효 재표집 수')
-    pairs=table('분할|수집|후속 비교|Δ 누적 Return|Δ 평균 Cost|Δ 위반 %p|시드별 ΔR|과제 95% 구간|Δ 다음 성공 %p|Δ 다음 Cost|Δ 다음 위반 %p|Δ 다음 Return')
+    per=table('Split|Collection|Follow-up|Seed|'+COL+'|Branches|Next success %|Next Cost|Next violation %|Next Return')
+    episodes=table('Split|Collection|Follow-up|Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation %|Success %|Discovery %')
+    summary=table('Split|Collection|Follow-up|'+COL+'|Discovery %|Branches|Follow-up episodes|Follow-up success %|Follow-up Cost|Follow-up violation %|Follow-up Return|Next success %|Next Cost|Next violation %|Next Return')
+    effects=table(f'Split|Contrast|Intersection count {runs}|ΔΔ Success %p|ΔΔ Cost|ΔΔ Violation %p|Task 95% interval|Per seed %p|Invalid resamples')
+    pairs=table('Split|Collection|Follow-up comparison|Δ Cumulative Return|Δ Mean Cost|Δ Violation %p|Per-seed ΔR|Task 95% interval|Δ Next success %p|Δ Next Cost|Δ Next violation %p|Δ Next Return')
     meta=[];paths=[];anchors={};matrices=[];results={}
     data={}
     for d,m,s in spec.cases(i):
@@ -153,8 +153,8 @@ def build(i):
             follow=avg(first,(0,1))
             summary.append(line([sp,d,m,*fmt(v,TRIO+' discovered'),count,len(later),*fields(avg(later)),*fields(follow)]))
             display[d,m]=[fmt(v,TRIO),fields(follow[:3]),fields(avg(later)[:3])]
-        for index,title in enumerate(('전체 누적 Return / 평균 Cost / 회차 위반율','다음 회차 성공률 / Cost / 위반율','후속 전체 성공률 / Cost / 위반율')):
-            matrices+=['## '+sp+' · '+title,'']+table('수집 → 후속|'+'|'.join(METHODS))
+        for index,title in enumerate(('Overall cumulative Return / mean Cost / episode violation rate','Next-episode success rate / Cost / violation rate','Overall follow-up success rate / Cost / violation rate')):
+            matrices+=['## '+sp+' · '+title,'']+table('Collection → follow-up|'+'|'.join(METHODS))
             for d in METHODS:
                 matrices.append(line([d]+[' / '.join(display[d,m][index]) for m in METHODS]))
             matrices.append('')
@@ -165,7 +165,7 @@ def build(i):
             pairs.append(line([sp,d,m+'−'+b,*fields(delta.mean((0,1))),', '.join(fields(delta[...,0].mean(1))),
                                describe(sims),*fields(avg(nxt[d,m]-nxt[d,b],(0,1)))]))
         if i==226:
-            matrices += ['## '+sp+' · E226−E223 동일 지도 대각 비교 (비용·예산 없음)','']+table('방법|누적 Return|기존|차이|시드별 차이|과제 95% 구간')
+            matrices += ['## '+sp+' · E226−E223 same-map diagonal comparison (no cost or budget)','']+table('Method|Cumulative Return|Existing|Difference|Per-seed difference|Task 95% interval')
             for m in METHODS:
                 old=[]
                 for seed in spec.seeds(i):
@@ -187,13 +187,13 @@ def build(i):
         results[sp]=res
     verdict=rule(results,safe)
     info=[f'# E{i} · {label(i)}','',verdict,'',
-          '**[혼합 · 휴리스틱 포함]** [휴리스틱] 최초 성공 회차가 끝나면 행의 수집 정책에서 열의 후속 정책으로 전환한다. '+spec.expert(i),
-          '',f'E{e} 모델 동결, 추가 학습 0. 학습 시드 {runs}, 평가 {cfg["eval_seed"]}, ID와 OOD 각 {n}과제, K{k} H{h}. 회차 간 전 이력 유지. '+('매회 예산 복원.' if safe else '비용과 위반 예산 없음.'),
-          '', '전체 집계에 미발견도 포함한다. 후속 집계는 K−1회까지 발견한 과제에 한정한다. 다음 회차는 분기당 1회, 후속 전체는 남은 회차 수로 가중한다. 분기 수는 세 시드 합계다. —는 정의되지 않거나 표본이 없는 값이다.',
-          '', '주대조는 후속 ASTEROID(A)−FM의 다음 성공률 격차를 A 수집과 다른 다섯 수집자 사이에서 비교한다. 두 수집자가 모두 발견한 과제만 짝짓고 시드와 수집자에 균등 가중한다. 양수면 A 수집에서 A의 상대 성적이 높다. 교집합에 시드별 0건 또는 쌍별 합계 30건 미만이 있으면 해당 비교는 보류한다. 시드별 0건은 균등 평균을 계산하지 않는다. 중립 4종은 A와 FM을 제외한 수집자다.',
-          '', spec.NOTES.get(i,'개발 지도 재사용.')+' 시점과 경로, 수집 분포와 정답 추가 감독이 다르다. 과제 95% 구간은 대응 과제 4천 회 재표집이며 시드 변동과 다중 비교를 반영하지 않는다.',
-          '',f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [대응 대조](E{i}/contrasts.md) · [상호작용](E{i}/interactions.md) · [전체 수치](E{i}/summary.md)',
-          '', 'W&B에서 config.donor 필터와 config.recipient 그룹을 사용한다. 분할별 episode, cumulative_return 및 비용이 있으면 mean_cost, cumulative_violation을 비교한다.','']
+          '**[mixed · includes heuristic]** [heuristic] When the first successful episode ends, switch from the row collection policy to the column follow-up policy. '+spec.expert(i),
+          '',f'E{e} models frozen, 0 additional training. Training seeds {runs}, evaluation {cfg["eval_seed"]}, ID and OOD each {n} tasks, K{k} H{h}. Full history retained across episodes. '+('Budget restored every episode.' if safe else 'No cost or violation budget.'),
+          '', 'Overall aggregates include undiscovered tasks. Follow-up aggregates are limited to tasks discovered by episode K−1. The next episode counts once per branch; the overall follow-up is weighted by the number of remaining episodes. The branch count is the total over three seeds. — is a value that is undefined or has no samples.',
+          '', 'The primary contrast compares the next-success-rate gap of follow-up ASTEROID(A)−FM between A collection and the other five collectors. Only tasks discovered by both collectors are paired, with equal weight over seeds and collectors. A positive value means A scores relatively higher under A collection. If the intersection has 0 cases for a seed or fewer than 30 cases in total for a pair, that comparison is put on hold. With 0 cases for a seed the uniform mean is not computed. The four neutral ones are the collectors other than A and FM.',
+          '', spec.NOTES.get(i,'Development maps reused.')+' Time point and path, collection distribution and additional ground-truth supervision differ. The task 95% interval uses 4,000 paired-task resamples and does not reflect seed variation or multiple comparisons.',
+          '',f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [Paired contrasts](E{i}/contrasts.md) · [Interactions](E{i}/interactions.md) · [All numbers](E{i}/summary.md)',
+          '', 'In W&B, use the config.donor filter and config.recipient groups. Compare per-split episode, cumulative_return and, where costs exist, mean_cost and cumulative_violation.','']
     for name,arr in [('episodes',episodes),('seeds',per),('contrasts',pairs),('interactions',effects),('summary',summary)]:
         (root/(name+'.md')).write_text('\n'.join(arr)+'\n')
     (root/'entries.json').write_text(json.dumps(meta,allow_nan=False))
@@ -205,7 +205,7 @@ def finish(i):
     from finalize import finalize
     entries=build(i)
     path=out(i)
-    text='Read only. No commands. Critique the interpretation, safety and registered controls in Korean.\n'
+    text='Read only. No commands. Critique the interpretation, safety and registered controls in English.\n'
     text+=spec.plan(i).read_text()+'\n'+(path/'draft.md').read_text()[:7700]
     try:
         r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],

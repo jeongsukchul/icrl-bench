@@ -76,7 +76,7 @@ def prepare():
         with ProcessPoolExecutor(12,initializer=setup) as pool:
             for name,h in pool.map(collect,[(t,i) for t,n in SIZES.items() for i in range(n)]):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'물리 분기표 {len(hashes)}/512')
+                if len(hashes)%64==0:log(f'physics branch table {len(hashes)}/512')
         write(D/'bank.json',**hashes)
     hashes=read(D/'bank.json')
     assert len(hashes)==512
@@ -113,7 +113,7 @@ def prepare():
         np.testing.assert_array_equal(a['z'],b['z'])
         assert np.all(a['q'][:,0]*b['q'][:,0]>0)
         assert np.max(abs(a['q'][:,0]))<=.075<=np.min(abs(b['q'][:,0]))
-    log('512개 평가 세계와 양 분할 처음·끝 재현 검산')
+    log('verified 512 evaluation worlds and first/last reproduction on both splits')
 def assemble(fit):
     target=TRAIN if fit else INPUT
     data=dict(grid=GRID/.162,methods=METHODS,manifest=digest(D/'manifest.json'))
@@ -185,12 +185,12 @@ def run(s,fit):
         tmp.replace(f)
     with np.load(f) as b:
         assert b['signature']==h and b['seed']==s
-        log(f"s{s} {b['name']} {b['uuid']} {payload.name} 완료")
+        log(f"s{s} {b['name']} {b['uuid']} {payload.name} complete")
 def dispatch(fit):
     assemble(fit)
     target=fitfile if fit else dst
     if any(not target(s).exists() for s in SEEDS[3:]):upload(TRAIN if fit else INPUT)
-    log(f'{"학습" if fit else "평가"} V100 84~86, A6000 87~89')
+    log(f'{"training" if fit else "evaluation"} V100 84~86, A6000 87~89')
     with ThreadPoolExecutor(6) as pool:list(pool.map(lambda s:run(s,fit),SEEDS))
 def pipeline():
     verify()
@@ -211,7 +211,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E319','E319')
-    log('결과 발행')
+    log('results published')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         D.mkdir(exist_ok=True)

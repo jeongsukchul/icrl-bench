@@ -135,7 +135,7 @@ def collect(s):
 def analyze():
     stats={}
     values={s:{} for s in SS}
-    table=['|분할|자료 시드|'+ '|'.join(ARMS)+'|상충 묶음|','|---'*10+'|']
+    table=['|Split|Data seed|'+ '|'.join(ARMS)+'|Conflicting bundles|','|---'*10+'|']
     for k,sp in enumerate(SP):
         chunks=[]
         count=0
@@ -172,17 +172,17 @@ def analyze():
     o=stats['OOD']
     ok=(o['delta'][2]>=5 and min(o['ci'][0][:4])>0 and stats['ID']['delta'][2]>=0
         and all(row['OOD/full_minus_bounded_pp']>0 for row in values.values()) and o['heterogeneous']>=48)
-    verdict='잔여 영역의 가치 후보' if ok else '미달 · 지지집합 제한 정규 대비 실용 크기 미달' if o['ci'][1][2]<5 else '보류 · 잔여 영역의 가치 기준 미충족'
+    verdict='residual-region value candidate' if ok else 'below threshold · below practical size versus the support-restricted normal' if o['ci'][1][2]<5 else 'on hold · residual-region value criterion not met'
     return stats,verdict,table,values
 def run():
     guard()
     for s in SS:
         collect(s)
     stats,verdict,table,values=analyze()
-    rules=AMEND.read_text()+'\n[초기 등록과 오류 기록](E307/attempt1/registered.md)\n\n'+PLAN.read_text().split('## 방법')[1].split('## 기준')[0].strip()
-    lines=['# E307 · Reacher2 첫 목표 면적 진단','',verdict,'',rules,'',
-           '경로 묶음 96개 대응 재표집 1만 회. 평균은 %, Full 대비 차이는 Full에서 각 참조를 뺀 %p와 95% 구간. [시드별 진단](E307/cells.md).',
-           '|분할|Full|Full−Prior|Full−Normal|Full−Bounded|Full−Mean|Full−Disk|Full−Union|상충 묶음|','|---'*9+'|']
+    rules=AMEND.read_text()+'\n[Initial registration and error record](E307/attempt1/registered.md)\n\n'+PLAN.read_text().split('## Method')[1].split('## Criteria')[0].strip()
+    lines=['# E307 · Reacher2 first-goal area diagnostic','',verdict,'',rules,'',
+           '10,000 paired resamples of the 96 path bundles. Means are in %, and differences versus Full are Full minus each reference in %p with 95% intervals. [Per-seed diagnostic](E307/cells.md).',
+           '|Split|Full|Full−Prior|Full−Normal|Full−Bounded|Full−Mean|Full−Disk|Full−Union|Conflicting bundles|','|---'*9+'|']
     for sp,d in stats.items():
         lines.append(f"|{sp}|{d['mean'][0]:.3f}|"+''.join(f"{a:+.3f} [{b:+.3f}, {c:+.3f}]|" for a,b,c in zip(d['delta'],*d['ci']))+str(d['heterogeneous'])+'/96|')
     jobs=[]
@@ -194,7 +194,7 @@ def run():
     files.extend(ROOT/'raw'/f'E307-pilot-{s}.json' for s in SS)
     guard()
     if not (D/'check.json').exists():
-        (D/'cells.md').write_text('\n'.join(['# E307 · 조건부 도달률 (%)',rules,*table])+'\n')
+        (D/'cells.md').write_text('\n'.join(['# E307 · conditional reach rate (%)',rules,*table])+'\n')
         write(D/'statistics.json',**stats)
         (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
         report('E307',lines,verdict,files,lambda:jobs)

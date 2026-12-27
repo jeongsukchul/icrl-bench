@@ -71,5 +71,5 @@ def evaluate(load,curves,contrast,extra):
         passed=all(d['delta']>margin and d['low']>0 and min(d[k] for k in ['s42','s43','s44'])>0
                    for d,margin in [(act,.001),(ret,.5)]) and id_r['delta']>=0
         null=all(d['low']>=-margin and d['high']<=margin for d,margin in [(act,.001),(ret,.5)])
-        verdict[tag]='지지' if passed else '기각' if null else '보류'
+        verdict[tag]='supported' if passed else 'rejected' if null else 'on hold'
     return verdict

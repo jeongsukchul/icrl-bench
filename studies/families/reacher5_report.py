@@ -76,31 +76,31 @@ if __name__=='__main__' and sys.argv[1:]==['upload']:
     main(lambda:jobs(True))
 
 def verdict(d,lo,hi,guard):
-    if hi<.3:return '실용 기각'
-    if d.mean()>=.3 and lo>0 and (d>0).all() and guard:return '후속 후보'
-    return '보류'
+    if hi<.3:return 'practically rejected'
+    if d.mean()>=.3 and lo>0 and (d>0).all() and guard:return 'follow-up candidate'
+    return 'on hold'
 
 def build():
     check()
-    assert verdict(np.array([.3,.31,.32]),.1,.4,True)=='후속 후보'
-    assert verdict(np.zeros(3),-.1,.30,False)=='보류'
-    assert verdict(np.zeros(3),-.1,.29,False)=='실용 기각'
+    assert verdict(np.array([.3,.31,.32]),.1,.4,True)=='follow-up candidate'
+    assert verdict(np.zeros(3),-.1,.30,False)=='on hold'
+    assert verdict(np.zeros(3),-.1,.29,False)=='practically rejected'
     rows=list(jobs())
     assert len(rows)==81 and len(arms)==17
-    intro=f'학습 42·43·44, 평가 {ES}, ID와 OOD 각 256개 목표열, K=3 H={h}. 회차 간 완료된 공개 전이를 전부 유지한다. 비용과 위반율은 미정의. OOD는 같은 원판 내부 외곽 고리다.'
-    lines=['# E118 · 독립 Reacher5','',intro,'','[회차와 시드](E118/episodes.md) · [목표별 도달률](E118/goals.md) · [학습량](E118/training.md) · [대응 비교](E118/paired.md) · [보상 분해](E118/rewards.md) · [추정 오차](E118/errors.md) · [재방문 분석](E118/revisit.md) · [설계](E118/registered.md)',
-           '','Full은 각자 학습한 정책이다. Current·Shift·Zero는 동일한 TrainCurrent에 현재 순번, 다음 순번, 영벡터를 제공한다. All은 TrainTruth에 전체 추정열을 제공한다. TrainTruth와 TrainCurrent 자체는 정답을 쓰는 특권 참조다.','',
-           '|분할|방법|누적 Return|평균 순차 도달 수|회차 완주 %|1회 이상 완주 %|','|---|---|---:|---:|---:|---:|']
-    ep=['# 회차별 결과',intro,'','|분할|방법|시드|회차|Return|누적 Return|도달 수|완주 %|누적 완주율 %|1회 이상 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
-    gs=['# 순서별 도달률 %',intro,'','|분할|방법|시드|회차|1|2|3|4|5|','|---|---|---|---|'+'---:|'*5]
-    tr=['# 훈련량','학습 시간에는 단계별 수집을 포함하고 공통 자료 생성을 제외한다. ASTEROID는 재수집 및 라벨 수가 다르다.','',
-        '|시드|방법|업데이트|후보 라벨|신규 전이|초|최종 손실|','|---|---|---:|---:|---:|---:|---:|']
-    rw=['# 누적 보상 분해',intro,'도달 순간까지 근접 보상 + 완주 다음 스텝부터의 근접 보상 − 전체 행동 차감 = 누적 Return. 완주까지는 미완주 회차의 모든 보상을 포함한다.','',
-        '|분할|방법|시드|완주까지|완주 후|행동 차감|Return|완주 후 스텝|','|---|---|---|---:|---:|---:|---:|---:|']
-    err=['# 방문한 상태의 추정 오차',intro,'완주 후 제외. 각 회차의 행동 직전 전체 추정열에서 현재 순번을 읽고 실제 좌표와의 유클리드 거리를 쟀다. Shift도 적용 전 현재 순번으로 평가했다. 오래 머무른 목표에 가중치가 높다.','',
-        '|분할|방법|회차|행동 수|평균 m|0.05m 내 %|원점 가정 m|','|---|---|---:|---:|---:|---:|---:|']
-    paired=['# 주대조 및 보조 비교',intro,'시드와 목표열을 독립적으로 복원 추출하되 짝을 유지한다. 4천회 95% 구간. 보조 대조 다중비교 미보정.','',
-        '|분할|방법|기준|Δ도달|구간|시드별 Δ도달|ΔReturn|Δ완주 %p|','|---|---|---|---:|---|---|---:|---:|']
+    intro=f'Training 42·43·44, evaluation {ES}, 256 goal sequences each for ID and OOD, K=3 H={h}. All completed public transitions are kept across episodes. Cost and violation rate are undefined. OOD is the outer ring inside the same disk.'
+    lines=['# E118 · independent Reacher5','',intro,'','[Episodes and seeds](E118/episodes.md) · [reach rate per goal](E118/goals.md) · [training amount](E118/training.md) · [paired comparison](E118/paired.md) · [reward decomposition](E118/rewards.md) · [estimation error](E118/errors.md) · [revisit analysis](E118/revisit.md) · [design](E118/registered.md)',
+           '','Full are policies each trained on their own. Current·Shift·Zero give the same TrainCurrent the current index, the next index, and a zero vector. All gives TrainTruth the whole estimated sequence. TrainTruth and TrainCurrent themselves are privileged references that use the ground truth.','',
+           '|Split|Method|Cumulative Return|Mean sequential goals reached|Episode completion %|Completed at least once %|','|---|---|---:|---:|---:|---:|']
+    ep=['# Per-episode results',intro,'','|Split|Method|Seed|Episode|Return|Cumulative Return|Goals reached|Completion %|Cumulative completion rate %|At least once %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    gs=['# Reach rate by order %',intro,'','|Split|Method|Seed|Episode|1|2|3|4|5|','|---|---|---|---|'+'---:|'*5]
+    tr=['# Training amount','The training time includes per-stage collection and excludes generating the shared data. ASTEROID differs in re-collection and number of labels.','',
+        '|Seed|Method|Updates|Candidate labels|New transitions|Seconds|Final loss|','|---|---|---:|---:|---:|---:|---:|']
+    rw=['# Cumulative reward decomposition',intro,'Proximity reward up to the moment of reaching + proximity reward from the step after completion − total action penalty = cumulative Return. Until-completion includes all rewards of episodes without completion.','',
+        '|Split|Method|Seed|Until completion|After completion|Action penalty|Return|Steps after completion|','|---|---|---|---:|---:|---:|---:|---:|']
+    err=['# Estimation error at visited states',intro,'Excluding after completion. Right before each action in every episode, the current index was read from the whole estimated sequence and its Euclidean distance to the actual coordinates was measured. Shift was also evaluated at the current index before it is applied. Goals where the agent stayed longer get higher weight.','',
+        '|Split|Method|Episode|Actions|Mean m|Within 0.05m %|Origin assumption m|','|---|---|---:|---:|---:|---:|---:|']
+    paired=['# Primary contrast and secondary comparisons',intro,'Seeds and goal sequences are resampled independently with replacement while keeping the pairs. 95% intervals from 4k draws. Secondary contrasts not corrected for multiple comparisons.','',
+        '|Split|Method|Baseline|Δ reached|Interval|Per-seed Δ reached|ΔReturn|Δ completion %p|','|---|---|---|---:|---|---|---:|---:|']
     for s,m in product(SEEDS,models):
         last=trainrows(s,m)[-1]
         tr.append(f"|{s}|{m}|{last['train/updates']}|{last['train/labels']}|{last['train/fresh_steps']}|{last['train/seconds']:.1f}|{last['train/loss']:.5f}|")
@@ -136,7 +136,7 @@ def build():
                     mask=sl[:,j]<5
                     x=er[:,j][mask]
                     err.append(f'|{sp}|{m}|{j+1}|{len(x)}|{x.mean():.5f}|{100*(x<.05).mean():.3f}|{base[:,j][mask].mean():.5f}|')
-            for s,ix in [('평균',slice(None)),*zip(SEEDS,range(3))]:
+            for s,ix in [('mean',slice(None)),*zip(SEEDS,range(3))]:
                 rw.append(f'|{sp}|{m}|{s}|'+''.join(f'{v[ix].sum(-1).mean():.5f}|' for v in (bo-po,po,ef,r,af)))
                 for j in range(3):
                     ep.append(f'|{sp}|{m}|{s}|{j+1}|{r[ix,...,j].mean():.4f}|{r[ix,...,:j+1].sum(-1).mean():.4f}|{p[ix,...,j].mean():.4f}|{100*y[ix,...,j].mean():.3f}|{100*y[ix,...,:j+1].mean():.3f}|{100*y[ix,...,:j+1].any(-1).mean():.3f}|')
@@ -155,10 +155,10 @@ def build():
     broader=all(np.all((values['Current']-values[b])[1:].mean((1,2))>0) for b in ['Shift','Full'])
     lo,hi=ci(d)
     result=verdict(d.mean(1),lo,hi,extra)
-    lines[3:3]=['',f"**원판정 {result}** · OOD Current−Shift 평균 도달 수 {d.mean():+.4f}, 95% 교차 구간 [{lo:+.4f}, {hi:+.4f}], 시드별 {seeds(d)}. 문턱 +0.3. 추가 도달 조건 {['미충족','충족'][extra]}, Return과 완주 동반 개선 조건 {['미충족','충족'][broader]}. ID Current−Full {id_delta:+.4f}. 3시드 탐색적 결과다."]
-    lines+=['','세 추정기 동일 가중 평균의 차이다. 표본은 매 스텝 하나씩 사용했다.','']+[v for v in paired if '|Current|' in v]
+    lines[3:3]=['',f"**Original verdict {result}** · OOD Current−Shift mean goals reached {d.mean():+.4f}, 95% crossed interval [{lo:+.4f}, {hi:+.4f}], per seed {seeds(d)}. Threshold +0.3. Additional reach condition {['not met','met'][extra]}, joint Return and completion improvement condition {['not met','met'][broader]}. ID Current−Full {id_delta:+.4f}. Exploratory 3-seed results."]
+    lines+=['','Difference of the equally weighted mean over the three estimators. One sample was used per step.','']+[v for v in paired if '|Current|' in v]
     lines[-8:-8]=paired[4:6]
-    lines+=['','ASTEROID는 수집 방식과 라벨 수가 다르다. 로컬 W&B에서 config.experiment_id=E118, job_type=eval, config.method로 그룹화하고 ID/episode, OOD/episode별 mean_goals, cumulative_return, mean_success, bonus, effort, post를 본다.']
+    lines+=['','ASTEROID differs in collection scheme and number of labels. In local W&B, group by config.experiment_id=E118, job_type=eval, config.method and view mean_goals, cumulative_return, mean_success, bonus, effort, post per ID/episode, OOD/episode.']
     for name,t in [('episodes',ep),('goals',gs),('training',tr),('paired',paired),('rewards',rw),('errors',err)]:
         (D/(name+'.md')).write_text('\n'.join(t)+'\n')
     files=[Path(__file__).parent/v for v in ('reacher5_revisit.py','test_reacher5.py','reacher5.py','reacher5_report.py','reacher5_queue.py','prefix_physics.py','prefix_model.py','prefix_run.py','prefix_reach.c')]

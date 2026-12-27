@@ -222,13 +222,13 @@ def aggregate(rows):
 def decide(t):
     def call(key):
         o=t['OOD'][key]
-        if t['OOD']['strict' if key=='gain' else 'strict_score']['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD']['strict' if key=='gain' else 'strict_score']['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return 'supported'
+        return 'on hold'
     x=call('gain')
-    y=call('score_gain') if x=='지지' else '검정 미진입'
-    return f'반응 대표 제한의 실현 손실 {x} · 점수 대표 제한의 실현 손실 {y}'
+    y=call('score_gain') if x=='supported' else 'test not entered'
+    return f'realized loss of the reaction-representative restriction {x} · realized loss of the score-representative restriction {y}'
 
 def clustered(rows):
     # Descriptive sensitivity only. Entire rules resampled with all their draws.
@@ -260,21 +260,21 @@ def publish(rows):
         for key,col in zip(KEYS,np.concatenate([rows[sp,j] for j in range(N//BATCH)]).T):
             assert abs(t[sp][key]['mean']-float(sum(col)/N))<1e-10
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E383 · Alchemy 공동 1위 가설의 대표 선택 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 4,096개 대응 재표집 1만 회. [전체 추출](E383/cells.md). 실현 차이는 gain Union−Response, score_gain Union−Score, matched_response Matched−Response, score_response Score−Response, full_union Full−Union이다. strict는 최종 행동 집합 분리, loss·win은 실제 하락·상승 비율, pred는 기대 차이다. _score는 둘째 대조다. support·leaders·responses·scores는 전체·공동 1위·반응 대표·점수 대표 수다. 규칙이 반복되며 구간은 생성 추출 단위다. 미포함 시드 없이 검산했고 결과 해석 검토는 대기 중이다.', '',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E383 · Choosing representatives among jointly top hypotheses in Alchemy · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 4,096 per split. [All draws](E383/cells.md). Realized differences: gain Union−Response, score_gain Union−Score, matched_response Matched−Response, score_response Score−Response, full_union Full−Union. strict is disjoint final action sets, loss·win are the fractions with an actual drop·rise, pred is the expected difference. _score refers to the second contrast. support·leaders·responses·scores are the counts of all·jointly top·reaction representatives·score representatives. Rules repeat and intervals are per generation draw. Verified with no excluded seeds; review of the interpretation of results is pending.', '',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
-            lines.append(f"|{sp}|[휴리스틱] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
+            lines.append(f"|{sp}|[heuristic] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
     sensitivity=clustered(rows)
     write(D/'clustered.json',**sensitivity)
-    lines.extend(['','[정답 참조] 실제 규칙별 군집 재표집 95% 구간은 보조 해석에만 사용한다.'])
+    lines.extend(['','[ground-truth reference] Cluster-resampled 95% intervals per actual rule are used only for auxiliary interpretation.'])
     for sp,row in sensitivity.items():
         for key,(lo,hi) in zip(('gain','score_gain'),row['intervals']):
-            lines.append(f"- {sp} 규칙 {row['rules']}개 [휴리스틱] {key} [{lo:.6f}, {hi:.6f}]")
-    cells=['# E383 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+            lines.append(f"- {sp} {row['rules']} rules [heuristic] {key} [{lo:.6f}, {hi:.6f}]")
+    cells=['# E383 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -301,7 +301,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E383-*.npz'))==set(dst(*j) for j in JOBS)
@@ -310,11 +310,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E383','E383')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

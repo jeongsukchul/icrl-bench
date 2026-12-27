@@ -16,13 +16,13 @@ def plot(sp):
     colors=['#105ca3','#128071','#b34e09']
     fig,axes=plt.subplots(1,2,figsize=(12,6.3))
     fig.subplots_adjust(top=.73,bottom=.17,left=.13,right=.975,wspace=.41)
-    fig.text(.055,.92,'E126   /   '+sp+'   ·   첫 성공 회차 직후의 목표 좌표 오차',size=18,weight='bold')
-    fig.text(.055,.86,'ASTEROIDFull의 동일한 공개 이력에서 32개 표본을 원래 좌표로 복원했습니다. 왼쪽에 가까울수록 오차가 작습니다.',size=11)
+    fig.text(.055,.92,'E126   /   '+sp+'   ·   Goal coordinate error just after the first success episode',size=18,weight='bold')
+    fig.text(.055,.86,'32 samples were decoded back to the original coordinates from the same public history of ASTEROIDFull. Closer to the left means smaller error.',size=11)
     for ax,e in zip(axes,TASK):
         ax.grid(axis='x',color='#e3eaf0',lw=.8)
         lbl=[]
         for i,v in enumerate(CASES):
-            label={'SmallVAE':'축소 VAE','Std':'표준화','Raw':'원본'}.get(v,v)
+            label={'SmallVAE':'Reduced VAE','Std':'Standardized','Raw':'Raw'}.get(v,v)
             lbl.append(label+f'  {width(e,v)}D'+(' *' if not gate(e,v,sp) else ''))
             for hid,h in enumerate(HEADS):
                 ds=[cell(e,s,v,h,sp)[1][0] for s in SEEDS]
@@ -34,9 +34,9 @@ def plot(sp):
         ax.set_ylim(6.55,-.55)
         ax.set_xlim(left=0)
         ax.set_title(TASK[e],loc='left',size=14,pad=10)
-        ax.set_xlabel('목표 표본 MAE')
+        ax.set_xlabel('Goal sample MAE')
     fig.legend(*axes[0].get_legend_handles_labels(),loc='upper right',bbox_to_anchor=(.98,.84),frameon=False,ncols=3)
-    fig.text(.055,.045,'작은 점은 학습 시드 42·43·44, 마름모는 평균입니다. * 정답 context 복원 기준을 넘긴 시드가 있어 해당 표현의 해석을 보류합니다.')
+    fig.text(.055,.045,'Small dots are training seeds 42·43·44, diamonds are the mean. * Interpretation of this representation is on hold because some seed exceeded the ground-truth context reconstruction baseline.')
     fig.savefig(D/f'comparison-{sp}.png',dpi=132)
     plt.close(fig)
 if __name__=='__main__':

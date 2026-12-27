@@ -6,7 +6,7 @@ PLAN=REPO/'research/protocols/20261221_latent_dynamics.md'
 FROM={252:(247,191),253:(243,209)}
 NEW=('First','Dynamics','Shuffle')
 REF=('DPT','ASTEROID')
-RULE='[혼합 · 휴리스틱 포함] [휴리스틱] 추론 시 FM 8개 중 First는 첫 후보, Dynamics와 Shuffle은 이전 전이의 누적 예측 오차가 최소인 후보를 쓴다. 동률은 앞 후보. Shuffle은 훈련 코드 연결만 순환한다.'
+RULE='[mixed · includes heuristic] [heuristic] At inference, among 8 FM candidates First uses the first candidate; Dynamics and Shuffle use the candidate with the smallest cumulative prediction error on previous transitions. Ties go to the earlier candidate. Shuffle only rotates the training code linkage.'
 def validate(i):
     if paused(i):raise SystemExit(8)
     c=read(out(i)/'manifest.json')
@@ -43,7 +43,7 @@ def register(i):
           tags=['dynamics','paired-eval','eight-candidates'],expected=30,template='verdict, controls, ID/OOD per seed and episode, paired differences, W&B',
           primary='OOD cumulative Return Dynamics minus First',threshold=.2 if i==252 else 5.,trigger='dynamics_report.py after 30 arrays and six model checks')
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as stream:
-        print(f'\n- E{i} {c["comparison_suite"].split()[0]} [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=stream)
+        print(f'\n- E{i} {c["comparison_suite"].split()[0]} [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=stream)
     return validate(i)
 def worker(i,s):
     c=validate(i)

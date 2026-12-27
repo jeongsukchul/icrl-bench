@@ -1,24 +1,24 @@
-# ICML 2027 연구안 · 언제 여러 과제 가설이 필요한가?
+# ICML 2027 research plan · When are multiple task hypotheses needed?
 
-2026-12-14 · 실험 설계 검토. 새 학습은 실행하지 않았다.
+2026-12-14 · Experiment design review. No new training was run.
 
 **When Does Task Uncertainty Matter for In-Context Reinforcement Learning?**
 
-**검증할 주장**  같은 관측 이력과 양립하는 과제들이 서로 다른 행동을 요구할 때, 가능한 과제 가설을 보존하면 첫 성공까지의 시행착오를 줄일 수 있다. 증거가 쌓여 행동이 일치하면 실행의 일관성이 더 중요해진다. 안전 제약이 있는 경우에는 같은 위반율에서 이득이 유지되는지 검증한다.
+**Claim to verify**  When tasks compatible with the same observation history require different actions, keeping the possible task hypotheses can reduce trial and error before the first success. Once evidence accumulates and the actions agree, consistency of execution matters more. With a safety constraint, we verify whether the gain holds at the same violation rate.
 
-## 1. 출발점
+## 1. Starting point
 
-목표가 좌우 중 어디인지 모르는 에이전트에게 평균 위치는 도달 가능한 목표가 아닐 수 있다. 반대로 두 목표 모두 같은 문을 지나야 한다면 문 앞에서는 구분할 이유가 작다. 왼쪽을 확인한 뒤에는 그쪽에서 보상을 받지 못했다는 사실도 다음 행동에 반영해야 한다. 이 예에서 가능한 목표의 수, 당장 해야 할 행동의 차이, 증거를 활용하는 능력은 서로 다르다.
+For an agent that does not know whether the goal is on the left or the right, the mean position may not be a reachable goal. Conversely, if both goals require passing through the same door, there is little reason to tell them apart in front of the door. After checking the left, the fact that no reward was received there must also be reflected in the next action. In this example, the number of possible goals, the difference in the action needed right now, and the ability to use evidence are different things.
 
-[전체 곡선과 짝지은 추정치](icml2027_curves.md) · [재현 스크립트](../tools/icml27_darkpoint_audit.py) · [통제 환경](../src/icrl_bench/pipelines/controlled.py) · [일반 환경](../src/icrl_bench/pipelines/crax_posterior.py)
+[Full curves and paired estimates](icml2027_curves.md) · [reproduction script](../tools/icml27_darkpoint_audit.py) · [controlled environment](../src/icrl_bench/pipelines/controlled.py) · [general environment](../src/icrl_bench/pipelines/crax_posterior.py)
 
-### 현재 근거
+### Current evidence
 
-통제 DarkPoint는 실제 목표, 예산, 행동 잡음을 맞추고 초기 후보 M만 1·2·4개로 바꾼다. 위험 구역은 공통으로 고정한다. 가능한 좌표와 각 물리 검사에서 배제되지 않은 후보를 추정기에 제공한다. 그중 하나가 실제 목표다. M은 초기 가설 수이며 학습된 z의 모드 수는 따로 확인해야 한다. 추정기 45–49, 공통 Teacher 한 개, 평가 2026121311, ID와 OOD 각 256과제. OOD는 좌표 절댓값이 학습 범위 [0.55,0.88]에서 [0.94,1.16]으로 이동한다. Teacher 자체의 OOD 성능을 검증하지 않는다.
+Controlled DarkPoint matches the true goal, budget and action noise and changes only the number of initial candidates M to 1, 2 or 4. The hazard zones are fixed and common. The estimator is given the possible coordinates and the candidates not ruled out by each physics check. One of them is the true goal. M is the number of initial hypotheses; the number of modes of the learned z must be checked separately. Estimators 45–49, one shared Teacher, evaluation 2026121311, 256 tasks each for ID and OOD. In OOD the absolute coordinate values move from the training range [0.55,0.88] to [0.94,1.16]. The OOD performance of the Teacher itself is not verified.
 
-K=20, H=75, 과제 내 마스크 유지. 추정기별 3,000 updates × 256, 고정 잡음 16개, FM Euler 16회, 8스텝마다 및 에피소드 시작에 한 표본 선택. 각 셀은 ΣReturn / ΣCost / 평균 Cost / 에피소드 위반율이다.
+K=20, H=75, mask kept within a task. Per estimator 3,000 updates × 256, 16 fixed noises, 16 FM Euler steps, one sample selected every 8 steps and at episode start. Each cell is ΣReturn / ΣCost / mean Cost / episode violation rate.
 
-|분할|M|대각 Gaussian|FM|
+|Split|M|Diagonal Gaussian|FM|
 |---|---:|---:|---:|
 |ID|1|10.84 / 326.71 / 16.34 / 23.20%|10.58 / 341.91 / 17.10 / 24.17%|
 |ID|2|9.14 / 373.55 / 18.68 / 26.42%|10.10 / 362.93 / 18.15 / 25.73%|
@@ -27,62 +27,62 @@ K=20, H=75, 과제 내 마스크 유지. 추정기별 3,000 updates × 256, 고�
 |OOD|2|5.70 / 433.45 / 21.67 / 30.68%|7.59 / 401.16 / 20.06 / 26.43%|
 |OOD|4|6.24 / 490.48 / 24.52 / 33.98%|7.09 / 436.23 / 21.81 / 29.01%|
 
-Δᵐ을 M=m에서 FM과 대각 Gaussian의 누적 Return 차이로 두면 Δ²−Δ¹은 ID +1.22 [0.83,1.64], OOD +2.17 [1.67,2.69]다. Δ⁴−Δ¹도 양수다. OOD에서 Δ²가 Δ⁴보다 크다. 후보 수에 따라 이득이 단조 증가한다는 설명은 맞지 않는다. M=1은 참값을 아는 퇴화분포이며 연속 단봉 대조군이 추가로 필요하다. 추정기 시드를 평균하고 과제 단위로 10,000회 재표집했다. 탐색적 95% 구간이며 Teacher·학습 시드 변동과 다중 비교를 포함하지 않는다.
+Let Δᵐ be the cumulative Return difference between FM and diagonal Gaussian at M=m; then Δ²−Δ¹ is ID +1.22 [0.83,1.64], OOD +2.17 [1.67,2.69]. Δ⁴−Δ¹ is positive too. In OOD, Δ² is larger than Δ⁴. The explanation that the gain increases monotonically with the number of candidates does not hold. M=1 is a degenerate distribution that knows the true value, and a continuous unimodal control is additionally needed. Estimator seeds were averaged and tasks were resampled 10,000 times. These are exploratory 95% intervals and do not include Teacher or training seed variation or multiple comparisons.
 
-첫 성공까지 실패한 에피소드 수 W는 미도달 시 K, 첫 성공 뒤 실패 수 L은 미도달 시 0이다. 에피소드 성공 시 1점이므로 ΣR=K−W−L이다. OOD M=2에서 Gaussian → FM으로 W는 9.83 → 5.16, L은 4.48 → 7.25다. 적어도 한 번 성공한 과제 비율은 67.50% → 88.52%다. 일찍 성공한 과제에는 이후 실패 기회도 더 많다. L의 차이를 실행 능력의 인과 효과로 읽을 수 없다. 첫 성공 이전에도 소거만으로 정답을 알 수 있으므로 최초 식별 시간과 최초 도달 시간을 별도로 기록한다.
+The number of failed episodes before the first success, W, is K if the goal is never reached, and the number of failures after the first success, L, is 0 if it is never reached. An episode success scores 1, so ΣR=K−W−L. At OOD M=2, going from Gaussian → FM, W goes 9.83 → 5.16 and L goes 4.48 → 7.25. The fraction of tasks that succeeded at least once goes 67.50% → 88.52%. Tasks that succeed early also have more chances to fail afterwards. The difference in L cannot be read as a causal effect on execution ability. The answer can be known by elimination alone even before the first success, so the first identification time and the first reach time are recorded separately.
 
-### 일반 DarkPoint에서 남은 문제
+### Remaining problems in general DarkPoint
 
-[기존 실험 설계](paired_darkpoint.md). 학습 42, 평가 2026121001, 분할별 같은 32과제, K=20, H=75, 과제 내 이력 유지. 30M 회계 기준, Student 27,000,600 전이. 배치 편향 α가 ID −0.5에서 OOD +0.5로 바뀐다. 목표와 위험 구역이 모두 변한다. h는 이력 표현, z는 과제 표현이다. 각 셀 순서는 위와 같다.
+[Existing experiment design](paired_darkpoint.md). Training 42, evaluation 2026121001, the same 32 tasks per split, K=20, H=75, history kept within a task. 30M accounting basis, 27,000,600 Student transitions. The placement bias α changes from −0.5 in ID to +0.5 in OOD. Both the goal and the hazard zones change. h is the history representation and z is the task representation. The order within each cell is as above.
 
-|입력|ID|OOD|
+|Input|ID|OOD|
 |---|---:|---:|
 |h|13.50 / 139.34 / 6.97 / 8.59%|7.16 / 96.81 / 4.84 / 8.75%|
 |h + FM|15.50 / 110.34 / 5.52 / 8.44%|10.66 / 116.47 / 5.82 / 10.00%|
-|공개 관측 + FM|5.94 / 374.84 / 18.74 / 31.56%|5.75 / 230.88 / 11.54 / 24.22%|
-|공개 관측 + Gaussian|8.00 / 242.69 / 12.13 / 18.59%|4.34 / 280.75 / 14.04 / 25.31%|
+|Public observation + FM|5.94 / 374.84 / 18.74 / 31.56%|5.75 / 230.88 / 11.54 / 24.22%|
+|Public observation + Gaussian|8.00 / 242.69 / 12.13 / 18.59%|4.34 / 280.75 / 14.04 / 25.31%|
 
-h + FM의 OOD 이득에 위반 증가가 동반된다. h 경로 유무에 따라 공개 관측을 처리하는 방식과 입력 폭도 달라졌다. 이 결과만으로 h의 필요성, 원본 SCARED 대비 우위, z의 충분성을 판단할 수 없다. 일반 환경에서 추정해야 할 미관측 위험 구역까지 하나의 표본으로 확정하는 문제가 있을 수 있다.
+The OOD gain of h + FM comes with an increase in violations. Depending on whether the h path exists, the way public observations are processed and the input width also changed. These results alone cannot decide the necessity of h, superiority over the original SCARED, or the sufficiency of z. In the general environment there may be a problem of committing, with a single sample, even to the unobserved hazard zones that have to be estimated.
 
-## 2. 선행연구가 이미 설명하는 부분
+## 2. What prior work already explains
 
-|선행연구|이미 다룬 내용|우리에게 필요한 구분|
+|Prior work|What it already covers|The distinction we need|
 |---|---|---|
-|[PEARL](https://proceedings.mlr.press/v97/rakelly19a.html), [VariBAD](https://arxiv.org/abs/1910.08348), [TIGR](https://arxiv.org/abs/2108.03718)|확률적 과제 표현, 불확실성 조건부 정책, GMM 과제 추론|동일한 정보에서 분포 표현력의 한계와 제어 이득을 분리|
-|[DREAM](https://ezliu.github.io/dream/), [ASTEROID](https://arxiv.org/abs/2610.30105)|탐색과 실행의 분리, 학생이 수집한 맥락과 특권 전문가를 활용한 탐색 학습|같은 맥락에서 행동 충돌을 바꾸는 실험과 증거 소거 후의 개입|
-|[Is ICRL a Posterior Sampler?](https://arxiv.org/abs/2610.28977)|DPT 계열의 베이지안 성질을 bandit에서 통계적으로 검정|추정한 분포를 정책에 넣었을 때 달라지는 도달과 위반을 직접 검증|
-|[Particle Belief Representations](https://arxiv.org/abs/2611.29884), [Control Latents via Conditional FM](https://arxiv.org/abs/2608.23887)|입자 분포를 정책에 전달하는 표현 비교, 제어 latent에서 물리 모델 분포 복원|이력에서 Teacher latent를 추정하며 한 표본을 실행할 때의 정보 손실 측정|
-|[SCARED](https://proceedings.mlr.press/v306/moeini26a.html), [Safe AD 후속 연구](https://arxiv.org/abs/2611.21524), [Latent Q-Barrier](https://arxiv.org/abs/2605.25267)|예산 제약 적응, 예산 인식 탐색·실행 시연, 후보 행동의 위험 평가|가설 선택과 행동 안전 검사를 분리하고 동일 위반율에서 평가|
+|[PEARL](https://proceedings.mlr.press/v97/rakelly19a.html), [VariBAD](https://arxiv.org/abs/1910.08348), [TIGR](https://arxiv.org/abs/2108.03718)|Probabilistic task representation, uncertainty-conditioned policy, GMM task inference|Separate the limits of distribution expressiveness from the control gain under the same information|
+|[DREAM](https://ezliu.github.io/dream/), [ASTEROID](https://arxiv.org/abs/2610.30105)|Separation of exploration and execution, exploration learning using Student-collected context and a privileged expert|Experiments that change action conflict under the same context, and interventions after evidence elimination|
+|[Is ICRL a Posterior Sampler?](https://arxiv.org/abs/2610.28977)|Statistical tests of the Bayesian properties of the DPT family on bandits|Directly verify how reach and violation change when the estimated distribution is fed to the policy|
+|[Particle Belief Representations](https://arxiv.org/abs/2611.29884), [Control Latents via Conditional FM](https://arxiv.org/abs/2608.23887)|Comparison of representations that pass a particle distribution to the policy, recovery of a physics-model distribution from control latents|Estimate the Teacher latent from history and measure the information lost when executing a single sample|
+|[SCARED](https://proceedings.mlr.press/v306/moeini26a.html), [Safe AD follow-up](https://arxiv.org/abs/2611.21524), [Latent Q-Barrier](https://arxiv.org/abs/2605.25267)|Budget-constrained adaptation, budget-aware exploration and execution demonstrations, risk evaluation of candidate actions|Separate hypothesis selection from the action safety check and evaluate at the same violation rate|
 
-따라서 FM 사용, privileged teacher, 두 단계 탐색, latent를 통한 안전 제어 각각의 최초성을 주장하기 어렵다. 가장 가까운 비교는 GMM과 과제별 이산 posterior sampling이다. 알려진 네 후보에서는 정확한 이산 표본이 간단하고 강력하다. FM의 실용적 가치는 후보 목록을 주지 않는 연속 과제에서 입증해야 한다.
+It is therefore hard to claim novelty for any one of using FM, a privileged teacher, two-stage exploration, or safe control through a latent. The closest comparisons are GMM and per-task discrete posterior sampling. With four known candidates, exact discrete samples are simple and strong. The practical value of FM must be demonstrated on continuous tasks where no candidate list is given.
 
-## 3. 검증할 알고리즘
+## 3. Algorithm to verify
 
-과제 θ, 공개 관측과 잔여 예산 x, 완료된 전이의 이력 H, 동결된 Teacher 코드 z*=E(θ), 이력 Transformer h=T(H)를 둔다. 주 실험에서 actor와 critic에는 x와 z만 허용한다. h를 직접 연결하는 실험은 별도로 표시한다.
+Let θ be the task, x the public observation and remaining budget, H the history of complete transitions, z*=E(θ) the frozen Teacher code, and h=T(H) the history Transformer. In the main experiment, the actor and critic are allowed only x and z. Experiments that connect h directly are marked separately.
 
-1. 동일한 Teacher 데이터와 이력으로 점 추정, Gaussian, GMM, FM을 학습한다. FM은 ε∼N(0,I), u∼U[0,1], zᵤ=(1−u)ε+uz*에서 E‖v(zᵤ,u,h)−(z*−ε)‖²를 최소화한다. 공개 정보로 배제 가능한 가설에 둔 확률과 실제 목표 부근의 확률을 따로 측정한다.
-2. 같은 x에서 후보 zᵢ의 Teacher 평균 행동 aᵢ와 가중치 wᵢ를 구한다. D=Σᵢwᵢ‖aᵢ−Σⱼwⱼaⱼ‖². 통제 실험은 참 조건부 가중치, 일반 실험은 추정 가중치를 쓴다. 참 목표는 실행에 쓰지 않는다. 평균 행동은 진단에만 사용한다. D는 Teacher 간 행동 불일치이며 최적 탐색 행동의 가치는 별도로 검증해야 한다.
-3. 후보가 충돌하면 한 가설을 뽑아 공개 증거가 반박할 때까지 짧게 유지한다. 행동이 일치하면 대표 표본을 고정한다. 대표 표본은 평균 행동에 가장 가까운 실제 후보로 정한다. 통제 실험에서는 정확한 배제 비트를 사용한다. 일반 실험에서는 별도 검증셋에서 보정한 관측 보상·비용 예측 오차로 교체를 결정한다. 동일 증거로 추정한 posterior에 같은 이력의 likelihood를 재차 곱하지 않는다.
-4. 행동이 비슷하면 어느 표본을 고르든 차이가 작을 수 있다. 고정 주기, 무작위 교체, 불확실성만 사용, 증거만 사용을 같은 교체 빈도로 맞춘다. 이들보다 개선되지 않으면 선택 규칙은 기여에서 제외한다.
+1. Train the point estimate, Gaussian, GMM and FM on the same Teacher data and history. FM minimizes E‖v(zᵤ,u,h)−(z*−ε)‖² with ε∼N(0,I), u∼U[0,1], zᵤ=(1−u)ε+uz*. Measure separately the probability placed on hypotheses that public information can rule out and the probability near the true goal.
+2. At the same x, obtain the Teacher mean action aᵢ and weight wᵢ of each candidate zᵢ. D=Σᵢwᵢ‖aᵢ−Σⱼwⱼaⱼ‖². The controlled experiment uses the true conditional weights, and the general experiment uses estimated weights. The true goal is not used for execution. The mean action is used only for diagnosis. D is the action disagreement among Teachers; the value of the optimal exploratory action must be verified separately.
+3. If the candidates conflict, draw one hypothesis and hold it briefly until public evidence refutes it. If the actions agree, fix a representative sample. The representative sample is the actual candidate closest to the mean action. The controlled experiment uses the exact elimination bits. In the general experiment, switching is decided by the observed reward and cost prediction errors calibrated on a separate validation set. A posterior estimated from some evidence is not multiplied again by the likelihood of the same history.
+4. If the actions are similar, the choice of sample may matter little. Fixed period, random switching, uncertainty only, and evidence only are matched to the same switching frequency. If the rule does not improve on these, the selection rule is dropped from the contributions.
 
-## 4. 실험 순서와 판정 기준
+## 4. Experiment order and verdict criteria
 
-|순서|바꾸는 요인과 고정 조건|어떤 결론을 내릴 수 있는가|
+|Order|Factor changed and conditions fixed|What conclusion can be drawn|
 |---|---|---|
-|A. 분포 대조|현재 matched 조건에서 GMM 2·4성분, 정확한 모멘트의 full Gaussian, 정확한 이산 추출, Gaussian을 가장 가까운 유효 z로 투영. Teacher, 좌표, 잡음, 갱신 주기 공통. 단봉 연속 조건 추가|투영만으로 회복하면 유효 지원집합 이탈이 원인 후보. GMM이 동률이면 FM 고유 기여를 내리지 않는다.|
-|B. 탐색과 실행 분리|모든 방법이 후보 1개가 되는 즉시 동일한 정확한 코드를 쓰는 실험. 별도로 공통 저장 상태·같은 남은 시간에서 추정기만 교체. 실제 성공·소거 전후를 분리|공통 실행에서도 첫 도달 이득이 남는지 확인. 맥락이 달라진 후의 단순 조건부 평균은 인과 비교에서 제외한다.|
-|C. 행동 충돌 조작|같은 실제 목표에 대안 목표만 바꾸어 M=2, 거리·예산·위험 노출·초기 자세를 맞춘다. 별도 데이터에서 고정한 Teacher로 D가 작은 쌍과 큰 쌍을 만든다. 연속 D도 보고한다.|주 통계량은 높은 D와 낮은 D에서의 방법 간 Return 차이의 차이. D가 설명하지 못하면 행동 충돌 주장을 철회한다.|
-|D. 이력 추론|정확한 마스크 → 공개 관측 이력으로 학습한 후보별 확률 → 후보 목록 없는 일반 DarkPoint. 보상 0인 방문 증거 포함 여부를 비교한다. 특권 입력은 학습 레이블과 진단용으로만 사용한다.|마스크가 있을 때만 좋아지면 추론이 병목이다. 실제 z를 주어도 낮으면 정책 학습과 입력 경로를 먼저 고친다.|
-|E. 전체 학습|공통 x와 동일 폭으로 h, z, h+z, h+과제 간 섞은 z, 참 z를 비교한다. 동일 Student SCARED, 추가로 전체 예산 SCARED, Safe AD, ASTEROID식 모방 기준선을 둔다.|h+z만 유효하면 보조 표현의 가치로 범위를 줄인다. 같은 안전 수준에서 이득이 없으면 안전 개선 주장을 제외한다.|
+|A. Distribution control|Under the current matched condition: GMM with 2 and 4 components, a full Gaussian with exact moments, exact discrete sampling, and Gaussian projected to the nearest valid z. Teacher, coordinates, noise and refresh period are shared. Add a unimodal continuous condition|If projection alone recovers the gain, leaving the valid support is a candidate cause. If GMM ties, no FM-specific contribution is claimed.|
+|B. Separating exploration and execution|An experiment where every method uses the same exact code as soon as one candidate remains. Separately, swap only the estimator at a common saved state with the same remaining time. Separate before and after the actual success and elimination|Check whether the first-reach gain remains under common execution. Simple conditional means after the context has diverged are excluded from causal comparison.|
+|C. Manipulating action conflict|M=2 with the same true goal and only the alternative goal changed; match distance, budget, risk exposure and initial pose. Build pairs with small and large D using a Teacher fixed on separate data. Report continuous D as well.|The main statistic is the difference in differences of Return between methods at high D and low D. If D does not explain it, withdraw the action-conflict claim.|
+|D. History inference|Exact mask → per-candidate probabilities learned from the public observation history → general DarkPoint without a candidate list. Compare with and without zero-reward visit evidence. Privileged inputs are used only as training labels and for diagnosis.|If it improves only with the mask, inference is the bottleneck. If it stays low even when given the true z, fix policy training and the input path first.|
+|E. Full training|Compare h, z, h+z, h+z shuffled across tasks, and the true z with a common x and the same width. Use the same Student SCARED, plus a full-budget SCARED, Safe AD and an ASTEROID-style imitation baseline.|If only h+z works, narrow the scope to the value of an auxiliary representation. If there is no gain at the same safety level, drop the safety improvement claim.|
 
-A와 B는 새 RL 학습 없이 동결 정책으로 우선 수행한다. GMM 추정기 학습은 필요하다. C에서 D가 실제 의사결정에 중요한지 공통 prefix에서 각 후보로 짧은 분기 주행을 해 점검한다. D와 E 이전에 모든 조합을 장기 학습하지 않는다. Deep Sets는 제외한다. 다른 환경은 보류한다. 이후 일반 ICRL 주장을 하려면 별도 승인 후 다른 구조의 과제를 추가한다. 예를 들어 위험 비용을 끈 숨은 목적지 미로에서 공통 통로와 즉시 갈림길을 비교하면 안전 목적과 행동 충돌을 독립적으로 조작할 수 있다.
+A and B are done first with frozen policies and no new RL training. GMM estimator training is needed. In C, check whether D matters for actual decisions by running short branch rollouts with each candidate from a common prefix. Do not run long training of every combination before D and E. Deep Sets is excluded. Other environments are on hold. To later make a general ICRL claim, add tasks with a different structure after separate approval. For example, in a hidden-destination maze with the risk cost turned off, comparing a common corridor with an immediate fork lets the safety objective and action conflict be manipulated independently.
 
-## 5. 비교 규약과 논문 구성
+## 5. Comparison protocol and paper structure
 
-- 탐색용 기존 과제와 최종 평가 과제를 분리한다. 최종 실험은 독립 Teacher·Student 조합 3개로 시작해 핵심 대비는 5개 이상, 분할별 새 과제 256개 이상을 권장한다. 동일 시드 내 과제·배치·잡음·예산을 짝짓고 시드별 차이와 시드 및 과제 양쪽의 불확실성을 공개한다.
-- 일반 실험은 총 30M 신규 전이 기준과 Student 전이 고정 기준을 병기한다. Teacher 준비, 시연, Student 전이, 최적화 횟수, UTD, 추론 NFE, wall time을 분리한다. 기준선이 사용할 수 있는 전체 예산을 보장한다.
-- 미리 지정한 검증 위반율 제한에서 설정을 선택하고 미사용 ID/OOD에서 검증한다. 공통 위반율 범위가 없으면 우열 판정을 유보한다. 평균 비용 제약과 에피소드 예산 초과율은 별도 지표로 둔다.
-- K=20, H=75, 과제 내 이력 유지. k별 R, C, 위반율과 ΣR, ΣC, 평균 C, 초과 에피소드 비율을 함께 표시한다. 최초 도달 시간과 첫 성공 전 누적 비용도 제시한다.
-- 그림 1은 같은 후보 수와 다른 행동 충돌의 예시, 그림 2는 M 및 D별 상호작용, 그림 3은 최초 식별과 도달 및 공통 실행 전환, 그림 4는 실제 이력 기반 적응 곡선과 Return–위반율 비교다.
+- Separate the existing exploratory tasks from the final evaluation tasks. The final experiment starts with 3 independent Teacher·Student combinations; at least 5 for the key contrasts and at least 256 new tasks per split are recommended. Pair tasks, placements, noise and budgets within the same seed, and report per-seed differences and the uncertainty over both seeds and tasks.
+- The general experiment reports both the 30M total new transitions basis and the fixed Student transitions basis. Separate Teacher preparation, demonstrations, Student transitions, number of optimization steps, UTD, inference NFE and wall time. Guarantee the baselines the full budget they can use.
+- Select settings at a pre-specified validation violation-rate limit and verify on unused ID/OOD. If there is no common violation-rate range, withhold the verdict on which is better. The mean-cost constraint and the episode budget exceedance rate are separate metrics.
+- K=20, H=75, history kept within a task. Show per-k R, C and violation rate together with ΣR, ΣC, mean C and the fraction of episodes over budget. Also present the first reach time and the cumulative cost before the first success.
+- Figure 1 is an example of the same number of candidates with different action conflict, Figure 2 the interaction by M and D, Figure 3 the first identification and reach and the switch to common execution, and Figure 4 adaptation curves based on actual history and the Return–violation rate comparison.
 
-**판단**  현재 가장 강한 결과는 정확한 후보 정보를 줬을 때 초기 모호성과 추정기 종류가 상호작용한다는 점이다. 논문의 성패는 강한 혼합분포 대조군, 행동 충돌 개입, 실제 이력에서의 재현에 달려 있다.
+**Assessment**  The strongest current result is that initial ambiguity and the type of estimator interact when exact candidate information is given. The paper succeeds or fails on a strong mixture-distribution control, an action-conflict intervention, and reproduction on actual history.

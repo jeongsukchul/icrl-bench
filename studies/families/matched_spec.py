@@ -65,6 +65,6 @@ def register():
             trigger='matched_report after split, hash and provenance checks',
             **{k:ref[k] for k in ('task','eval_seed','seeds','K','H','splits','threshold','trials_per_split','labels')})
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} {label(i)} · [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds} · 평가 {ref["eval_seed"]} · 각 128 · K{ref["K"]} H{ref["H"]}\n')
+            f.write(f'\n- E{i} {label(i)} · [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds} · evaluation {ref["eval_seed"]} · 128 each · K{ref["K"]} H{ref["H"]}\n')
         print(i,label(i),guard(i)['expected_split_files'])
 if __name__=='__main__':register()

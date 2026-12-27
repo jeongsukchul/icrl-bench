@@ -100,4 +100,4 @@ for j,sp in enumerate(SPLITS):
                 prob=p,active=a>=0,success=(p*b['hit'][:,None]).sum(2),returns=(p*b['ret'][:,None]).sum(2),
                 world=b['seed'],manifest=digest(D/'manifest.json'),bank=digest(D/(sp+'.npz')),seed=SEED,
                 model=digest(OLD/f'{fam}-{SEED}.pt'),method=m,split=sp)
-log(f's{SEED} 대응 평가 완료')
+log(f's{SEED} paired evaluation complete')

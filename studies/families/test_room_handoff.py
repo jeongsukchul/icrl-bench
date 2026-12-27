@@ -11,7 +11,7 @@ class TestHandoff(unittest.TestCase):
         a.eq(a.override('AF',v),[[0,1,4,-1],x[1],x[2]])
         a.eq(a.override('FM8',v),[[0,1,-1,-1],x[1],x[2]])
     def test_gate(self):
-        for f,verdict in [(0,'기각'),(1,'지지'),(.5,'보류')]:
+        for f,verdict in [(0,'rejected'),(1,'supported'),(.5,'on hold')]:
             mask=np.ones((3,20,16),bool)
             v={m+'/'+k:mask.astype(float) for m in a.ARMS for k in ('window','first','later','score')}
             v['eligible']=mask
@@ -22,7 +22,7 @@ class TestHandoff(unittest.TestCase):
             st={'Hard':{'OOD':q}}
             self.assertTrue(a.verdict(st).startswith(verdict))
             q['counts'][0]=29
-            self.assertTrue(a.verdict(st).startswith('보류'))
+            self.assertTrue(a.verdict(st).startswith('on hold'))
         self.assertEqual(len(set(a.paths())),42)
     def test_trace(self):
         import jax

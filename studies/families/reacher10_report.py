@@ -64,22 +64,22 @@ def jobs(missing=False):
                 yield meta,rows
 
 def verdict(d,lo,hi):
-    if d.mean()>=.3 and lo>0 and (d>0).all():return '후속 후보'
-    return '실용 기각' if hi<.3 else '보류'
+    if d.mean()>=.3 and lo>0 and (d>0).all():return 'follow-up candidate'
+    return 'practically rejected' if hi<.3 else 'on hold'
 
 def build():
     check()
-    assert verdict(np.array([.3,.31,.32]),.1,.4)=='후속 후보'
-    assert verdict(np.zeros(3),-.1,.30)=='보류' and verdict(np.zeros(3),-.1,.29)=='실용 기각'
+    assert verdict(np.array([.3,.31,.32]),.1,.4)=='follow-up candidate'
+    assert verdict(np.zeros(3),-.1,.30)=='on hold' and verdict(np.zeros(3),-.1,.29)=='practically rejected'
     rows=list(jobs())
     assert len(rows)==39
-    intro=f'학습 42·43·44, 평가 {ES}, ID와 OOD 각 256개 목표열, K=3 H={h}. 회차 사이에 완료 전이 이력 유지. 비용과 예산 미정의. 10개를 순서대로 모두 방문해야 완주다.'
-    lines=['# E113 · Reacher10 전체 이력','',intro,'','[회차와 시드별 적응](E113/episodes.md) · [목표별 도달률](E113/goals.md) · [학습량](E113/training.md) · [설계](E113/registered.md)',
-           '','|분할|방법|누적 Return|평균 도달 수|회차 완주 %|1회 이상 완주 %|','|---|---|---:|---:|---:|---:|']
-    ep=['# 회차별 결과',intro,'','|분할|방법|시드|회차|Return|누적 Return|도달 수|완주 %|누적 완주율 %|1회 이상 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
-    gs=['# 순서별 도달률 %',intro,'','|분할|방법|시드|회차|'+'|'.join(map(str,range(1,11)))+'|','|---|---|---|---|'+'---:|'*10]
-    tr=['# 훈련량','회차 단계별 수집 시간은 학습 시간에 포함된다. 공통 이력 자료 생성 시간은 제외한다.','',
-        '|시드|방법|업데이트|후보 라벨|신규 전이|초|최종 손실|','|---|---|---:|---:|---:|---:|---:|']
+    intro=f'Training 42·43·44, evaluation {ES}, 256 goal sequences each for ID and OOD, K=3 H={h}. Completed-transition history kept between episodes. Cost and budget undefined. Completion requires visiting all 10 in order.'
+    lines=['# E113 · Reacher10 full history','',intro,'','[Adaptation per episode and seed](E113/episodes.md) · [reach rate per goal](E113/goals.md) · [training amount](E113/training.md) · [design](E113/registered.md)',
+           '','|Split|Method|Cumulative Return|Mean goals reached|Episode completion %|Completed at least once %|','|---|---|---:|---:|---:|---:|']
+    ep=['# Per-episode results',intro,'','|Split|Method|Seed|Episode|Return|Cumulative Return|Goals reached|Completion %|Cumulative completion rate %|At least once %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    gs=['# Reach rate by order %',intro,'','|Split|Method|Seed|Episode|'+'|'.join(map(str,range(1,11)))+'|','|---|---|---|---|'+'---:|'*10]
+    tr=['# Training amount','Collection time per episode stage is included in the training time. The time to generate the shared history data is excluded.','',
+        '|Seed|Method|Updates|Candidate labels|New transitions|Seconds|Final loss|','|---|---|---:|---:|---:|---:|---:|']
     for s,m in product(SEEDS,models):
         last=trainrows(s,m)[-1]
         tr.append(f"|{s}|{m}|{last['train/updates']}|{last['train/labels']}|{last['train/fresh_steps']}|{last['train/seconds']:.1f}|{last['train/loss']:.5f}|")
@@ -94,23 +94,23 @@ def build():
             r,p,y=[np.stack([d[k] for d in data]) for k in ('reward','progress','success')]
             values[m]=(p.mean(-1),r.sum(-1),100*y.mean(-1))
             lines.append(f'|{sp}|{m}|{r.sum(-1).mean():.4f}|{p.mean():.4f}|{100*y.mean():.3f}|{100*y.any(-1).mean():.3f}|')
-            for s,ix in [('평균',slice(None)),*zip(SEEDS,range(3))]:
+            for s,ix in [('mean',slice(None)),*zip(SEEDS,range(3))]:
                 for j in range(3):
                     ep.append(f'|{sp}|{m}|{s}|{j+1}|{r[ix,...,j].mean():.4f}|{r[ix,...,:j+1].sum(-1).mean():.4f}|{p[ix,...,j].mean():.4f}|{100*y[ix,...,j].mean():.3f}|{100*y[ix,...,:j+1].mean():.3f}|{100*y[ix,...,:j+1].any(-1).mean():.3f}|')
                     gs.append(f'|{sp}|{m}|{s}|{j+1}|'+''.join(f'{100*(p[ix,...,j]>=v).mean():.3f}|' for v in range(1,11)))
         for b in arms[:-1]:
             dp,dr,ds=[a-c for a,c in zip(values['FM1Full'],values[b])]
-            gaps.append(f"- {sp} FM1Full − {b} · 도달 {dp.mean():+.4f} · ΔReturn {dr.mean():+.4f} · 완주 {ds.mean():+.4f}%p · 시드별 도달 차이 "+', '.join(f'{v:+.4f}' for v in dp.mean(1)))
+            gaps.append(f"- {sp} FM1Full − {b} · reached {dp.mean():+.4f} · ΔReturn {dr.mean():+.4f} · completion {ds.mean():+.4f}%p · per-seed reach difference "+', '.join(f'{v:+.4f}' for v in dp.mean(1)))
     rng=np.random.default_rng(ES)
     si=rng.integers(0,3,(4000,3,1))
     wi=rng.integers(0,256,(4000,1,256))
     lo,hi=np.quantile(dp[si,wi].mean((1,2)),[.025,.975])
     result=verdict(dp.mean(1),lo,hi)
-    lines[3:3]=[f'**원판정 {result}** · OOD FM1Full − Gaussian1Full 회차 평균 순차 도달 수 {dp.mean():+.4f}, 시드와 과제 교차 4천회 재표집 95% [{lo:+.4f}, {hi:+.4f}], 문턱 +0.3. 학습 시드가 셋뿐인 탐색 결과다.','']
+    lines[3:3]=[f'**Original verdict {result}** · OOD FM1Full − Gaussian1Full episode-mean sequential goals reached {dp.mean():+.4f}, 95% from 4k crossed seed and task resamples [{lo:+.4f}, {hi:+.4f}], threshold +0.3. Exploratory results with only three training seeds.','']
     lines+=['']+gaps
-    if max(v[2].mean() for v in values.values())<1:lines+=['','모든 방법의 OOD 완주율이 1% 미만이므로 완주 순위 판단은 보류한다.']
-    lines+=['','특권 전문가의 훈련 64열 첫 회차 사전 점검과 Student의 평가 표본은 다르다. Full 정책은 이력도 직접 사용한다. ASTEROID는 Student 재수집을 포함한 별도 자료 조건이다.',
-            '로컬 W&B에서 config.experiment_id=E113, job_type=eval, config.method로 그룹화하고 ID/episode, OOD/episode별 mean_goals, cumulative_return, mean_success를 본다.']
+    if max(v[2].mean() for v in values.values())<1:lines+=['','Since the OOD completion rate of every method is below 1%, the judgment of completion ranking is put on hold.']
+    lines+=['','The first-episode preliminary check of the privileged expert on 64 training sequences and the evaluation samples of the Student differ. The Full policies also use the history directly. ASTEROID is a separate data condition that includes Student re-collection.',
+            'In local W&B, group by config.experiment_id=E113, job_type=eval, config.method and view mean_goals, cumulative_return, mean_success per ID/episode, OOD/episode.']
     for name,t in [('episodes',ep),('goals',gs),('training',tr)]:(D/(name+'.md')).write_text('\n'.join(t)+'\n')
     report('E113',lines,result,[raw(E,s,m,sp) for s,m,sp in product(SEEDS,arms,SPLITS)],lambda:rows)
 

@@ -4,7 +4,7 @@ from matched_report import row,table
 
 
 def blocks():
-    rows=table('분할|실제 주행|목표와 위험의 출처 상이 %|호환성으로 위험 선택 변경 %|위험 후보가 하나뿐 %|목표 이동 %|위험 좌표 이동 %')
+    rows=table('Split|Actual run|Goal and hazard from different sources %|Hazard selection changed by compatibility %|Only one hazard candidate %|Goal moved %|Hazard coordinates moved %')
     for sp in SPLITS:
         for cell in CELLS:
             m,n,kind,rule=cell
@@ -31,4 +31,4 @@ def blocks():
                                 changed[...,0].mean(),changed[...,1:].mean()])
             r=np.mean(buf,axis=0)*100
             rows.append(row(sp,label(*cell),r[0],r[1],r[2] if kind=='Valid' else '—',*r[3:]))
-    return ['각 주행의 20회 평균이다. 호환성으로 인한 변경은 같은 보정 후보에서 선택한 목표와 겹치는 위험 묶음을 제외하자 위험 선택이 달라진 경우다. 목표와 위험 이동률은 전체 제안 좌표 기준이다.','',*rows]
+    return ['Mean over 20 episodes of each run. A change by compatibility is a case where the hazard selection changed once hazard sets overlapping the goal selected from the same corrected candidates were excluded. Goal and hazard movement rates are relative to all proposed coordinates.','',*rows]

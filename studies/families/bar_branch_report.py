@@ -6,19 +6,19 @@ def decision(r):
     u,v=np.array(h['seeds']).reshape(2,3).mean(1)
     if (h['mean']>=5 and min(h['lo'],u,v,r['ID/primary']['mean'],r['OOD/near']['mean'],
                              -r['OOD/far']['mean'],r['OOD/interaction']['lo'])>0):
-        return '지지 · 마지막 수집의 위치 일치 효과'
-    if h['hi']<5:return '기각 · 마지막 수집의 5%p 개선 가설'
-    return '보류 · 마지막 수집의 위치 일치 기준 미충족'
+        return 'supported · position-match effect of the last collection'
+    if h['hi']<5:return 'rejected · 5%p improvement hypothesis for the last collection'
+    return 'on hold · position-match threshold of the last collection not met'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. ID·OOD 단독 표기는 중앙 6, 뒤 숫자는 접촉 칸. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E317 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E317 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|84 / 85 / 86 / 87 / 88 / 89|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. ID·OOD alone denote center 6; a trailing number is the contact cell. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E317 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E317 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|84 / 85 / 86 / 87 / 88 / 89|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
-    budget=['|시드|방법|학생 전이(공유 포함)|두 번째 질의 노출|실제 계산 초|','|---|---|---|---|---|']
+    budget=['|Seed|Method|Student transitions (incl. shared)|Second-query exposures|Actual compute seconds|','|---|---|---|---|---|']
     banks={}
     for t in SPLITS:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
@@ -86,7 +86,7 @@ def publish():
                     md['id']+=kind
                     md['config'].update(comparison_suite='push_branch',comparison_variable='last_collection',training_budget='384 labels 1200x128',updates=1200)
                     jobs.append((md,rec))
-    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p or _return cumulative difference|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027380317+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -117,10 +117,10 @@ def publish():
                           ('Near-ASTEROID',diff('Near','ASTEROID'))]:
                 add(key+suffix,x,True)
     verdict=decision(stats)
-    lines=['# E317 · Push Bar 마지막 학생 자료 수집 개입','',verdict,'',desc,'',rules,
-        '[전 회차](E317/episodes.md) · [대응 대조](E317/contrasts.md)','',
-        'primary는 5·7번 Near−Self 평균. near와 far는 각각 5·7과 4·8에서 Near−Far, interaction은 그 차이의 절반. 다른 요약 대조는 5·7 평균. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.','',
-        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines=['# E317 · Push Bar intervention on the last Student data collection','',verdict,'',desc,'',rules,
+        '[All episodes](E317/episodes.md) · [Paired contrasts](E317/contrasts.md)','',
+        'primary is the Near−Self mean over cells 5·7. near and far are Near−Far at 5·7 and 4·8 respectively, interaction is half their difference. Other summary contrasts are the 5·7 mean. Six fixed seeds, 10,000 paired resamples of 128 pairs.','',
+        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')

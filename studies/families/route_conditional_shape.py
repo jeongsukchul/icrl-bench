@@ -170,21 +170,21 @@ def worker(s):
             validate(x,ref)
             write(f,**x,seed=s,split=sp,eval_seed=ES+SPLITS.index(sp),method=NEW,protocol=digest(PLAN))
         high=validate(load(s,sp),ref)
-        log(f's{s} {sp} 통로별 평균·표준편차·분위수 최대 오차 {high.tolist()}')
+        log(f's{s} {sp} per-corridor maximum error of mean·standard deviation·quantiles {high.tolist()}')
 
 def decide(delta,lo,hi,safety,coverage):
-    if coverage<.8:return '선택 통로의 표본 수 부족으로 보류'
+    if coverage<.8:return 'on hold due to too few samples of the selected corridor'
     if delta.mean()>=.6 and lo>0 and delta.mean(1).min()>0 and safety<=.01:
-        return '통로별 목표 높이 분포 모양 기여 후속 후보'
-    if hi<.6:return 'FM 원형의 +0.6 이득 주장 중단'
-    return '보류'
+        return 'follow-up candidate for the contribution of the per-corridor goal-height distribution shape'
+    if hi<.6:return 'claim of a +0.6 gain of the original FM stopped'
+    return 'on hold'
 
 def finish():
     from shape_publish import report,package
     paths=[];entries=[];results={};diagnostics={}
-    curves=['# E274 · 전 회차 및 시드별 대응 차이','',
-            '[설계와 규칙](registered.md) · 회차와 누적 셀의 순서는 Return / Cost / 회차 위반율이다. 누적 셀의 Cost는 회차 평균이다.','',
-            '|분할|방법|시드|회차|해당 회차|누적 기준|누적 Cost|','|---|---|---|---:|---|---|---:|']
+    curves=['# E274 · all episodes and per-seed paired differences','',
+            '[Design and rules](registered.md) · The order of the episode and cumulative cells is Return / Cost / episode violation rate. The Cost of a cumulative cell is the per-episode mean.','',
+            '|Split|Method|Seed|Episode|This episode|Cumulative basis|Cumulative Cost|','|---|---|---|---:|---|---|---:|']
     for s in SEEDS:
         for sp in SPLITS:
             records={m:reference(s,m,sp) for m in BASE}
@@ -230,17 +230,17 @@ def finish():
     lo,hi=np.quantile(gain.mean(0)[ix].mean(1),[.025,.975])
     coverage=np.mean([diagnostics[s,'OOD'][0] for s in SEEDS])
     verdict=decide(gain,lo,hi,safety,coverage)
-    lines=['# E274 · HiddenRoute 통로별 평균과 분산을 보존한 대조','',f'**{verdict}**','',
-           f'FMFresh−FMNormalY [혼합 · 휴리스틱 포함] OOD 누적 Return {gain.mean():+.4f} [{lo:+.4f}, {hi:+.4f}]. 시드 42·43·44 '+
-           ' / '.join(f'{u:+.4f}' for u in gain.mean(1))+f'. 95% 구간 전체가 ±0.6 이내인지는 {"예" if lo>=-.6 and hi<=.6 else "아니오"}.',
-           f'선택 통로 표본 8개 이상 OOD {coverage:.2%}. 양쪽 분할 안전 증가 한도 {"충족" if safety<=.01 else "초과"}.',
-           '', '[전 회차·시드별 차이](E274/episodes.md) · [검산](E274/check.json) · [재사용 출처](E273.md)','',
-           '이전 원자료 30개는 같은 바이트로 보존했다. 기존 지도에서 평가한 탐색 대조다. 학습 시드 일반화와 다봉성의 인과관계는 [미확인].',
-           '',PLAN.read_text().split('## 비교 및 예산')[1].split('## 보고')[0]]
-    curves+=['','|분할|방법|대조|42|43|44|','|---|---|---|---|---|---|']
+    lines=['# E274 · HiddenRoute contrast preserving per-corridor mean and variance','',f'**{verdict}**','',
+           f'FMFresh−FMNormalY [mixed · includes heuristic] OOD cumulative Return {gain.mean():+.4f} [{lo:+.4f}, {hi:+.4f}]. Seeds 42·43·44 '+
+           ' / '.join(f'{u:+.4f}' for u in gain.mean(1))+f'. Whether the whole 95% interval lies within ±0.6: {"yes" if lo>=-.6 and hi<=.6 else "no"}.',
+           f'At least 8 samples of the selected corridor on OOD {coverage:.2%}. Safety increase limit on both splits {"met" if safety<=.01 else "exceeded"}.',
+           '', '[Differences per episode·seed](E274/episodes.md) · [verification](E274/check.json) · [reuse source](E273.md)','',
+           'The 30 earlier raw-data files were preserved byte for byte. An exploratory contrast evaluated on existing maps. Training-seed generalization and the causal relation to multimodality are [unverified].',
+           '',PLAN.read_text().split('## Comparison and budget')[1].split('## Report')[0]]
+    curves+=['','|Split|Method|Contrast|42|43|44|','|---|---|---|---|---|---|']
     for sp in SPLITS:
-        lines+=['',f'## {sp}','','누적 Return / 평균 Cost / 회차 위반율. 대응 차이의 마지막 수치는 %p다. 마지막 두 열은 최초 발견 회차 포함 잔여 회차 수, 발견 후 실패 수다.','',
-                '|방법|성과|Δ DPT|Δ ASTEROID|발견 기회|이후 실패|','|---|---|---|---|---:|---:|']
+        lines+=['',f'## {sp}','','Cumulative Return / mean Cost / episode violation rate. The last value of a paired difference is in %p. The last two columns are the number of remaining episodes including the first discovery episode and the number of failures after discovery.','',
+                '|Method|Performance|Δ DPT|Δ ASTEROID|Discovery opportunities|Later failures|','|---|---|---|---|---:|---:|']
         for m in METHODS:
             a=val[sp,m]
             hits=np.stack([results[s,sp,m][:,:,0] for s in SEEDS])
@@ -251,9 +251,9 @@ def finish():
                 curves.append(f'|{sp}|{label(m)}|{label(b)}|'+'|'.join(map(cell,(a-val[sp,b]).mean(1)))+'|')
         z=np.array([diagnostics[s,sp] for s in SEEDS])
         c,shift,out1,out2=z[:,:4].mean(0)
-        lines+=['',f'FMFresh−FMNormalY [혼합 · 휴리스틱 포함] {cell(delta[sp].mean((0,1)))}.',
-                f'변환군 자체 이력에서 선택 통로 8개 이상 {c:.2%}, 첫 y 평균 절대 이동 {shift:.5f}, y 범위 이탈 {out1:.2%} → {out2:.2%}. 최대 검산 오차 {z[:,4:].max():.3g}.']
-    lines+=['','W&B eval에서 ID/episode, OOD/episode별 cumulative_return, mean_cost, cumulative_violation.']
+        lines+=['',f'FMFresh−FMNormalY [mixed · includes heuristic] {cell(delta[sp].mean((0,1)))}.',
+                f'On the own histories of the transformed group: at least 8 of the selected corridor {c:.2%}, mean absolute shift of the first y {shift:.5f}, y out of range {out1:.2%} → {out2:.2%}. Maximum verification error {z[:,4:].max():.3g}.']
+    lines+=['','In W&B eval: cumulative_return, mean_cost, cumulative_violation per ID/episode, OOD/episode.']
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,allow_nan=False,ensure_ascii=False))
     report('E274',lines,verdict,paths,lambda:entries)
@@ -275,9 +275,9 @@ def pipeline():
                 jobs=[pool.submit(launch,j) for j in enumerate(SEEDS)]
                 while True:
                     n=len(list((ROOT/'raw').glob('E274-*-FMNormalY-*.npz')))
-                    state=f'{n}/6 신규 배열 · 시드 작업 {sum(not j.done() for j in jobs)}개 진행'
+                    state=f'{n}/6 new arrays · {sum(not j.done() for j in jobs)} seed jobs in progress'
                     log(state)
-                    (D/'status.md').write_text('# E274\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[설계](registered.md)\n')
+                    (D/'status.md').write_text('# E274\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[Design](registered.md)\n')
                     if all(j.done() for j in jobs):break
                     wait(jobs,timeout=30)
             guard()
@@ -289,7 +289,7 @@ def pipeline():
         guard()
         from finalize import finalize
         finalize('E274','E274')
-        log('보고서 발행 완료')
+        log('report publishing complete')
 if __name__=='__main__':
     arg=sys.argv[1]
     if arg=='register':

@@ -13,7 +13,7 @@ def checked_text(e, report, info):
     if (ROOT/'chat/main-review'/f'{e}.json').is_file():
         verdict=info.get('verdict')
         if not isinstance(verdict,str) or not verdict.strip() or verdict not in text:
-            raise ValueError(f'{e} 판정문 대조 실패, 발행 전 중단')
+            raise ValueError(f'{e} verdict text check failed, aborting before publication')
     return text
 
 
@@ -367,7 +367,7 @@ def finalize(e,review):
         assert receipt['length']==len(rows) and receipt['sha']==meta['config']['data_sha256']
     reviewfile=ROOT/'checks'/f'{review}-review.md'
     reviewed=reviewfile.exists() and reviewfile.stat().st_size>130 and 'limit' not in reviewfile.read_text()[:80].lower()
-    reviewed_text=f'[Fable 원문](../checks/{review}-review.md)' if reviewed else 'Fable 응답 미확인. 자동 검산 결과만 제공한다.'
+    reviewed_text=f'[Fable original text](../checks/{review}-review.md)' if reviewed else 'Fable response unverified. Only automatic verification results are provided.'
     with (ROOT/'refresh.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         ready=json.loads((ROOT/'ready.json').read_text())
@@ -376,21 +376,21 @@ def finalize(e,review):
             report=(d/'draft.md').read_text().splitlines()
             extra=ROOT/'checks'/f'{e}-note.md'
             summary=extra.read_text() if extra.exists() else ''
-            action=f"**검산 완료 {date}** · 시드 누락 없음 · 로컬 W&B {info['runs']}건 검산 · {reviewed_text}"
+            action=f"**Verification complete {date}** · no missing seeds · {info['runs']} local W&B runs verified · {reviewed_text}"
             if pending:
-                action=f"**검산 완료 {date}** · 시드 누락 없음 · 로컬 W&B {info['runs']-pending}/{info['runs']} 검산, 나머지 동기화 미확인 · {reviewed_text}"
+                action=f"**Verification complete {date}** · no missing seeds · local W&B {info['runs']-pending}/{info['runs']} verified, sync of the rest unverified · {reviewed_text}"
             report[1:1]=['',action,'',summary]
             file=f'reports/{e}.md'
             (ROOT/file).write_text(checked_text(e, report, info))
             size=len(info['sha256'])
             ready[e]=dict(file=file,completed=date,verified=size,target=size)
             write(ROOT/'ready.json',**ready)
-        links=['# E23–E389 과제군별 결과','', '[사전 등록](../../../research/protocols/20261218_families.md) · [로컬 W&B]('+LINK+')','']
+        links=['# E23–E389 results by task family','', '[Pre-registration](../../../research/protocols/20261218_families.md) · [Local W&B]('+LINK+')','']
         for key,title in TASK.items():
             if key in ready:
                 links.append(f"- [{key} {title}]({ready[key]['file']}) · {ready[key]['completed']}")
-            elif key=='E29': links.append('- E29 목표 전용 실험 중단 · 전체 지도를 쓰는 E30으로 대체')
-            else: links.append(f'- {key} {title} · 미완료')
+            elif key=='E29': links.append('- E29 goal-only experiment stopped · replaced by E30, which uses the full map')
+            else: links.append(f'- {key} {title} · incomplete')
         (ROOT/'REPORTS.md').write_text('\n'.join(links)+'\n')
     # Only flag decisions for review. A stale index must never suppress a report.
     try:

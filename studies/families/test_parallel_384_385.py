@@ -16,15 +16,15 @@ def test_gates():
     keys={r.PRIMARY+'/'+k:row.copy() for k in ('hit','score')}
     for m in (*r.KINDS,'Uniform'):keys['FM8Rank-'+m+'Rank/score']=row
     v={'Hard':dict(ID=keys,OOD=keys)}
-    assert r.verdict(v).endswith('지지')
+    assert r.verdict(v).endswith('supported')
     keys[r.PRIMARY+'/hit'].update(mean=.1,hi=1.8)
-    assert '미달' in r.verdict(v)
+    assert 'not met' in r.verdict(v)
     z={sp+'/Guided-'+m:row.copy() for sp in g.SPLITS for m in g.METHODS}
-    assert g.decision(z).startswith('지지')
+    assert g.decision(z).startswith('supported')
     z['OOD/Guided-Random']['lo']=-1
-    assert g.decision(z).startswith('보류')
+    assert g.decision(z).startswith('on hold')
     z['OOD/Guided-Joint']['hi']=2
-    assert g.decision(z).startswith('기각')
+    assert g.decision(z).startswith('rejected')
 
 def test_signed():
     x=np.ones((2048,32),np.float32)

@@ -94,7 +94,7 @@ def fit(x,n,y,t,m):
             opt.step()
             losses.append(loss.item())
         write(p,w=w.detach().numpy(),init=init,order=rows,loss=losses,protocol=digest(PLAN),name=m,seed=t)
-        log(f'{m} s{t} 학습 800회 완료')
+        log(f'{m} s{t} 800 training updates complete')
     with np.load(p) as z:
         assert z['name']==m and z['seed']==t and z['protocol']==digest(PLAN)
         np.testing.assert_array_equal(z['init'],init)
@@ -169,30 +169,30 @@ def decision(a):
     if a.get('ci'):
         (lg,ug),(lb,ub),(lt,ut)=a['ci']
         if a['diff'][0]>=.01 and min(lg,lb,lt,*a['train'],*a['collector'])>0:
-            return '실패 뒤 보상 활용 지지 후보'
-        if ug<.01:return '명시 보상 추가 이득 확대 중단'
-        if ub<=0:return '목표 기억 정확도 미달'
-    return '실패 뒤 보상 활용 보류'
+            return 'candidate support for using reward after failure'
+        if ug<.01:return 'stop scaling the extra gain from explicit reward'
+        if ub<=0:return 'goal memory accuracy not met'
+    return 'use of reward after failure on hold'
 
 def finish(stats,paths):
     verdict=decision(stats['ID_ASTEROIDFull_delayed'])
-    rules=('[휴리스틱] 주진단은 18회까지 성공 후 19회 실패한 지도만 고른다. '
-           '[휴리스틱] Mask는 훈련과 진단에서 전이 보상을 0으로 만든다. '
-           '[휴리스틱] Shift는 평가에서 Full 입력의 19개 종료 보상을 한 회차 뒤로 순환 이동한다. '
-           '[휴리스틱] Origin은 채점 시 원점 고정, [휴리스틱] First는 채점 시 첫 성공의 공개 결과 위치다. '
-           '[정답 참조] 목표 좌표는 훈련 표적과 채점에만 쓴다.')
-    lines=['# E285 · DarkPoint 실패 이후 목표 기억 진단','',verdict,'',
-           '기존 이력의 오프라인 진단이다. 정책 성능과 안전 및 분포 추정기 우위는 측정하지 않았다. '
-           'E282 ID ASTEROIDFull 768개로 학습, E284 평가 2026125284 ID·OOD 각 256개 지도, '
-           '동결 ASTEROIDFull·DPTFull 수집 시드 42·43·44. K20 H75, 공개 이력 유지, 물리와 예산 회차별 복원. '
-           '1–19회만 사용했다. 학습 시드 61·62·63, 배치 32, 800회. 개발 자료 재사용.','',rules,'',
-           'Full은 공개 전이 전체에 단일 질의 attention을 학습한다. 수집자별 적격 지도가 다르다. '
-           '지도 재표집 구간은 학습과 수집 시드를 고정한다. 종료와 시간은 Mask에도 남는다. '
-           'Shift는 종료 길이와 모순될 수 있다.','',
-           '|분할·수집자·조건|시드별 지도|Full|Mask [휴리스틱]|Shift [혼합 · 휴리스틱 포함]|Origin [휴리스틱]|First [휴리스틱]|G와 95% 구간|',
+    rules=('[heuristic] The primary diagnostic selects only maps that succeeded by episode 18 and then failed at episode 19. '
+           '[heuristic] Mask sets the transition reward to 0 in training and diagnostics. '
+           '[heuristic] Shift cyclically moves the 19 terminal rewards of the Full input one episode later at evaluation. '
+           '[heuristic] Origin is fixed to the origin at scoring, and [heuristic] First is the public outcome position of the first success at scoring. '
+           '[ground-truth reference] Goal coordinates are used only as the training target and for scoring.')
+    lines=['# E285 · DarkPoint goal memory diagnostic after failure','',verdict,'',
+           'This is an offline diagnostic of existing histories. Policy performance, safety and distribution-estimator advantage were not measured. '
+           'Trained on 768 E282 ID ASTEROIDFull histories, E284 evaluation 2026125284 with 256 maps each for ID and OOD, '
+           'frozen ASTEROIDFull·DPTFull collection seeds 42·43·44. K20 H75, public history kept, physics and budget restored every episode. '
+           'Only episodes 1–19 were used. Training seeds 61·62·63, batch 32, 800 updates. Development data reused.','',rules,'',
+           'Full learns single-query attention over all public transitions. Eligible maps differ by collector. '
+           'The map resampling interval fixes the training and collection seeds. Termination and time remain in Mask as well. '
+           'Shift can contradict the termination length.','',
+           '|Split·collector·condition|Maps per seed|Full|Mask [heuristic]|Shift [mixed · includes heuristic]|Origin [heuristic]|First [heuristic]|G and 95% interval|',
            '|---|---|---|---|---|---|---|---|']
-    cells=['# 목표 xy/1.5 좌표 MSE와 대응 차이','',rules,'',
-           '|조건|수집|학습|Full|Mask [휴리스틱]|Shift [혼합 · 휴리스틱 포함]|Origin [휴리스틱]|First [휴리스틱]|G|',
+    cells=['# Goal xy/1.5 coordinate MSE and paired differences','',rules,'',
+           '|Condition|Collection|Training|Full|Mask [heuristic]|Shift [mixed · includes heuristic]|Origin [heuristic]|First [heuristic]|G|',
            '|---|---|---|---|---|---|---|---|---|']
     entries=[]
     def add(kind,name,t,rows):
@@ -204,22 +204,22 @@ def finish(stats,paths):
         entries.append((cfg,rows))
     for key,a in stats.items():
         if 'mse' not in a:
-            lines.append(f"|{key}|{a['n']}|[미확인]|—|—|—|—|—|")
+            lines.append(f"|{key}|{a['n']}|[unverified]|—|—|—|—|—|")
             continue
-        bounds=lambda j:('[%.5f, %.5f]'%tuple(a['ci'][j])) if a['ci'] else '[미확인]'
+        bounds=lambda j:('[%.5f, %.5f]'%tuple(a['ci'][j])) if a['ci'] else '[unverified]'
         fmt=lambda v:'|'.join('%.5f'%u for u in v)+('|—' if len(v)==4 else '')
         lines.append(f"|{key}|{a['n']}|{fmt(a['mse'])}|{a['diff'][0]:+.5f} {bounds(0)}|")
         for i,s in enumerate(SEEDS):
             for j,t in enumerate(TS):
                 v=a['cells'][i][j]
                 cells.append(f'|{key}|{s}|{t}|{fmt(v)}|{v[1]-v[0]:+.6f}|')
-        cells.extend(['',key+' · G, B, T '+str(a['diff'])+' · 95% '+str(a['ci'] or '[미확인]'),'',
+        cells.extend(['',key+' · G, B, T '+str(a['diff'])+' · 95% '+str(a['ci'] or '[unverified]'),'',
                       cells[4],cells[5]])
     a=stats['ID_ASTEROIDFull_delayed']
-    lines+=['','delayed는 주진단 조건, all은 미발견 지도를 포함한 전체다. G=Mask−Full, B=Origin/2−Full, T=Shift−Full.']
+    lines+=['','delayed is the primary diagnostic condition, and all is the full set including undiscovered maps. G=Mask−Full, B=Origin/2−Full, T=Shift−Full.']
     if 'diff' in a:
-        lines+=['',f"ID ASTEROIDFull delayed 주대조 G, B, T {a['diff']}, 95% {a['ci'] or '[미확인]'}. 학습 시드별 G {a['train']}, 수집 번호별 G {a['collector']}."]
-    lines+=['','[시드별 대응 차이](E285/cells.md) · train/updates, train/loss 및 diagnostic의 ID·OOD goal_mse와 G.']
+        lines+=['',f"ID ASTEROIDFull delayed primary contrast G, B, T {a['diff']}, 95% {a['ci'] or '[unverified]'}. G by training seed {a['train']}, G by collection index {a['collector']}."]
+    lines+=['','[Paired differences by seed](E285/cells.md) · train/updates, train/loss and the diagnostic ID·OOD goal_mse and G.']
     (D/'cells.md').write_text('\n'.join(cells[:-3])+'\n')
     for j,name in enumerate(('Full','Mask','Shift','Origin','First')):
         for k,t in enumerate(TS):
@@ -269,7 +269,7 @@ def run():
             data_group.append(test(weights,sp,d,s,seen))
         for flag,label in [(True,'delayed'),(False,'all')]:
             stats[sp+'_'+d+'_'+label]=summary(data_group,flag)
-        log(f'{sp} {d} 예측과 별도 실수 정밀도 검산 완료')
+        log(f'{sp} {d} prediction and separate float-precision check complete')
     paths=[fitfile(*j) for j in TRAIN]+[testfile(*j) for j in JOBS]
     assert set(paths)==set((ROOT/'raw').glob('E285-*.npz'))
     guard(True)
@@ -283,7 +283,7 @@ def run():
     guard(True)
     from finalize import finalize
     finalize('E285','E285')
-    log('발행 완료')
+    log('Publication complete')
 
 if __name__=='__main__':
     guard()

@@ -134,10 +134,10 @@ def batch(sp,i):
     return (sp,i),[dict(measure(x[j,:,:n[j].min()]),missing=int((sub[j]<0).sum()),steps=int(n[j].min())) for j in range(2)]
 
 def verdict(t):
-    if any(v['missing'] or v['start_diff'] for v in t.values()):return '보류 · 접촉 누락 또는 초기 손 불일치'
-    if any(t[sp,'Fixed'][k] for sp in SPLITS for k in ('hand_diff','cmd_diff')):return '기각 · 높이 고정만으로 접촉 전 차이가 사라지지 않음'
-    if all(t[sp,'Native']['ordered']>=32 for sp in SPLITS):return '지지 · 막대 높이 입력 고정으로 접촉 전 명령과 손 위치 차이 격리'
-    return '보류 · 원조건의 순차 차이 기준 미달'
+    if any(v['missing'] or v['start_diff'] for v in t.values()):return 'on hold · missing contact or initial hand mismatch'
+    if any(t[sp,'Fixed'][k] for sp in SPLITS for k in ('hand_diff','cmd_diff')):return 'rejected · fixing height alone does not remove the pre-contact difference'
+    if all(t[sp,'Native']['ordered']>=32 for sp in SPLITS):return 'supported · fixing the bar-height input isolates pre-contact command and hand-position differences'
+    return 'on hold · sequential difference of the original condition below threshold'
 
 def publish(rows):
     keys=('hand_diff','cmd_diff','ordered','missing','start_diff','hand_max','cmd_max')
@@ -146,19 +146,19 @@ def publish(rows):
         for j,m in enumerate(METH):
             t[sp,m]={k:(max if k.endswith('_max') else sum)(rows[sp,i][j][k] for i in range(N)) for k in keys}
     dec=verdict(t)
-    rules=('[정답 참조] 시뮬레이터 기하와 숨은 중심은 환경 설정·대조용, 접촉은 기록 절단용이다. '
-           '[휴리스틱] 생성은 기하마다 같은 부호의 중심 4개를 크기 구간 두 개에 기하별로 번갈아 표집한다. '
-           '[휴리스틱] 수집은 중앙 접촉 하나에 손 xyz·목표·외부 중앙점·막대 높이로 접근·하강·밀기를 제어한다. '
-           'Native는 실제 높이를 쓴다. [휴리스틱] Fixed는 제어 입력 높이만 0.02m로 고정한다. '
-           '[휴리스틱] 분석은 조건별 네 중심 중 가장 이른 첫 접촉 직전의 손과 그 접촉을 일으킨 명령까지 비교한다. '
-           '모델·학습·정책 성능 평가 없음. Fable [미확인].')
-    lines=['# E379 · Push Bar 접촉 전 입력 경로 진단','',dec,'',rules,'',
-           'ID·OOD 각각 64기하 × 4중심. 생성 2041510000+4g, 물리 ID 2041520000+g, OOD 2041530000+g (g=0…63). K=1 H≤500, 회차 간 이력 없음. 순차 차이는 입력 높이, 명령, 손 순서다. 높이와 명령의 동시는 허용한다. 접촉 누락은 세계 수, 나머지 빈도는 기하 수다. 최대 차이는 기하 내 단일 축 범위다. [기하별 기록](E379/cells.md)','',
-           '|분할|조건|손 차이|명령 차이|순차 차이|접촉 누락|초기 손 차이|최대 손 차이(m)|최대 명령 차이|','|---|---|---|---|---|---|---|---|---|']
-    for (sp,m),v in t.items():lines.append('|'+sp+'|[휴리스틱] '+m+'|'+'|'.join(f'{v[k]:.9g}' for k in keys)+'|')
-    cells=['# E379 · 기하별 점검, 최초 차이 −1은 없음',rules,'','|split|g|method|'+'|'.join(rows['ID',0][0])+'|','|---|---|---|'+'---|'*len(rows['ID',0][0])]
+    rules=('[ground-truth reference] Simulator geometry and hidden centers are for environment setup and contrasts; contact is for truncating the record. '
+           '[heuristic] Generation samples 4 centers of the same sign per geometry, alternating across geometries between two magnitude ranges. '
+           '[heuristic] Collection controls approach, descent and push for one center contact using hand xyz, goal, external center point and bar height. '
+           'Native uses the actual height. [heuristic] Fixed fixes only the control-input height to 0.02m. '
+           '[heuristic] The analysis compares, per condition, the hand just before the earliest first contact among the four centers and the commands up to the one that caused that contact. '
+           'No model, training or policy performance evaluation. Fable [unverified].')
+    lines=['# E379 · Push Bar pre-contact input-path diagnostic','',dec,'',rules,'',
+           '64 geometries × 4 centers each for ID·OOD. Generation 2041510000+4g, physics ID 2041520000+g, OOD 2041530000+g (g=0…63). K=1 H≤500, no history across episodes. The sequential difference is the order input height, command, hand. Height and command may be simultaneous. Missing contact counts worlds; the other frequencies count geometries. The maximum difference is the single-axis range within a geometry. [Per-geometry record](E379/cells.md)','',
+           '|Split|Condition|Hand difference|Command difference|Sequential difference|Missing contact|Initial hand difference|Max hand difference (m)|Max command difference|','|---|---|---|---|---|---|---|---|---|']
+    for (sp,m),v in t.items():lines.append('|'+sp+'|[heuristic] '+m+'|'+'|'.join(f'{v[k]:.9g}' for k in keys)+'|')
+    cells=['# E379 · Per-geometry check; first difference −1 means none',rules,'','|split|g|method|'+'|'.join(rows['ID',0][0])+'|','|---|---|---|'+'---|'*len(rows['ID',0][0])]
     for sp,i in JOBS:
-        for m,row in zip(METH,rows[sp,i]):cells.append(f'|{sp}|{i}|[휴리스틱] {m}|'+'|'.join(map(str,row.values()))+'|')
+        for m,row in zip(METH,rows[sp,i]):cells.append(f'|{sp}|{i}|[heuristic] {m}|'+'|'.join(map(str,row.values()))+'|')
     (D/'cells.md').write_text('\n'.join(cells)+'\n')
     jobs=[]
     for m in METH:
@@ -179,7 +179,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E379-*.npz'))==set(dst(*j) for j in JOBS)
@@ -188,11 +188,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E379','E379')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

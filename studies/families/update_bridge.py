@@ -113,12 +113,12 @@ def summarize(v,seed):
     lo,hi=np.quantile(z,[.025,.975])
     return dict(n=n.tolist(),seeds=means.tolist(),avg=means.mean(),lo=lo,hi=hi)
 def decide(stats):
-    if any(not a or min(a['n'])<20 for a in stats):return '주대조 표본 부족 보류'
+    if any(not a or min(a['n'])<20 for a in stats):return 'primary contrast on hold (insufficient samples)'
     if any((a['hi']<.05 if i%2 else a['hi']<=0) for i,a in enumerate(stats)):
-        return '두 과제 공통 설명으로의 확대 중단'
+        return 'extension to a common explanation for both tasks stopped'
     if all(a['lo']>0 and min(a['seeds'])>0 and (not i%2 or a['avg']>=.05) for i,a in enumerate(stats)):
-        return '동일 이력에서 중심 위치 개입 검토 후보'
-    return '보류'
+        return 'candidate for reviewing a center-position intervention on the same history'
+    return 'on hold'
 def next_record(base,arm):
     # The first +1 episode is one-based. Its numeric value indexes the next episode.
     t=base[:,:,:,0].argmax(2)+1
@@ -155,14 +155,14 @@ def pooled(x):
     return np.asarray([y[np.isfinite(y[...,0])].mean(0) for y in x if np.isfinite(y[...,0]).any()]).mean(0)
 def finish():
     stats=[];entries=[];paths=[];summary=[]
-    table=['# E275 · 기존 자료의 첫 성공 전후 대조','',
-           '[규칙과 설계](registered.md) · [원래 주행의 전 회차](../E129/episodes.md)','',
-           '중심 제곱오차 / 표본 분산, 전이 직전과 직후. 같은 시드 내 지도 평균. 결측을 0으로 대체하지 않았다.','',
-           '|과제|분할|출처|시드|표현과 방법|건수|전|후|','|---|---|---|---|---|---:|---|---|']
-    curves=['# E275 · E129 주행의 재계산','',
-            '각 셀은 누적 Return / 평균 Cost / 회차 위반율(%)이며 대응 차이는 %p다. [E129 전 회차](../E129/episodes.md) · [수기 규칙과 출처](registered.md)','',
-            '|과제|분할|방법|성과|Δ DPTFull|Δ ASTEROIDFull|','|---|---|---|---|---|---|']
-    labels=lambda m:m if m in SOURCES else m+' [혼합 · 휴리스틱 포함]'
+    table=['# E275 · Contrast before and after the first success in existing data','',
+           '[Rules and design](registered.md) · [All episodes of the original run](../E129/episodes.md)','',
+           'Center squared error / sample variance, just before and just after the transition. Map mean within the same seed. Missing values were not replaced with 0.','',
+           '|Task|Split|Source|Seed|Representation and method|Count|Before|After|','|---|---|---|---|---|---:|---|---|']
+    curves=['# E275 · Recomputation of the E129 runs','',
+            'Each cell is cumulative Return / mean Cost / episode violation rate (%) and paired differences are in %p. [E129 all episodes](../E129/episodes.md) · [Hand-written rules and sources](registered.md)','',
+            '|Task|Split|Method|Outcome|Δ DPTFull|Δ ASTEROIDFull|','|---|---|---|---|---|---|']
+    labels=lambda m:m if m in SOURCES else m+' [mixed · includes heuristic]'
     for task in TASK:
         rec=[]
         for s in SEEDS:
@@ -172,16 +172,16 @@ def finish():
         a,o,tests=calc(task,rec)
         stats.extend(tests)
         summary+=['','## '+task+' · OOD','']
-        for x,test in zip(('A 중심 갱신 차이의 차이','D 첫 성공 다음 회차의 보정 이득 차이'),tests):
+        for x,test in zip(('A difference-in-differences of center update','D correction-gain difference at the episode after the first success'),tests):
             if test is None:
-                summary+=[x+' 결측'];continue
-            summary+=[f"{x} {test['avg']:+.5f} [{test['lo']:+.5f}, {test['hi']:+.5f}]. 시드별 {display(test['seeds'])}. 건수 {test['n']}.",'']
+                summary+=[x+' missing'];continue
+            summary+=[f"{x} {test['avg']:+.5f} [{test['lo']:+.5f}, {test['hi']:+.5f}]. Per seed {display(test['seeds'])}. Count {test['n']}.",'']
         for sp in SPLITS:
             for donor in SOURCES:
                 v=o[sp+'_'+donor]
-                summary+=[f'{sp} {donor} 중심 / 산포 갱신 대조 {display(pooled(v))} · 시드별 유효 건수 {np.isfinite(v[:,:,0]).sum(1).tolist()}','']
+                summary+=[f'{sp} {donor} center / spread update contrast {display(pooled(v))} · valid count per seed {np.isfinite(v[:,:,0]).sum(1).tolist()}','']
             d=o[sp+'_D']
-            summary+=[f'{sp} D [혼합 · 휴리스틱 포함] 회차 Return / 평균 Cost / 위반율 차이(%p) {cell(pooled(d))}.','']
+            summary+=[f'{sp} D [mixed · includes heuristic] episode Return / mean Cost / violation-rate difference (%p) {cell(pooled(d))}.','']
             def score(m):
                 y=a[sp+'_'+m][:,:,:,:3]
                 return y.mean((0,1,2))*[20,1,1]
@@ -193,7 +193,7 @@ def finish():
                 b=o[sp+'_Base'+h]
                 for arm in ('First','Sham'):
                     val=np.where(keep[:,:,None],o[sp+'_'+arm+h]-b,np.nan)
-                    summary+=[f'{sp} {arm}−Base {h} [혼합 · 휴리스틱 포함] {cell(pooled(val))}.','']
+                    summary+=[f'{sp} {arm}−Base {h} [mixed · includes heuristic] {cell(pooled(val))}.','']
         for j,s in enumerate(SEEDS):
             for m in MODELS:
                 rows=[dict(phase=i) for i in range(2)]
@@ -206,7 +206,7 @@ def finish():
                         if keep.any():
                             center,spread=y[keep,phase].mean(0)
                             rows[phase].update({prefix+'center_mse':center,prefix+'spread':spread})
-                    t=[display(v) for v in y[keep].mean(0)] if keep.any() else ['결측']*2
+                    t=[display(v) for v in y[keep].mean(0)] if keep.any() else ['missing']*2
                     table.append(f'|{task}|{sp}|{donor}|{s}|{m}|{keep.sum()}|{t[0]}|{t[1]}|')
                 meta0,_=package('E275','First success response',task+'FullGaussian',task+m,s,rows,
                        K=20,H=75,history='retained',eval_seed=2026123124,task=task,trials_per_split=256)
@@ -214,11 +214,11 @@ def finish():
                 entries.append((meta0,rows))
     assert len(entries)==36
     verdict=decide(stats)
-    lines=['# E275 · 첫 성공으로 얻는 위치 정보와 보정의 가치','',f'**{verdict}**','',
-           '오프라인 사후 진단. 원래 E124·129 판정은 유지한다. A는 좌표 제곱 단위, D는 회차 성공률 차이의 차이(1=100%p). 양의 값이 예상 방향이다. 시드 42·43·44 순. 표본 분산은 분모 32다.','',
-           '[시드별 전후](E275/centers.md) · [기존 주행 대조](E275/controls.md) · [전 회차](E129/episodes.md) · [사전 기준](E275/registered.md) · [검산](E275/check.json)','',
-           'D는 방법별 최초 성공 시점이 다르다. 같은 이력에서의 추정기 순위가 행동 차이를 일으켰는지는 [미확인]. 반복 지도와 기존 결과를 본 뒤 정한 방향이므로 탐색으로 한정한다.',
-           *summary,'',PLAN.read_text().split('## 자료와 대조')[1].split('## 발행')[0]]
+    lines=['# E275 · Value of the position information and correction gained from the first success','',f'**{verdict}**','',
+           'Offline post hoc diagnostic. The original E124·129 verdicts stand. A is in squared-coordinate units, D is the difference-in-differences of episode success rate (1=100%p). Positive values are the expected direction. Seeds in order 42·43·44. Sample variance uses denominator 32.','',
+           '[Before/after per seed](E275/centers.md) · [Existing-run contrasts](E275/controls.md) · [All episodes](E129/episodes.md) · [Pre-set criteria](E275/registered.md) · [Verification](E275/check.json)','',
+           'In D the time of first success differs by method. Whether the estimator ranking on the same history caused the action difference is [unverified]. Since the direction was set after seeing repeated maps and existing results, it is limited to exploration.',
+           *summary,'',PLAN.read_text().split('## Data and contrasts')[1].split('## Publication')[0]]
     (D/'centers.md').write_text('\n'.join(table)+'\n')
     (D/'controls.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,allow_nan=False,ensure_ascii=False))
@@ -238,7 +238,7 @@ def pipeline():
             with np.load(p) as f:
                 assert set(f.files)==set(obj)
                 for k,v in obj.items():np.testing.assert_array_equal(f[k],v)
-            log(f'{task} s{s} 원자료 40개와 대조 완료')
+            log(f'{task} s{s} cross-check with 40 raw-data files complete')
         if not (D/'check.json').exists():finish()
         guard()
         try:subprocess.run([sys.executable,__file__,'sync'],timeout=180,check=True)
@@ -246,7 +246,7 @@ def pipeline():
         guard()
         from finalize import finalize
         finalize('E275','E275')
-        log('발행 완료')
+        log('publication complete')
 if __name__=='__main__':
     arg=sys.argv[1]
     if arg=='register':

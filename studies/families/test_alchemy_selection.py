@@ -6,13 +6,13 @@ class SelectionTest(unittest.TestCase):
     def test_gate(self):
         ok=dict(mean=.05,lo=.01,hi=.09,seeds=[.05]*3)
         st={sp:{'FM/'+k:ok.copy() for k in ['A-U','A-W','O-U','A-Z']} for sp in a.SPLITS}
-        self.assertIn('선별 지지',a.decision(st))
+        self.assertIn('selection supported',a.decision(st))
         st['OOD']['FM/A-W'].update(lo=0,hi=.05)
-        self.assertTrue(a.decision(st).startswith('보류'))
+        self.assertTrue(a.decision(st).startswith('on hold'))
         st['OOD']['FM/A-W'].update(hi=.049)
-        self.assertIn('미진입',a.decision(st))
+        self.assertIn('not entered',a.decision(st))
         st['OOD']['FM/O-U'].update(hi=.03)
-        self.assertIn('상한',a.decision(st))
+        self.assertIn('upper bound',a.decision(st))
 
     def test_public(self):
         h=np.zeros((2,180,83))

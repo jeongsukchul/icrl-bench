@@ -115,12 +115,12 @@ def decide(checks,rows):
         safe=all(d[sp,k]['delta']<=1. for sp in SPLITS for k in ('C','V_pp'))
         win=(r['delta']>=.25 and r['low']>0 and sum(r[f's{s}']>0 for s in SEEDS)>=4
              and d['ID','R']['delta']>=-.5 and safe)
-        verdict='분산 불일치로 보류' if not match else (
-            '지지' if win else ('0.25 이득 기각' if r['high']<.25 else '보류'))
-        outcome[m+' 일치']='통과' if match else '미달'
-        outcome['FM 대 '+m]=verdict
-        outcome['FM 안전 기준 대 '+m]='충족' if safe else '미충족'
-    outcome['두 대조 동시 우위']='지지' if all(outcome['FM 대 '+m]=='지지' for m in BASELINES[:2]) else '미확인'
+        verdict='on hold due to variance mismatch' if not match else (
+            'supported' if win else ('0.25 gain rejected' if r['high']<.25 else 'on hold'))
+        outcome[m+' match']='passed' if match else 'not passed'
+        outcome['FM vs '+m]=verdict
+        outcome['FM safety criterion vs '+m]='met' if safe else 'not met'
+    outcome['both contrasts superior']='supported' if all(outcome['FM vs '+m]=='supported' for m in BASELINES[:2]) else 'unverified'
     return outcome
 
 def main():

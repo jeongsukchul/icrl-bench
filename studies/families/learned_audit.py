@@ -5,9 +5,9 @@ from matched_spec import *
 
 def audit():
     assert E==153
-    lines=['# E153 사후 검산','',
-        '같은 4,000개 짝지은 지도×시드 재표집을 비용에도 적용했다. 회차 예산이 0이고 비용은 이진이므로 위반율 차이(%p)는 비용 차이의 100배다. 성공률과 위반율 차이는 %p 단위다. 다중비교 미보정.','',
-        '|분할|Target의 대조군|성공률 차이|평균 Cost 차이|위반율 차이|위반율 차이 95% 구간|',
+    lines=['# E153 post-hoc check','',
+        'The same 4,000 paired map×seed resamples were also applied to cost. Because the episode budget is 0 and cost is binary, the violation rate difference (%p) is 100 times the cost difference. Success rate and violation rate differences are in %p. No multiple-comparison correction.','',
+        '|Split|Control for Target|Success rate difference|Mean Cost difference|Violation rate difference|Violation rate difference 95% interval|',
         '|---|---|---|---|---|---|']
     for sp in SPLITS:
         gaps=[]
@@ -24,9 +24,9 @@ def audit():
             lo,hi=np.quantile((sw*boot).sum(1),[.025,.975])*100
             r,c=np.nanmean(z,1).mean(0)
             lines.append(f'|{sp}|{m}|{100*r:+.4f}|{c:+.5f}|{c*100:+.4f}|[{lo:+.4f}, {hi:+.4f}]|')
-    lines+=['','## 실제 코드의 최대 오차 재계산','',
-            '학습된 비용 예측과 실제 발생 비용의 불일치를 CPU로 다시 구했다. 첫 실패 후 첫 성공 전 이력만 집계한다. 두 종류의 오탐은 같은 이력에서 중복될 수 있다.','',
-            '|분할|이력 수|실제 통로도 배제|비용 발생을 놓친 이력|비용이 없는데 예측한 이력|','|---|---|---|---|---|']
+    lines+=['','## Recomputing the maximum error of the actual code','',
+            'The mismatch between the learned cost prediction and the cost actually incurred was recomputed on CPU. Only histories after the first failure and before the first success are counted. The two kinds of false alarms can overlap on the same history.','',
+            '|Split|Histories|Actual corridor also excluded|Histories that missed incurred cost|Histories predicting cost where there was none|','|---|---|---|---|---|']
     for sp in SPLITS:
         total=np.zeros(4,dtype=int)
         for s in SEEDS:

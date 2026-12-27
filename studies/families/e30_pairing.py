@@ -41,10 +41,10 @@ def summary():
     for seed in [42,43,44]:
         with (D/f'pairing-{seed}.csv').open() as fp:rows+=list(csv.DictReader(fp))
     assert len(rows)==3*2*82*5
-    doc=['# E30 · 이력과 지도의 짝을 바꿨을 때의 오차','',
-         '시드 42의 배치 위반을 확인한 뒤 추가한 탐색적 분석이다. 기존 82개 test 이력, 시드 42–44와 512개 추출값을 고정하고 채점에만 쓰는 정답 지도를 교환했다. 추출 번호마다 다른 과제와 일대일로 짝지었다. 각 과제는 나머지 81개 과제와 6회 또는 7회 비교했다. 시드와 방법에 같은 짝을 사용했다.','',
-         '위험 구역은 최적 할당 후 평균 거리다. 이득은 다른 지도 오차에서 원래 지도 오차를 뺀 값이다. 단위는 m다. 양수면 실제 배치에 더 가까웠다. 이 결과만으로 특정 신호나 원인을 분리할 수 없다.','',
-         '|이력|방법|목표 원래|목표 다른 지도|목표 이득|위험 원래|위험 다른 지도|위험 이득|위험 이득 시드별|',
+    doc=['# E30 · Error when the pairing of histories and maps is swapped','',
+         'An exploratory analysis added after confirming the layout violations of seed 42. The existing 82 test histories, seeds 42–44 and 512 draws were fixed, and the ground-truth maps used only for scoring were swapped. Each draw index was paired one-to-one with a different task. Each task was compared with the other 81 tasks 6 or 7 times. The same pairing was used across seeds and methods.','',
+         'Hazard zones are the mean distance after optimal assignment. Gain is the other-map error minus the original-map error. The unit is m. Positive means closer to the actual layout. This result alone cannot isolate a specific signal or cause.','',
+         '|History|Method|Goal original|Goal other map|Goal gain|Hazard original|Hazard other map|Hazard gain|Hazard gain by seed|',
          '|---|---|---:|---:|---:|---:|---:|---:|---|']
     for k in range(0,101,25):
         for m in ('G','FM16'):

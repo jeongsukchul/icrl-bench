@@ -38,35 +38,35 @@ def shared_prefix(i,head,sp):
 def build(done):
     directory=REPO/'research/evidence/20261220_partial'
     directory.mkdir(exist_ok=True,parents=True)
-    text=['# 확정값 보존과 미확정 성분 재추정','',
-          '시드 42·43·44. 완료 보고서만 반영. 미완료는 대기 표시. 모든 이력은 회차 간 유지한다. 예산은 회차마다 초기화한다.',
-          'Free는 매회 전체 예측, Write는 전체 예측 후 고정값 삽입, Input은 고정값을 입력하고 전체 예측 후 삽입, Cond는 미확정 부분만 예측한다. 같은 추정기 안에서 가중치와 난수를 공유한다. XLand는 공개 목표 선형항의 분리만 비교한다.',
-          '[프로토콜](../../protocols/20261220_partial_context.md) · [로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench) · [기존 First 결과](../20261220_retention/README.md)','',
-          'Darkroom10은 첫 보상 후 목표 2차원이 모두 확인된다. 이후 미지 차원이 없어 같은 정책의 Write·Input·Cond가 동일하다. 훈련을 반복하지 않았다. [E133](../../../runs/track_a_1215/families_1218/reports/E133.md) · [전 회차](../../../runs/track_a_1215/families_1218/reports/E133/episodes.md)','']
-    appendix=['## 첫 부분 확인 직후의 오차 · 사후 진단','',
-              '이전 회차에서 처음으로 일부 성분이 관측됐고 아직 미지 성분이 있는 경우만 포함한다. 같은 추정기와 같은 훈련 시드 안에서 이전 행동을 결정한 코드와 첫 고정값이 동일하다. 아직 모르는 좌표의 실행 표본과 정답 사이 정규화 좌표당 제곱오차다. 예측 분포의 보정이나 다봉성 지표로 해석할 수 없다. 분모는 3시드의 과제·시드 쌍이며 서로 독립인 과제 수가 아니다. 추정기별 유효 집합도 다르다.',
-              '','|과제|분할|방법|쌍|Write|Input|Cond|','|'+'---|'*7]
+    text=['# Preserving confirmed values and re-estimating unconfirmed components','',
+          'Seeds 42·43·44. Only complete reports are included. Incomplete ones are marked as waiting. All histories are kept across episodes. The budget is reset every episode.',
+          'Free predicts everything every episode, Write inserts the fixed values after predicting everything, Input feeds the fixed values and inserts them after predicting everything, and Cond predicts only the unconfirmed part. Weights and noise are shared within the same estimator. XLand only compares separating the public goal linear term.',
+          '[Protocol](../../protocols/20261220_partial_context.md) · [Local W&B](http://127.0.0.1:8080/sukchul/icrl-bench) · [existing First results](../20261220_retention/README.md)','',
+          'In Darkroom10 both goal dimensions are confirmed after the first reward. No unknown dimension remains afterwards, so Write·Input·Cond of the same policy are identical. Training was not repeated. [E133](../../../runs/track_a_1215/families_1218/reports/E133.md) · [all episodes](../../../runs/track_a_1215/families_1218/reports/E133/episodes.md)','']
+    appendix=['## Error right after the first partial confirmation · post-hoc diagnostic','',
+              'Only cases where some components were first observed in the previous episode and unknown components still remain are included. Within the same estimator and the same training seed, the code that decided the previous action and the first fixed values are identical. The value is the squared error per normalized coordinate between the executed sample and the ground truth for the still-unknown coordinates. It cannot be interpreted as a calibration or multimodality metric of the predictive distribution. The denominator is task·seed pairs over 3 seeds, not the number of independent tasks. The valid set also differs per estimator.',
+              '','|Task|Split|Method|Pairs|Write|Input|Cond|','|'+'---|'*7]
     for i,e in ENV.items():
         task=TASKS[e][0]
         text.append(f'## E{i} {task}')
         if i not in done:
-            text+=['','검산 대기','']
+            text+=['','Waiting for verification','']
             continue
         root='../../../runs/track_a_1215/families_1218/reports/E'+str(i)
         rawlines=out(i).joinpath('draft.md').read_text().splitlines()
-        text+=['',*rawlines[2:6],f'[판정과 W&B 개별 링크]({root}.md) · [전 회차]({root}/episodes.md) · [시드별]({root}/seeds.md)','']
+        text+=['',*rawlines[2:6],f'[Verdict and individual W&B links]({root}.md) · [all episodes]({root}/episodes.md) · [per seed]({root}/seeds.md)','']
         table=[l for l in rawlines if l.startswith('|')]
         levels={tuple(l.split('|')[1:3]):l.split('|')[3:6] for l in table}
         for sp in SPLITS:
-            text+=['### '+sp,'','셀은 누적 Return / 평균 Cost / 회차 위반율(%). 대시는 예산이 없는 과제.','',
-                   '|방법|'+'|'.join(arms(i))+'|','|'+'---|'*(1+len(arms(i)))]
+            text+=['### '+sp,'','Cells are cumulative Return / mean Cost / episode violation rate (%). A dash marks tasks without a budget.','',
+                   '|Method|'+'|'.join(arms(i))+'|','|'+'---|'*(1+len(arms(i)))]
             for h in HEADS:
                 text.append('|'+h+'|'+'|'.join(' / '.join(levels[sp,a+h]) for a in arms(i))+'|')
                 if i!=140:
                     count,vals=shared_prefix(i,h,sp)
                     appendix.append(f'|{task}|{sp}|{h}|{count}|'+ '|'.join(f'{a:.5f}' for a in vals)+'|')
             text+=['',' · '.join(m+' '+' / '.join(levels[sp,m]) for m in DIRECT),'']
-        text+=['|분할|차이|Δ Return|세계 95%|42 / 43 / 44|Δ 평균 Cost|Δ 위반율 %p|','|'+'---|'*7]
+        text+=['|Split|Difference|Δ Return|World 95%|42 / 43 / 44|Δ mean Cost|Δ violation rate %p|','|'+'---|'*7]
         text+=[l for l in table if ' − ' in l and l.split('|')[2].startswith('Cond') and (' − Write' in l or ' − Whole' in l or ' − Input' in l)]
         text.append('')
     path=directory/'README.md'

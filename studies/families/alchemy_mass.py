@@ -219,29 +219,29 @@ def decide(t):
     rate=t['OOD']['switch']
     idgain=t['ID']['mix_gain']
     c=t['OOD']['conditional']
-    if rate['hi']<.05 or idgain['hi']<=-.02:call='실용 크기 미달'
-    elif N*rate['mean']<20:call='보류'
-    elif c['hi']<=0:call='실용 크기 미달'
-    elif rate['mean']>=.05 and c['lo']>0 and idgain['lo']>-.02:call='지지'
-    else:call='보류'
-    return '첫 행동 분기에서 혼합 사전의 공개 반응 예측 '+call
+    if rate['hi']<.05 or idgain['hi']<=-.02:call='practical size below threshold'
+    elif N*rate['mean']<20:call='on hold'
+    elif c['hi']<=0:call='practical size below threshold'
+    elif rate['mean']>=.05 and c['lo']>0 and idgain['lo']>-.02:call='supported'
+    else:call='on hold'
+    return 'public-reaction prediction of the mixture prior at the first-action branch '+call
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E362 · Alchemy 첫 행동과 반응열 예측 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 2,048개 대응 재표집 1만 회. [전체 추출](E362/cells.md). 방법별 관측열 로그확률(nat), mix_gain과 flat_gain은 Official 대비 차이, switch는 첫 행동 집합이 겹치지 않는 비율, conditional은 해당 경우의 mix_gain이다. versions는 남은 가설 수, obs_count는 채점에 쓴 고유 순서 수다.','',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|제외한 재표집 수|','|---|---|---:|---|---:|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E362 · First action and reaction-sequence prediction in Alchemy · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 2,048 per split. [All draws](E362/cells.md). Log-probability (nat) of the observation sequence per method; mix_gain and flat_gain are differences from Official, switch is the fraction where the first-action sets do not overlap, conditional is mix_gain in those cases. versions is the number of remaining hypotheses, obs_count is the number of unique sequences used for scoring.','',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|Excluded resamples|','|---|---|---:|---|---:|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             if v['mean'] is None:
-                lines.append(f'|{sp}|{k}|[미확인]|[미확인]|10000|')
+                lines.append(f'|{sp}|{k}|[unverified]|[unverified]|10000|')
             else:
                 lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|{v['excluded']}|")
-    cells=['# E362 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join(KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+    cells=['# E362 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join(KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -268,7 +268,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E362-*.npz'))==set(dst(*j) for j in JOBS)
@@ -277,11 +277,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E362','E362')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

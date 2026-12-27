@@ -8,10 +8,10 @@ from results import LINK,rid
 
 def status():
     now=datetime.now(ZoneInfo('Asia/Seoul')).strftime('%F %T KST')
-    lines=['# Student와 belief 학습 현황','',now,'',
-      '분할별 ID·OOD 원자료가 모두 저장된 정책을 평가 완료로 센다. 과제별 검산은 별도다.',
-      f'[로컬 W&B]({LINK})에서 config.experiment_id로 필터하고 job_type을 train 또는 eval로 고른 후 config.method로 묶는다. train/updates 대비 train/loss와 ID·OOD 각각 episode 대비 cumulative_return을 확인한다. E59는 mean_cost, cumulative_violation을 함께 확인한다.',
-      '','|과제|Student 저장|추정기 저장|양쪽 평가|W&B 검산|보고서|','|---|---:|---:|---:|---:|---|']
+    lines=['# Student and belief training status','',now,'',
+      'A policy counts as evaluation complete when the raw ID·OOD data of each split are all saved. Per-task checks are separate.',
+      f'In [local W&B]({LINK}), filter by config.experiment_id, choose train or eval as job_type, then group by config.method. Check train/loss against train/updates and cumulative_return against episode for each of ID·OOD. For E59 also check mean_cost and cumulative_violation.',
+      '','|Task|Students saved|Estimators saved|Both evaluations|W&B check|Report|','|---|---:|---:|---:|---:|---|']
     links=[]
     done=True
     for e,(name,*_) in SPECS.items():
@@ -24,7 +24,7 @@ def status():
         receipts=list((ROOT/'reports/wandb').glob('fam1218'+e.lower()+'*.json'))
         ready=(ROOT/'reports'/f'{e}.md').is_file()
         done=done and ready and len(receipts)==2*npol+nf
-        dest=f'[{e}](reports/{e}.md)' if ready else f'[설계](reports/{e}/registered.md)'
+        dest=f'[{e}](reports/{e}.md)' if ready else f'[design](reports/{e}/registered.md)'
         lines.append(f'|{e} {name}|{pol}/{npol}|{fit}/{nf}|{ev}/{npol}|{len(receipts)}/{2*npol+nf}|{dest}|')
         links.extend(['',f'## {e} · {name}',''])
         for m in fits(e)+all_m:

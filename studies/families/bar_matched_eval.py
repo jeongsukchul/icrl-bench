@@ -149,4 +149,4 @@ verify()
 train=load('train')
 models={name:fit(name) for name in FITS}
 for sp in SPLITS:evaluate(sp,models)
-log(f's{SEED} 전체 평가 완료')
+log(f's{SEED} full evaluation complete')

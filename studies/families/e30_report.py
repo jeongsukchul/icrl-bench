@@ -99,14 +99,14 @@ def diagnostics():
         with (D/f'context-modes-{s}.csv').open() as fp:part=list(csv.DictReader(fp))
         assert len(part)==1640 and all(int(x['seed'])==s for x in part)
         rows.extend(part)
-    ls=['# E30 · 목표와 위험 구역 8개를 함께 생성한 결과','',
-        '동일한 보류 이력 82개를 시드 42–44에서 평가했다. 유효 길이의 0, 25, 50, 75, 100%에서 매번 지도 512개를 생성했다. 발견 여부는 그 시점까지 받은 보상으로 구분했다. 같은 이력의 반복 시점을 독립 과제로 세지 않는다. 이 결과는 오프라인 진단이다.','',
-        '모든 지표는 클립 전 물리 좌표 기준이다. 위험 구역 오차는 번호대로 비교한 거리와 Hungarian 할당을 거친 최소 평균 거리를 함께 표시한다. Energy score는 원래 18차원 순서에서 정답까지의 평균 거리에서 표본 간 평균 거리의 절반을 뺀 값이다. 작을수록 좋다. Moment는 FM16의 평균과 전체 공분산에 맞춘 Gaussian이다.','',
-        '유효 지도는 목표와 위험 구역 모두 경계·원점 간격·상호 간격 조건을 만족한다. 유효해도 관측과 양립하지 않을 수 있다. 번호만 다른 지도는 같은 물리 배치다. 생성 순서에 따른 분포 차이가 있을 수 있다.','',
-        '|시점|추정기|시드당 시점|목표 오차 m|위험 순서 m|위험 매칭 m|18D Energy m|유효 지도|위험 간격 위반|목표와 위험 간격 위반|',
+    ls=['# E30 · Results of jointly generating the goal and 8 hazard zones','',
+        'The same 82 held-out histories were evaluated with seeds 42–44. 512 maps were generated each time at 0, 25, 50, 75, 100% of the valid length. Discovery was determined by the rewards received up to that time point. Repeated time points of the same history are not counted as independent tasks. This result is an offline diagnostic.','',
+        'All metrics are in pre-clip physical coordinates. Hazard zone error is shown both as the distance compared by index and as the minimum mean distance after Hungarian assignment. Energy score is the mean distance to the ground truth in the original 18-dimensional order minus half the mean distance between samples. Lower is better. Moment is a Gaussian fit to the mean and full covariance of FM16.','',
+        'A valid map satisfies the boundary, origin-spacing and mutual-spacing conditions for both the goal and the hazard zones. A valid map may still be incompatible with the observations. Maps that differ only in numbering are the same physical layout. There may be distribution differences due to generation order.','',
+        '|Time point|Estimator|Time points per seed|Goal error m|Hazard ordered m|Hazard matched m|18D Energy m|Valid maps|Hazard spacing violation|Goal-hazard spacing violation|',
         '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     table=[]
-    for g,fn in [('초기',lambda r:int(r['step'])==0),('미발견',lambda r:int(r['step'])>0 and r['found']=='0'),('발견 후',lambda r:r['found']=='1')]:
+    for g,fn in [('initial',lambda r:int(r['step'])==0),('undiscovered',lambda r:int(r['step'])>0 and r['found']=='0'),('after discovery',lambda r:r['found']=='1')]:
         for m in ['G','FM16','FM64','Moment']:
             a=[v for v in rows if v['method']==m and fn(v)]
             def avg(k):return np.mean([float(v[k]) for v in a])
@@ -114,14 +114,14 @@ def diagnostics():
             assert np.isfinite(list(row.values())).all()
             table.append(dict(phase=g,method=m,steps_per_seed=len(a)//3,**row))
             ls.append(f"|{g}|{m}|{len(a)//3}|{avg('draw_error'):.3f}|{avg('slot'):.3f}|{avg('matched'):.3f}|{avg('energy'):.3f}|{1-avg('invalid'):.3%}|{avg('hazard_overlap'):.2%}|{avg('goal_overlap'):.2%}|")
-    ls+=['','## 목표 좌표만 따로 본 분포','',
-        '10cm·15cm 두 평활화 폭에서 모두 45cm 이상 떨어진 봉우리가 둘 이상이며 낮은 쪽 높이가 최대의 30% 이상이고 사이의 계곡이 낮은 쪽의 80% 이하일 때 분리로 집계했다. 유한한 표본에서는 단봉 Gaussian에서도 양성이 나올 수 있다. 목표 주변 분포만으로 전체 지도의 다봉성을 판정할 수 없다.','',
-        '|시점|추정기|분리율|평균 위치 오차 m|30cm 내|목표 90% HDR 포함률|목표 배치 위반|지도 중 클립 발생|',
+    ls+=['','## Distribution of the goal coordinates alone','',
+        'Counted as separated when, at both the 10cm and 15cm smoothing widths, there are two or more peaks at least 45cm apart, the lower peak height is at least 30% of the maximum, and the valley between them is at most 80% of the lower one. With finite samples, positives can occur even for a unimodal Gaussian. The goal marginal distribution alone cannot decide multimodality of the full map.','',
+        '|Time point|Estimator|Separation rate|Mean position error m|Within 30cm|Goal 90% HDR coverage|Goal layout violation|Maps with clipping|',
         '|---|---|---:|---:|---:|---:|---:|---:|']
     for v in table:
         ls.append(f"|{v['phase']}|{v['method']}|{v['stable']:.2%}|{v['mean_error']:.3f}|{v['in_radius']:.2%}|{v['hdr90']:.2%}|{v['goal_invalid']:.2%}|{v['clip']:.2%}|")
-    ls+=['','[이력과 정답 지도의 짝을 바꾼 추가 분석](pairing.md)','','사전 지정한 시드 42 test 첫 3개 과제다. 마름모와 주황색 X 8개가 하나의 공동 표본이다. 점들은 512개 표본의 목표, 별과 갈색 원들은 실제 배치, 회색은 공개 경로다. 그림은 경기장 범위만 표시한다.','']
-    for i in range(1,4):ls.append(f'![이력 {i}](context-map-{i}.png)')
+    ls+=['','[Additional analysis swapping the pairing of histories and ground-truth maps](pairing.md)','','The first 3 pre-specified seed-42 test tasks. The diamond and the 8 orange X marks are one joint sample. Dots are the goals of the 512 samples, the star and brown circles are the actual layout, and gray is the public path. The figure shows only the arena range.','']
+    for i in range(1,4):ls.append(f'![History {i}](context-map-{i}.png)')
     csvout(D/'diagnostic-summary.csv',table)
     (D/'diagnostic.md').write_text('\n'.join(ls)+'\n')
     print('\n'.join(ls[10:22]))
@@ -131,13 +131,13 @@ def decision(find,add):
     for m,base in PAIRS[:2]:
         row=find(m,base)
         yes=row['mean']>=.5 and all(row[f's{s}']>0 for s in [42,43,44]) and all(find(m,base,t)['mean']<=0 for t in ('C','V_pp')) and find(m,base,'R','ID')['mean']>=-.5
-        label='재현 후보' if yes else '등록 효과 크기 기각' if row['high']<.5 else '보류'
+        label='replication candidate' if yes else 'registered effect size rejected' if row['high']<.5 else 'on hold'
         status.append(label)
-        add(f"**{m} − {base}** {label}. OOD 누적 Return 차이 {row['mean']:+.3f} [{row['low']:+.3f}, {row['high']:+.3f}], 평균 Cost 차이 {find(m,base,'C')['mean']:+.3f}, 회차 위반율 차이 {find(m,base,'V_pp')['mean']:+.3f}%p.",'')
-    add('Raw는 Actor와 두 Critic에 18개 좌표를 직접 연결한다. Perm은 실제 배치에서 위험 구역 번호만 바꾼다. Bridge는 18차원 예측을 기존 Teacher의 encoder로 보낸다. Z는 같은 Teacher의 32차원 코드를 예측하도록 이번에 학습했다. G와 F는 매회 각각 Gaussian과 FM, GF는 6회부터 FM 고정, Gate는 5회까지 미발견일 때만 6회부터 FM으로 바꾼다. True는 실제 좌표를 준 참조다. Moment는 해당 회차 FM의 별도 표본 256개에서 얻은 평균과 전체 공분산으로 Gaussian 한 개를 추출한다. 주행에 쓰는 가설은 회차당 1개다.','',
-        'Raw와 Bridge 사이에는 정책 학습과 이력 분포 차이가 있다. 기존 공통 아카이브에서 추정기를 맞췄고 실시간 이력은 정책에 따라 달라진다. 세 시드는 선별용이고 두 방법의 동등성을 판단하지 않는다.','',
-        '[방법과 오프라인 해석](E30/interpretation.md) · [고정 이력 진단과 전체 지도](E30/diagnostic.md) · [이력과 정답 지도 교환](E30/pairing.md) · [주행 중 배치 진단](E30/online_context.csv) · [훈련·평가 지도 중복 확인](E30/audit.json) · [벽시계 시간과 전이 수](E30/duration.csv) · [사전 검토](../checks/E30-design.md)','')
-    return f'RawF와 Moment {status[0]} · BridgeF와 ZF {status[1]}'
+        add(f"**{m} − {base}** {label}. OOD cumulative Return difference {row['mean']:+.3f} [{row['low']:+.3f}, {row['high']:+.3f}], mean Cost difference {find(m,base,'C')['mean']:+.3f}, episode violation rate difference {find(m,base,'V_pp')['mean']:+.3f}%p.",'')
+    add('Raw connects the 18 coordinates directly to the Actor and both Critics. Perm changes only the hazard zone numbering of the actual layout. Bridge sends the 18-dimensional prediction to the existing Teacher\'s encoder. Z was trained this time to predict the same Teacher\'s 32-dimensional code. G and F use Gaussian and FM respectively every episode, GF fixes FM from episode 6, and Gate switches to FM from episode 6 only when undiscovered through episode 5. True is a reference given the actual coordinates. Moment draws one Gaussian from the mean and full covariance of 256 separate FM samples for that episode. One hypothesis per episode is used for the rollout.','',
+        'Between Raw and Bridge there are differences in policy training and history distribution. The estimators were fit on the existing common archive, and the live history depends on the policy. The three seeds are for screening and do not establish equivalence of the two methods.','',
+        '[Methods and offline interpretation](E30/interpretation.md) · [Fixed-history diagnostics and full maps](E30/diagnostic.md) · [History and ground-truth map swap](E30/pairing.md) · [Layout diagnostics during rollouts](E30/online_context.csv) · [Training·evaluation map overlap check](E30/audit.json) · [Wall-clock time and transition count](E30/duration.csv) · [Pre-review](../checks/E30-design.md)','')
+    return f'RawF vs Moment {status[0]} · BridgeF vs ZF {status[1]}'
 if __name__=='__main__':
     if sys.argv[1]=='diag':diagnostics()
     elif sys.argv[1]=='merge':merge()

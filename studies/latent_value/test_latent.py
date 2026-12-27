@@ -57,5 +57,5 @@ class DecisionTests(unittest.TestCase):
         def contrast(*args):
             return {k:0 for k in ('delta','low','high','s42','s43','s44')}
         with patch.object(st,'read',return_value=dict(checkpoint_sha256=1,teacher_sha256=1,adapter_sha256=1)):
-            self.assertEqual(st.evaluate(fake,curves,contrast,[]),{'goal':'기각','raw':'기각'})
+            self.assertEqual(st.evaluate(fake,curves,contrast,[]),{'goal':'rejected','raw':'rejected'})
 if __name__=='__main__':unittest.main()

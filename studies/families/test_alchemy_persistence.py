@@ -13,11 +13,11 @@ class Persistence(TestCase):
         np.testing.assert_array_equal(m.select(x),[[0,1,0],[0,1,0],[1,0,0],[0,1,1]])
     def test_gate(self):
         stats={sp:{pre+'_'+k:dict(mean=.05,lo=.01,hi=.07) for k in ('gain','switch') for pre in ('step','pair')} for sp in ('ID','OOD')}
-        self.assertTrue(m.decide(stats).endswith('추가 가치 지지'))
+        self.assertTrue(m.decide(stats).endswith('keeping twice supported'))
         stats['OOD']['step_gain']['hi']=.049
-        self.assertIn('미진입',m.decide(stats))
+        self.assertIn('not entered',m.decide(stats))
         stats['OOD']['step_switch']['mean']=19/m.N
-        self.assertIn('보류',m.decide(stats))
+        self.assertIn('on hold',m.decide(stats))
     def test_marginals(self):
         moves=np.repeat(np.arange(8)[None,:,None],6,axis=2).repeat(2,axis=0)
         moves[0,0,0]=1

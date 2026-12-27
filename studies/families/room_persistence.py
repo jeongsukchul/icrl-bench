@@ -159,7 +159,7 @@ def summarize(v,d):
     return q
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[];curves=[];pairs=[];summary=[];primary=[]
     for d,case in TASK.items():
         stats[case]={}
@@ -167,20 +167,20 @@ def finish(results):
             v={k:np.stack([results[d,s][k][j] for s in SEEDS]) for k in results[d,SEEDS[0]]}
             q=stats[case][sp]=summarize(v,d)
             for p in DONORS:
-                primary.append(f"{case} {sp} {p} 유효 경로 {q[p+'counts']}, 유효 목표 {q[p+'goals']}개")
+                primary.append(f"{case} {sp} {p} valid paths {q[p+'counts']}, {q[p+'goals']} valid goals")
             for k,t in q.items():
                 if k[1:] in ('counts','goals'):continue
-                row=f"|{case}|{sp}|{k} [혼합 · 휴리스틱 포함]|"
-                if t is None:row+='[미확인]|—|—|—|—|'
+                row=f"|{case}|{sp}|{k} [mixed · includes heuristic]|"
+                if t is None:row+='[unverified]|—|—|—|—|'
                 else:row+=f"{t['mean']:.6f}|[{t['lo']:.6f}, {t['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in t['seeds'])+'|—|—|'
                 pairs.append(row)
             for m in ARMS:
                 val=q[m+'/score']
                 win=q[m+'/window']
                 score=val['mean']
-                summary.append(f"|{case}|{sp}|{m} [혼합 · 휴리스틱 포함]|{score:.6f}|—|—|"+'|'.join(f"{q[m+'-'+base+'/score']['mean']:+.6f}" for base in KINDS[:2])+'|'+(f"{win['mean']:.6f}" if win else '[미확인]')+'|')
-                for s,y in zip([*SEEDS,'평균'],[*val['seeds'],score]):
-                    curves.append(f'|{case}|{sp}|{m} [혼합 · 휴리스틱 포함]|{s}|1|{y:.6f}|—|—|{y:.6f}|—|—|—|')
+                summary.append(f"|{case}|{sp}|{m} [mixed · includes heuristic]|{score:.6f}|—|—|"+'|'.join(f"{q[m+'-'+base+'/score']['mean']:+.6f}" for base in KINDS[:2])+'|'+(f"{win['mean']:.6f}" if win else '[unverified]')+'|')
+                for s,y in zip([*SEEDS,'mean'],[*val['seeds'],score]):
+                    curves.append(f'|{case}|{sp}|{m} [mixed · includes heuristic]|{s}|1|{y:.6f}|—|—|{y:.6f}|—|—|—|')
         for m in ARMS:
             for j,s in enumerate(SEEDS):
                 row=dict(episode=1)
@@ -200,13 +200,13 @@ def finish(results):
                 md['config'].update(comparison_suite='room_persistence',comparison_variable='continuation_policy_by_collector',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E353 · DarkRoom 연속 보상 이후의 유지와 복귀','',dec,'',rules,'',*primary,'',
-        '이름 첫 글자 A·F는 수집자, 다음 이름은 인계 뒤 정책이다. 대조의 두 정책은 동일한 수집자를 쓴다. score는 전체 회차, hit와 twice는 수집자의 발견과 연속 성공 비율이다. window는 적격 32단계 합, streak는 첫 이탈 전 길이, exit는 이탈 비율, back은 이탈 후 복귀 비율, reentry는 첫 복귀의 연속 길이, recovered는 복귀 이후 보상 합이다. 비율은 0~1이며 back, reentry, recovered는 미이탈·미복귀를 0으로 계산한다.','']
-    table=['|난이도|분할|항목|평균|목표 재표집 95%|42 / 43 / 44|평균 Cost|회차 위반율|','|'+'---|'*8]
+    head=['# E353 · DarkRoom retention and return after consecutive rewards','',dec,'',rules,'',*primary,'',
+        'The first letter A·F of a name is the collector, and the following name the policy after handoff. The two policies of a contrast use the same collector. score is over all episodes, and hit and twice are the discovery and consecutive-success shares of the collector. window is the sum over the eligible 32 steps, streak the length before the first exit, exit the exit share, back the share of returns after exit, reentry the consecutive length of the first return, and recovered the reward sum after the return. Shares are 0~1, and back, reentry, recovered count no-exit·no-return as 0.','']
+    table=['|Difficulty|Split|Item|Mean|Goal-resampling 95%|42 / 43 / 44|Mean Cost|Episode violation rate|','|'+'---|'*8]
     lines=head+table+[x for x in pairs if x.split('|')[3].split()[0][1:] in ('ASTEROID-FM8/window','ASTEROID-FM8/streak')]+['',
-        '|난이도|분할|방법|누적 Return|평균 Cost|회차 위반율|DPT 대비|ASTEROID 대비|32단계 보상|','|'+'---|'*9,*summary,'',
-        '[전 회차](E353/episodes.md) · [모든 대응 차이](E353/contrasts.md) · [통계](E353/statistics.json)']
-    (D/'episodes.md').write_text('\n'.join(head+['|난이도|분할|방법|시드|k|Return|Cost|회차 위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|'+'---|'*12,*curves])+'\n')
+        '|Difficulty|Split|Method|Cumulative Return|Mean Cost|Episode violation rate|Versus DPT|Versus ASTEROID|32-step reward|','|'+'---|'*9,*summary,'',
+        '[All episodes](E353/episodes.md) · [all paired differences](E353/contrasts.md) · [statistics](E353/statistics.json)']
+    (D/'episodes.md').write_text('\n'.join(head+['|Difficulty|Split|Method|Seed|k|Return|Cost|Episode violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|'+'---|'*12,*curves])+'\n')
     (D/'contrasts.md').write_text('\n'.join(head+table+pairs)+'\n')
     assert len(jobs)==len(paths())==60
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -232,7 +232,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E353','E353')
-    log('E353 검산과 발행 완료')
+    log('E353 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -45,9 +45,9 @@ class StudyTests(unittest.TestCase):
         def test(upper,oracle):
             return decision([dict(student='goal',split='OOD',delta=v,high=upper,low=.01,s42=v,s43=v,s44=v)
                             for v in (2.,3.,oracle)],[dict(student='goal',fit_tasks=200,test_tasks=200)],'goal')
-        self.assertTrue(test(4.,3.).startswith('보류'))
-        self.assertIn('기각',test(4.,99.))
-        self.assertEqual('보류',test(5.,99.))
+        self.assertTrue(test(4.,3.).startswith('on hold'))
+        self.assertIn('rejected',test(4.,99.))
+        self.assertEqual('on hold',test(5.,99.))
 
     def test_no_assignment_gain_for_constant_contrast(self):
         g=np.arange(5*24*3).reshape(5,24,3)*1.
@@ -61,12 +61,12 @@ class StudyTests(unittest.TestCase):
                 s42=1,s43=1,s44=1,s45=1,s46=-1)
            for sp in ['ID','OOD'] for base in ('GG','GF','RandomRate','SpreadG') for m in ('R','C','V_pp')]
         stats=[dict(ratio_median=1.,clip_pct=1,invalid=0)]
-        self.assertEqual(decide(a,stats)['FM 추가 가치'],'지지')
+        self.assertEqual(decide(a,stats)['FM added value'],'supported')
         stats[0]['ratio_median']=1.2
-        self.assertEqual(decide(a,stats)['FM 추가 가치'],'분산 대조 보류')
+        self.assertEqual(decide(a,stats)['FM added value'],'variance contrast on hold')
         a[1]['delta']=1.1
         d=decide(a,stats)
-        self.assertEqual(d['안전 기준'],'미충족')
-        self.assertEqual(d['FM 추가 가치'],'순차 검정 미진입')
+        self.assertEqual(d['safety criterion'],'not met')
+        self.assertEqual(d['FM added value'],'sequential test not entered')
 
 if __name__=='__main__':unittest.main()

@@ -147,7 +147,7 @@ def worker():
         write(tmp,**info,swapped=y,delta=delta,protocol=digest(PLAN),seed=s,method=m,split=sp)
         validate(tmp,j,info)
         tmp.replace(path)
-        log(f'{s} {m} {sp} 원본과 교환 검산 완료, 원본 중심 최대 차이 {delta:.3g}')
+        log(f'{s} {m} {sp} source and swap verification complete, max source-center difference {delta:.3g}')
         del a,b
 
 def bootstrap(cases):
@@ -164,9 +164,9 @@ def bootstrap(cases):
     return np.percentile(np.concatenate(boot),[2.5,97.5],axis=0).T
 
 def verdict(bounds,values):
-    if bounds[0]>0 and min(values)>0 and min((sum(values)-values)/2)>0:return '공통 실패 이력의 주된 기여 지지'
-    if bounds[1]<0:return '공통 실패 이력 중심 설명 중단'
-    return '공통 실패 이력 기여 보류'
+    if bounds[0]>0 and min(values)>0 and min((sum(values)-values)/2)>0:return 'primary contribution of common failure history supported'
+    if bounds[1]<0:return 'common-failure-history-centered explanation stopped'
+    return 'common failure history contribution on hold'
 
 def finish():
     results={}
@@ -175,21 +175,21 @@ def finish():
         a,b,info=panel(*j)
         results[j]=validate(dest(*j),j,info)
         del a,b
-    desc=('DarkPoint 오프라인 진단. E282의 평가 2026123124, ID·OOD 각 256개 지도, K20 H75, 매회 물리·예산 복원, 공개 이력 유지. '
-          'S는 DPTFull 또는 ASTEROIDFull(학습 42·43·44), P는 E30Prior [혼합 · 휴리스틱 포함](동결 Teacher 42, 수집 42·43·44). '
-          'FM 27개 동결, 32표본, 잡음 2026141282/3. 새 주행·학습 없음.')
-    rules=('[휴리스틱] P는 수집 때 독립 지도 코드 1024개에서 균일 표집해 8스텝마다 갱신했다. '
-           '[휴리스틱] 진단 때 양쪽 첫 성공 전에 공통으로 있는 실패 회차 수만큼 처음부터 맞교환했다. '
-           '[휴리스틱] 진단에서 전체(A) 또는 목표(G) 훈련 속도 손실이 낮은 FM을 선택하고 동률은 균등 평균했다. '
-           '[정답 참조] 실제 좌표는 채점 전용이다. 직접 정책 수집의 전문가 라벨은 폐기했다.')
-    formula=('첫 글자는 앞부분, 둘째는 뒷부분이다. R은 A−G 목표 중심 MSE다. D=R(PP)−R(SS), '
-             'F=((R(PP)−R(SP))+(R(PS)−R(SS)))/2, T=F−D/2다. 지도 256개를 수집 번호에 공통으로 1만 회 재표집했다. '
-             '구간은 수집자와 모델을 고정한 95% 백분위 구간이다. 교환이 없는 지도도 F=0으로 포함했다.')
-    lines=['# E283 · 첫 성공 전 실패 이력의 기여','',desc,'',rules,'',formula,'',
-        '|분할|직접 수집자|공통 성공 수|교환 가능 수|D|F [95% 구간]|나머지|T [95% 구간]|','|---|---|---|---|---|---|---|---|']
-    table=['# E283 · 시드별 목표 중심 오차와 순위 차이','',desc,'',rules,'',formula,'',
-           'P와 S를 뒷부분에 고정했을 때의 효과는 각각 FP, FS다. 상호작용은 FP−FS다. PP·SP·PS·SS는 각각 27모델 평균 목표 MSE다.','',
-           '|분할|S|시드|공통|교환 가능|D|F|나머지|T|FP|FS|상호작용|PP|SP|PS|SS|','|---|'+'---|'*15]
+    desc=('DarkPoint offline diagnostic. Evaluation 2026123124 of E282, 256 maps each for ID·OOD, K20 H75, physics and budget restored every episode, public history retained. '
+          'S is DPTFull or ASTEROIDFull (training 42·43·44), P is E30Prior [mixed · includes heuristic] (frozen Teacher 42, collection 42·43·44). '
+          '27 frozen FM, 32 samples, noise 2026141282/3. No new runs or training.')
+    rules=('[heuristic] During collection P sampled uniformly from 1024 independent map codes and updated every 8 steps. '
+           '[heuristic] In the diagnostic, as many failed episodes as both sides share before their first success were swapped from the start. '
+           '[heuristic] In the diagnostic the FM with the lower overall (A) or goal (G) training velocity loss was selected and ties were averaged uniformly. '
+           '[ground-truth reference] Actual coordinates are for scoring only. The expert labels of the direct-policy collection were discarded.')
+    formula=('The first letter is the front part, the second the back part. R is the A−G goal-center MSE. D=R(PP)−R(SS), '
+             'F=((R(PP)−R(SP))+(R(PS)−R(SS)))/2, T=F−D/2. The 256 maps were resampled 10,000 times in common across collection numbers. '
+             'Intervals are 95% percentile intervals with collector and model fixed. Maps without a swap are included with F=0.')
+    lines=['# E283 · Contribution of failure history before the first success','',desc,'',rules,'',formula,'',
+        '|Split|Direct collector|Common successes|Swappable count|D|F [95% interval]|Remainder|T [95% interval]|','|---|---|---|---|---|---|---|---|']
+    table=['# E283 · Per-seed goal-center error and rank difference','',desc,'',rules,'',formula,'',
+           'The effects with P and S fixed in the back part are FP and FS respectively. The interaction is FP−FS. PP·SP·PS·SS are each the goal MSE averaged over 27 models.','',
+           '|Split|S|Seed|Common|Swappable|D|F|Remainder|T|FP|FS|Interaction|PP|SP|PS|SS|','|---|'+'---|'*15]
     stats={}
     entries=[]
     names=['original_D','failure_F','remainder','T','FP','FS','interaction']
@@ -221,12 +221,12 @@ def finish():
             entries.append((cfg,rows))
     prim=stats['ID_ASTEROIDFull']
     maxerr=max(row['delta'] for row in results.values())
-    lines+=['','주대조는 ID ASTEROIDFull이다. 수집 번호 42·43·44를 하나씩 제외한 F는 '+', '.join(map(fmt,prim['omit_F']))+'이다. '
-             '원본 표본 중심 최대 재현 차이 '+f'{maxerr:.3g}'+'.','',
-             '두 수집자 중 먼저 성공한 쪽보다 더 길게 이어진 실패와 성공 시점·성공 경로는 나머지에 함께 들어간다. '
-             '교환한 이력은 고정된 행동열로 만들었다. 실제 정책이 교환 뒤에도 같은 행동을 고를지는 [미확인]이다. '
-             '정책 성과와 안전 개선을 판정하지 않는다. Fable 설계 검토는 한도 초과로 [미확인].','',
-             '[시드별 대조 및 목표 MSE](E283/cells.md) · W&B condition 순서는 PP, SP, PS, SS다.']
+    lines+=['','The primary contrast is ID ASTEROIDFull. F with collection numbers 42·43·44 left out one at a time is '+', '.join(map(fmt,prim['omit_F']))+'. '
+             'Max reproduction difference of source sample centers '+f'{maxerr:.3g}'+'.','',
+             'Failures that continued longer than the earlier-succeeding of the two collectors, and success timing and success path, all go into the remainder. '
+             'The swapped histories were built from fixed action sequences. Whether the actual policy would choose the same actions after the swap is [unverified]. '
+             'Policy outcome and safety improvement are not judged. Fable design review [unverified] because the limit was exceeded.','',
+             '[Per-seed contrasts and goal MSE](E283/cells.md) · The W&B condition order is PP, SP, PS, SS.']
     (D/'cells.md').write_text('\n'.join(table)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,ensure_ascii=False,allow_nan=False))
     write(D/'statistics.json',verdict=dec,stats=stats,maxerr=maxerr)
@@ -259,7 +259,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E283','E283')
-        log('발행 완료')
+        log('publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

@@ -120,17 +120,17 @@ def checked(d,s,m):
         np.testing.assert_array_equal(r,a['reward'])
         v=t.reshape(2,d*d//5,-1)
         return r,np.where(v.any(-1),v.argmax(-1)+1,400*d+1)
-RULES=PLAN.read_text().split('## 조건')[1].split('## 서비스')[0].strip()
+RULES=PLAN.read_text().split('## Conditions')[1].split('## Service')[0].strip()
 def judge(stats,bad):
     assert not bad
-    return '기술 복구 완료 · Hard 최초 보상까지 행동 일치, E329 보류 유지'
+    return 'technical repair complete · Hard actions match up to the first reward, E329 on hold kept'
 def finish():
     stats={}
     jobs=[]
-    pre=[RULES,'','모델과 평가 시드는 원본과 같다. 기존 목표 재사용 탐색 분석이다. 미발견 시 첫 보상까지 행동 수는 40H+1이다. After는 [혼합 · 휴리스틱 포함]이다.','']
-    table=['|난이도|분할|방법|누적 Return|DPT 대비|ASTEROID 대비|최초 보상까지 행동 수|평균 Cost|회차 위반율|','|---|---|---|---:|---:|---:|---:|---|---|']
-    curves=['# E330 · 회차별 평균과 동일 과제 대응 차이','',*pre,'|난이도|분할|방법|시드|회차|Return|누적 Return|Cost|위반율|','|---|---|---|---|---|---|---|---|---|']
-    paired=['|난이도|분할|Full에서 뺀 조건|누적 Return 차이|정규화 %p [95%]|시드별 %p|발견 단축 행동 수 [95%]|평균 Cost|회차 위반율|','|---|---|---|---:|---:|---|---:|---|---|']
+    pre=[RULES,'','Models and evaluation seeds are the same as the original. An exploratory analysis reusing existing goals. When undiscovered, the number of actions until the first reward is 40H+1. After is [mixed · includes heuristic].','']
+    table=['|Difficulty|Split|Method|Cumulative Return|Versus DPT|Versus ASTEROID|Actions until first reward|Mean Cost|Episode violation rate|','|---|---|---|---:|---:|---:|---:|---|---|']
+    curves=['# E330 · per-episode means and same-task paired differences','',*pre,'|Difficulty|Split|Method|Seed|Episode|Return|Cumulative Return|Cost|Violation rate|','|---|---|---|---|---|---|---|---|---|']
+    paired=['|Difficulty|Split|Condition subtracted from Full|Cumulative Return difference|Normalized %p [95%]|Per-seed %p|Actions saved until discovery [95%]|Mean Cost|Episode violation rate|','|---|---|---|---:|---:|---|---:|---|---|']
     audit={}
     for d,case in TASK.items():
         st=stats[case]={}
@@ -151,7 +151,7 @@ def finish():
                         v=reward[j,i,sid]
                         if ref is not None:v=v-reward[ref,i,sid]
                         for t,(r,c) in enumerate(zip(v.mean(0),v.cumsum(1).mean(0))):
-                            curves.append(f'|{case}|{sp}|{m}{label}|{s}|{t+1}|{r:.6f}|{c:.6f}|해당 없음|해당 없음|')
+                            curves.append(f'|{case}|{sp}|{m}{label}|{s}|{t+1}|{r:.6f}|{c:.6f}|not applicable|not applicable|')
                             if ref is None:rows[t].update({sp+'/reward':float(r),sp+'/cumulative_return':float(c)})
                 base=ARMS[refindex] if m in NEW else 'ASTEROIDFull' if m=='DPTFull' else 'DPTFull'
                 md,row=package('E330','DarkRoom prefix repair',case+'-'+base,case+'-'+m,s,rows,
@@ -164,7 +164,7 @@ def finish():
             st[sp]={}
             v=reward[:,:,sid].sum(-1)
             for j,m in enumerate(ARMS):
-                table.append(f'|{case}|{sp}|{m}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|{first[j,:,sid].mean():.3f}|해당 없음|해당 없음|')
+                table.append(f'|{case}|{sp}|{m}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|{first[j,:,sid].mean():.3f}|not applicable|not applicable|')
             ix=np.random.default_rng(2027390329+d).integers(v.shape[-1],size=(10000,v.shape[-1]))
             for m in NEW:
                 j=ARMS.index(m)
@@ -178,10 +178,10 @@ def finish():
                 st[sp][m]=dict(mean=norm.mean(),ci=[lo,hi],seeds=norm.mean(1).tolist(),delta=diff.mean(),
                     time=dt.mean(),time_ci=[l,h],time_seeds=dt.mean(1).tolist())
                 seeds=', '.join(f'{a:+.4f}' for a in norm.mean(1))
-                paired.append(f'|{case}|{sp}|{m}|{diff.mean():+.5f}|{norm.mean():+.5f} [{lo:+.5f}, {hi:+.5f}]|{seeds}|{dt.mean():+.3f} [{l:+.3f}, {h:+.3f}]|해당 없음|해당 없음|')
+                paired.append(f'|{case}|{sp}|{m}|{diff.mean():+.5f}|{norm.mean():+.5f} [{lo:+.5f}, {hi:+.5f}]|{seeds}|{dt.mean():+.3f} [{l:+.3f}, {h:+.3f}]|not applicable|not applicable|')
     bad=sum(map(sum,audit.values()))
     dec=judge(stats,bad)
-    lines=['# E330 · DarkRoom Hard 동일 이력 복구','',dec,'',*pre,f'After 최초 보상까지 행동 불일치 {bad}건. 발견 단축은 개입−Full, 보상은 Full−개입이다.','',*paired,'',*table,'','[전 회차 및 대응 차이](E330/episodes.md) · [통계](E330/statistics.json) · Fable 한도 [미확인]']
+    lines=['# E330 · DarkRoom Hard same-history repair','',dec,'',*pre,f'After: {bad} action mismatches up to the first reward. Discovery saving is intervention−Full, and reward is Full−intervention.','',*paired,'',*table,'','[All episodes and paired differences](E330/episodes.md) · [statistics](E330/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==len(paths())==18
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -215,7 +215,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E330','E330')
-    log('E330 검산과 발행 완료')
+    log('E330 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

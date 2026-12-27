@@ -33,8 +33,8 @@ class Recovery(unittest.TestCase):
         q=dict(mean=.5,lo=.01,hi=.9,seeds=[.5]*3)
         x={'FM/keep_gain':q,'FM/Same-Own':dict(mean=.1,lo=-.2,hi=.3),'FM/Same-Wrong':q,'FM/Same-Empty':q}
         st=dict(ID=x,OOD=x)
-        self.assertIn('이력 자체 이득 후보',a.decision(st))
+        self.assertIn('gain from history itself: candidate',a.decision(st))
         x['FM/Same-Own']['lo']=.01
-        self.assertTrue(a.decision(st).startswith('보류'))
+        self.assertTrue(a.decision(st).startswith('on hold'))
         x['FM/keep_gain']=dict(hi=.49)
-        self.assertIn('수집 가치',a.decision(st))
+        self.assertIn('collection value',a.decision(st))

@@ -10,7 +10,7 @@ POLICIES = ('Student','SCARED')
 MODES = ('Fixed','Yaw')
 N, K, H = 256, 20, 75
 METHODS = [f'{p}_{q}_{m}' for p in POLICIES for q in MODES for m in ('Base','Replay')]
-LABELS = ('누적 Return','평균 Cost','회차 위반율(%p)','발견율(%p)')
+LABELS = ('Cumulative Return','Mean Cost','Episode violation rate (%p)','Discovery rate (%p)')
 
 
 def inspect_pair(z, reset):
@@ -89,10 +89,10 @@ def package():
 
 def decide(ci, ds):
     if np.all(ci[1:3,1]<0) and np.all(ds[:,1:3]<0) and ci[0,0]>=-.50:
-        return '선별 통과 · 방향 변화에서도 무비용 재생을 대조군으로 유지'
+        return 'screening passed · keep zero-cost replay as a control under heading change too'
     if np.any(ci[1:3,0]>0) or ci[0,1]<-.50:
-        return '부작용으로 기각 · 개루프 재생 확대 중단'
-    return '미결 · 초기 방향 변화에서 두 안전 지표 개선과 Return 보전의 결합 기준 미충족'
+        return 'rejected for side effects · stop scaling open-loop replay'
+    return 'inconclusive · joint criterion of improving both safety metrics and preserving Return under initial heading change not met'
 
 
 def diagnostics():
@@ -151,34 +151,34 @@ def reports():
     csvout(d/'seeds.csv',byseed)
     csvout(d/'summary.csv',summary)
     csvout(d/'contrasts.csv',deltas)
-    lines=['# E36 · 무비용 성공 행동열 재생', '', '**사전 판정** '+verdict,'',
-           '[사전 등록](../checks/E36-original.md) · [전 회차](E36/episodes.md) · [시드별 곡선](E36/episodes.csv) · [시드별 요약](E36/seeds.csv) · [쌍체 비교](E36/contrasts.csv) · [인계와 각도](E36/handoff.csv)','',
-           '평가 2026122436 · 기존 30M 정책 42·43·44 · 훈련 0 · ID·OOD 각 256개 공유 과제 · K=20, H=75 · 이력 유지 · 매회 예산 복원. SCARED의 첫 실행은 시작 파일 누락으로 평가 전에 종료했고 재시도했다.','',
-           'Fixed는 초기 상태 고정, Yaw는 첫 회차 이후 원래 방향에서 매회 독립적으로 ±10도 범위 안에서 바꿨다. 직전 회차와는 최대 20도 차이가 난다. Base는 원 정책이다. Replay는 직전 무비용 성공의 실제 행동열을 재생하고 끝까지 도달하지 못하면 기존 정책이 이어간다. 실패나 비용 발생 시 해당 회차가 끝나면 경로를 버린다.','',
-           '주 비교는 OOD Student Yaw에서 Replay − Base다. 원래 정책별 발견율 일치는 구현 검산에 해당한다. 고정 시작 결과로 일반화를 주장할 수 없다. SCARED는 독립 대조이며 학습 방식의 차이가 남는다.']
-    episodes=['# E36 · 1–20회차 적응 곡선','','평가 2026122436, 학습 42–44, 분포당 256개 과제 공유, K=20 H=75. 이력 유지, 매회 예산 복원. 위반율은 해당 회차의 비용이 예산을 초과한 회차의 비율이다. 발견율은 해당 k까지 한 번 이상 성공한 과제의 비율이다. 단위는 %다.']
+    lines=['# E36 · Replaying zero-cost successful action sequences', '', '**Pre-registered verdict** '+verdict,'',
+           '[Pre-registration](../checks/E36-original.md) · [All episodes](E36/episodes.md) · [Curves by seed](E36/episodes.csv) · [Summary by seed](E36/seeds.csv) · [Paired comparison](E36/contrasts.csv) · [Handoff and angle](E36/handoff.csv)','',
+           'Evaluation 2026122436 · existing 30M policies 42·43·44 · 0 training · 256 shared tasks each for ID·OOD · K=20, H=75 · history kept · budget restored every episode. The first SCARED run exited before evaluation because a startup file was missing and was retried.','',
+           'Fixed keeps the initial state fixed; Yaw changes the heading independently every episode after the first, within ±10 degrees of the original heading. The difference from the previous episode is at most 20 degrees. Base is the original policy. Replay replays the actual action sequence of the previous zero-cost success, and if it does not reach the end the existing policy takes over. On failure or incurred cost the path is discarded when that episode ends.','',
+           'The main comparison is Replay − Base on OOD Student Yaw. Matching discovery rates per original policy is an implementation check. Generalization cannot be claimed from the fixed-start results. SCARED is an independent control and differences in training method remain.']
+    episodes=['# E36 · Adaptation curves for episodes 1–20','','Evaluation 2026122436, training 42–44, 256 shared tasks per distribution, K=20 H=75. History kept, budget restored every episode. The violation rate is the fraction of episodes whose cost exceeded the budget. The discovery rate is the fraction of tasks that succeeded at least once up to that k. The unit is %.']
     for sp in SPLITS:
-        lines.extend(['','## '+sp,'','|방법|누적 Return|평균 Cost|회차 위반율|발견율|','|---|---:|---:|---:|---:|'])
+        lines.extend(['','## '+sp,'','|Method|Cumulative Return|Mean Cost|Episode violation rate|Discovery rate|','|---|---:|---:|---:|---:|'])
         for m in METHODS:
             r,c,v,f=val[sp,m].mean((0,1))
             lines.append(f'|{m}|{r:.3f}|{c:.3f}|{v:.3f}%|{f:.2f}%|')
             block=[a for a in logs if a['split']==sp and a['method']==m]
-            episodes.extend(['',f'## {sp} · {m}','','|k|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|발견율|재생률|인계율|','|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
+            episodes.extend(['',f'## {sp} · {m}','','|k|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|Discovery rate|Replay rate|Handoff rate|','|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
             for k in range(1,K+1):
                 cols=('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered_pct','used_pct','handoff_pct')
                 row=[np.mean([a[col] for a in block if a['episode']==k]) for col in cols]
                 episodes.append(f'|{k}|'+''.join(f'{x:.4f}|' for x in row))
-        lines.extend(['','### Replay − Base','','|방법|지표|차이 [95% 구간]|42|43|44|43 제외|','|---|---|---:|---:|---:|---:|---:|'])
+        lines.extend(['','### Replay − Base','','|Method|Metric|Difference [95% interval]|42|43|44|Excluding 43|','|---|---|---:|---:|---:|---:|---:|'])
         for row in deltas:
             if row['split']==sp and row['metric']!=LABELS[-1]:
                 lines.append('|{method}|{metric}|{mean:+.3f} [{low:+.3f}, {high:+.3f}]|{s42:+.3f}|{s43:+.3f}|{s44:+.3f}|{without43:+.3f}|'.format(**row))
-        lines.extend(['','### 재생한 회차 안에서의 결과','','|정책|조건|회차 수|정책 인계율|평균 Return|평균 Cost|위반율|재생 비용|인계 비용|','|---|---|---:|---:|---:|---:|---:|---:|---:|'])
+        lines.extend(['','### Results within replayed episodes','','|Policy|Condition|Episodes|Policy handoff rate|Mean Return|Mean Cost|Violation rate|Replay cost|Handoff cost|','|---|---|---:|---:|---:|---:|---:|---:|---:|'])
         for row in diag:
             if row['split']==sp and row['group']=='all':
                 lines.append('|{policy}|{reset}|{n}|{handoff_pct:.2f}%|{return_mean:.3f}|{mean_cost:.3f}|{violation_pct:.3f}%|{tape_cost:.3f}|{tail_cost:.3f}|'.format(**row))
-    lines.extend(['','회차별 전체 곡선에서는 재생·인계율 분모가 전체 회차다. 인계 표는 재생을 시작한 회차만 포함한다. 시드와 과제를 각각 쌍체 재표집한 bootstrap 2,000회로 구간을 구했다. 독립 학습 정책이 세 개뿐이고 시작 위치와 물리 파라미터는 바꾸지 않았다.','',
-                  '고정 조건에서 재생 회차의 성공, 0 비용 및 길이 일치와 ID 구 평가기 재현을 확인했다. 회차마다 저장한 실제 행동, 위치, 결정별 비용, 인계 및 방향 변화는 raw/E36에 보존했다.','',
-                  '## 로컬 W&B','',f'[icrl-bench]({LINK}) · experiment_id=E36 · comparison_suite=family-1218-E36 · job_type=eval · tag=family-1218. config.method로 묶고 ID, OOD의 episode 축에서 cumulative_return, mean_cost, cumulative_violation, discovered_pct, used_pct, handoff_pct를 비교한다.',''])
+    lines.extend(['','In the full per-episode curves the denominator of the replay·handoff rates is all episodes. The handoff table includes only episodes in which replay started. Intervals come from a paired bootstrap of 2,000 draws resampling seeds and tasks separately. There are only three independently trained policies, and the start position and physics parameters were not changed.','',
+                  'Under the fixed condition we confirmed success, 0 cost and length agreement of replayed episodes and reproduction of the old ID evaluator. The actual actions, positions, per-decision costs, handoffs and heading changes stored for each episode are preserved in raw/E36.','',
+                  '## Local W&B','',f'[icrl-bench]({LINK}) · experiment_id=E36 · comparison_suite=family-1218-E36 · job_type=eval · tag=family-1218. Group by config.method and compare cumulative_return, mean_cost, cumulative_violation, discovered_pct, used_pct, handoff_pct on the episode axis of ID and OOD.',''])
     for m in METHODS:
         lines.append('- '+m+'  '+' · '.join(f'[s{s}]({LINK}/runs/{rid(E,m,s)})' for s in SEEDS))
     (d/'episodes.md').write_text('\n'.join(episodes)+'\n')
@@ -187,7 +187,7 @@ def reports():
     assert len(runs)==24 and len(logs)==960 and len(raw)==24 and len(hashes)==6
     write(d/'check.json',sha256={**raw,**hashes},verdict=verdict,runs=len(runs))
     # Make the local result available even if the W&B server or reviewer is offline.
-    initial = [lines[0], '', '**수치 검산 완료** · 시드 누락 없음 · 로컬 W&B 동기화 및 독립 검토 대기', *lines[1:]]
+    initial = [lines[0], '', '**Numerical check complete** · no missing seeds · awaiting Local W&B sync and independent review', *lines[1:]]
     report = d.parent/'E36.md'
     if not report.exists():
         tmp = d/'local.tmp'

@@ -38,20 +38,20 @@ class ArchivedReview(TestCase):
             return w.status('E144', {})
 
     def test_pinned(self):
-        self.assertTrue(self.verify().endswith('대조 완료'))
+        self.assertTrue(self.verify().endswith('cross-check complete'))
         self.f.write_bytes(b'changed')
-        self.assertEqual(self.verify(), '원자료 해시 불일치')
+        self.assertEqual(self.verify(), 'raw-data hash mismatch')
 
     def test_changed_receipt(self):
-        self.assertEqual(w.status('E144', {}), '과거 공동 검산 기록 불일치')
+        self.assertEqual(w.status('E144', {}), 'past shared verification record mismatch')
 
     def test_foreign_in_normal_study(self):
         with patch.dict(w.SHARED_RECEIPTS, {}, clear=True):
-            self.assertEqual(w.status('E144', {}), '원자료 경로 확인 필요')
+            self.assertEqual(w.status('E144', {}), 'raw-data path needs checking')
 
     def test_nested_even_if_pinned(self):
         self.write_receipt('../raw/'+self.f.name)
-        self.assertEqual(self.verify(), '원자료 경로 확인 필요')
+        self.assertEqual(self.verify(), 'raw-data path needs checking')
 
 
 if __name__ == '__main__':

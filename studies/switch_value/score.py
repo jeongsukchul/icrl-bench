@@ -183,7 +183,7 @@ def score(exp):
     good=all((r['low']>0 and agree(r,1)) if r['split']=='OOD' else r['delta']>=0 for r in primary)
     safe=exp!='E13' or all(r['cost']<=.25 and r['violation']<=.5 for r in primary)
     bad=any(r['high']<0 and agree(r,-1) for r in primary if r['split']=='OOD')
-    verdict='지지' if good and safe else '기각' if bad else '보류'
+    verdict='supported' if good and safe else 'rejected' if bad else 'on hold'
     csvfile(dest/'curves.csv',curves)
     csvfile(dest/'summary.csv',table)
     csvfile(dest/'contrasts.csv',contrasts)

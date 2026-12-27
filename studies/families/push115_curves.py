@@ -7,7 +7,7 @@ from matplotlib.font_manager import FontProperties
 font=FontProperties(fname=str(Path.home()/'.local/share/fonts/rma_presentation/NotoSansCJK-Regular.ttc'))
 fig,axes=plt.subplots(2,2,figsize=(11,6.7),sharex=True,sharey='row')
 colors={'ASTEROIDFull':'#b44f33','ExpertApproach':'#69778a','Relative':'#007569','Balanced':'#b98926','Hierarchy':'#5352b2','BCFM':'#4581c3'}
-names={'ASTEROIDFull':'ASTEROID','ExpertApproach':'접근·하강 보조','Relative':'상대 위치','Balanced':'단계 균형','Hierarchy':'목표 추정 + BC','BCFM':'BC + FM'}
+names={'ASTEROIDFull':'ASTEROID','ExpertApproach':'Approach·descent assist','Relative':'Relative position','Balanced':'Stage balance','Hierarchy':'Goal estimation + BC','BCFM':'BC + FM'}
 p=out(115)
 for j,sp in enumerate(SPLITS):
     for m,col in colors.items():
@@ -20,15 +20,15 @@ for j,sp in enumerate(SPLITS):
     axes[0,j].set_title(sp,loc='left',fontsize=13,fontweight='bold')
     axes[0,j].set_ylim(-3,103)
     axes[1,j].set_ylim(-300,50000)
-    axes[1,j].set_xlabel('회차',fontproperties=font)
+    axes[1,j].set_xlabel('Episode',fontproperties=font)
     for ax in axes[:,j]:
         ax.set_xticks(np.arange(1,11))
         ax.grid(axis='y',color='#dde5ee')
         ax.spines[['top','right','left']].set_visible(False)
         ax.tick_params(length=0,pad=5)
-axes[0,0].set_ylabel('회차 성공률 (%)',fontproperties=font)
-axes[1,0].set_ylabel('누적 Return',fontproperties=font)
+axes[0,0].set_ylabel('Episode success rate (%)',fontproperties=font)
+axes[1,0].set_ylabel('Cumulative Return',fontproperties=font)
 fig.legend(*axes[0,0].get_legend_handles_labels(),ncol=6,loc='lower center',frameon=False,prop=font)
-fig.suptitle('Meta-World Push   /   50개 과제 × 3시드 평균',fontproperties=font,fontsize=15)
+fig.suptitle('Meta-World Push   /   mean over 50 tasks × 3 seeds',fontproperties=font,fontsize=15)
 fig.tight_layout(rect=[0,.07,1,.98])
 fig.savefig(p/'progress.png',dpi=120)

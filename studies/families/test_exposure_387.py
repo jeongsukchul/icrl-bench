@@ -4,16 +4,16 @@ from exposure_gpu_387 import masks
 
 def test_rule():
     d={j+'/SeenOnly-'+m:dict(mean=3.,lo=.01,hi=4.) for j in r.SPLITS for m in ('GaussianMean','FixedUnit','RandomKeep')}
-    assert r.decision(d).endswith('지지')
+    assert r.decision(d).endswith('supported')
     d['ID/SeenOnly-GaussianMean'].update(mean=-1.,lo=-2.)
-    assert r.decision(d).endswith('보류')
+    assert r.decision(d).endswith('on hold')
     d['ID/SeenOnly-GaussianMean'].update(mean=-2.2,lo=-3.,hi=-2.01)
-    assert r.decision(d).endswith('기각')
+    assert r.decision(d).endswith('rejected')
     d['ID/SeenOnly-GaussianMean'].update(mean=0.,lo=-1.9,hi=2.)
     d['OOD/SeenOnly-RandomKeep'].update(mean=2.,hi=3.)
-    assert r.decision(d).endswith('보류')
+    assert r.decision(d).endswith('on hold')
     d['OOD/SeenOnly-RandomKeep'].update(hi=2.99)
-    assert r.decision(d).endswith('기각')
+    assert r.decision(d).endswith('rejected')
 
 def test_masks():
     r.parent.verify()

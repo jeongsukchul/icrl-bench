@@ -11,7 +11,7 @@ class GateTests(unittest.TestCase):
             root=Path(tmp); pre=root/'synthesis'; gate=root/'gate.json'
             (pre/'reports').mkdir(parents=True)
             (pre/'ready.json').write_text(json.dumps(dict(E04=dict(verified=18,target=18,completed='test'))))
-            (pre/'reports/E04.md').write_text('**검산 완료 test**')
+            (pre/'reports/E04.md').write_text('**Verification complete test**')
             (pre/'state.json').write_text(json.dumps(dict(student_files=list(range(12)),rules=dict(E04='Supported',E04_next='next'))))
             text='a,b,split,k,seeds,R_mean,C_mean,V_mean\n'
             for sp in ['ID','OOD']:

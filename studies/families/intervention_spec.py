@@ -38,6 +38,6 @@ def register():
               trigger='intervention_report.py validates every seed and split',
               template='verdict, paired contrasts, ID/OOD curves, sources, training, seeds and local W&B')
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} · {label(i)} · [설계](protocols/{PLAN_I.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · 42–44 · 평가 {evaluation_seed(e)} · K{k} H{h}\n')
+            f.write(f'\n- E{i} · {label(i)} · [Design](protocols/{PLAN_I.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · 42–44 · evaluation {evaluation_seed(e)} · K{k} H{h}\n')
         guard(i)
 if __name__=='__main__':register()

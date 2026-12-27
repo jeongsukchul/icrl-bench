@@ -33,11 +33,11 @@ class Replan(TestCase):
         np.testing.assert_allclose(m.continuation(*args,1,np.array([0,38,41,42])),[10,5])
     def test_decision(self):
         t={'OOD':{'gain':dict(mean=.05,lo=.01,hi=.06),'switch':dict(mean=20/m.N)},'ID':{'gain':dict(mean=.01)}}
-        self.assertTrue(m.decide(t).endswith('지지'))
+        self.assertTrue(m.decide(t).endswith('supported'))
         t['OOD']['gain']['hi']=.049
-        self.assertTrue(m.decide(t).endswith('미달'))
+        self.assertTrue(m.decide(t).endswith('below threshold'))
         t['OOD']['switch']['mean']=19/m.N
-        self.assertTrue(m.decide(t).endswith('보류'))
+        self.assertTrue(m.decide(t).endswith('on hold'))
     def test_real(self):
         m.setup()
         from official_bank import tables,native

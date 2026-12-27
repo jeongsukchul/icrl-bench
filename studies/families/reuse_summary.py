@@ -8,10 +8,10 @@ def assess(e,delta,sparse):
     floor=delta['ID'][:,:,j].mean()
     lo=ci(e,u.mean(0))[0]
     wins=(u.mean(1)>0).sum()
-    if sparse:return '미결(희소)'
-    if gain<=0 or floor<(-.25 if j else -1):return '기각'
+    if sparse:return 'inconclusive (sparse)'
+    if gain<=0 or floor<(-.25 if j else -1):return 'rejected'
     dense_ok=not j or all(x[:,:,0].mean()>=0 for x in delta.values())
-    return '통과' if dense_ok and gain>=(.5 if j else 1) and lo>0 and wins>=2 else '미결'
+    return 'passed' if dense_ok and gain>=(.5 if j else 1) and lo>0 and wins>=2 else 'inconclusive'
 
 def ci(e,x):
     if e=='E52':x=x.reshape(32,48,*x.shape[1:]).mean(1)
@@ -55,10 +55,10 @@ def prepare(e):
     contrasts=[]
     summary=[]
     status=[]
-    setup=f'평가 {ES[e]}, 모델 42·43·44, 각 분할 {n:,}과제, K={k} H={h}, 회차 간 이력 유지. Cost·예산·위반율 정의 없음. 신규 업데이트 0.'
-    ep=[f'# {e} · 전 회차','',setup,'','성공률과 누적 평균 성공률, 한 번 이상 성공한 과제 비율은 % 단위.']
+    setup=f'Evaluation {ES[e]}, models 42·43·44, {n:,} tasks per split, K={k} H={h}, history kept across episodes. Cost·budget·violation rate not defined. 0 new updates.'
+    ep=[f'# {e} · all episodes','',setup,'','Success rate, cumulative mean success rate, and the share of tasks that succeeded at least once are in %.']
     for case,sp in product(CONDITIONS[e],SPLITS):
-        panels+=['',f'## {case} · {sp}','','|방법|누적 Return|성공 횟수 / 10|발견율 %|시드 42 Return|43|44|','|---|---:|---:|---:|---:|---:|---:|']
+        panels+=['',f'## {case} · {sp}','','|Method|Cumulative Return|Successes / 10|Discovery rate %|Seed 42 Return|43|44|','|---|---:|---:|---:|---:|---:|---:|']
         paths.extend(raw(e,s,sp,case) for s in SEEDS)
         r,y=(np.stack([checked(e,s,sp,case)[i] for s in SEEDS]) for i in [0,1])
         for i,m in enumerate(arms(e)):
@@ -66,7 +66,7 @@ def prepare(e):
             data[case,sp,m]=np.stack([r[:,i].sum(-1),y[:,i].sum(-1)],-1)
             stats=metrics(r[:,i].reshape(-1,k),y[:,i].reshape(-1,k))
             panels.append(f"|{m}|{stats['cumulative_return'][-1]:.3f}|{stats['cumulative_success'][-1]:.3f}|{stats['discovered'][-1]:.2f}|"+'|'.join(f'{z:.3f}' for z in r[:,i].sum(-1).mean(-1))+'|')
-            ep+=['',f'## {case} · {sp} · {m}','','|k|Return|성공률|누적 Return|누적 성공 횟수|누적 평균 성공률|발견율|','|---|---:|---:|---:|---:|---:|---:|']
+            ep+=['',f'## {case} · {sp} · {m}','','|k|Return|Success rate|Cumulative Return|Cumulative successes|Cumulative mean success rate|Discovery rate|','|---|---:|---:|---:|---:|---:|---:|']
             v=[metrics(rr,yy) for rr,yy in zip(r[:,i],y[:,i])]
             for t in range(k):
                 record=dict(condition=case,split=sp,method=m,episode=t+1)
@@ -95,27 +95,27 @@ def prepare(e):
                     contrasts.append(record)
             if case!=primary:continue
             rare=push and (sparse[case,'OOD','FMBase']<10 or (b in ('GaussianZ','DID') and sparse[case,'OOD','GaussianBase']<10))
-            decision=assess(e,delta,rare) if i<5 else '보조'
+            decision=assess(e,delta,rare) if i<5 else 'secondary'
             if i<5:status.append(decision)
             u=delta['OOD'][:,:,j]
             low,high=ci(e,u.mean(0))
             def fmt(x):return ' / '.join(f'{v:+.3f}' for v in x.mean((0,1)))
             summary.append(f"|{label}|{fmt(delta['ID'])}|{fmt(delta['OOD'])}|[{low:+.3f}, {high:+.3f}]|{(u.mean(1)>0).sum()}/3|{decision}|")
-    specific='통과' if set(status)=={'통과'} else '기각' if '기각' in status else '미결'
-    verdict=f'{primary} FMZ − FMBase {status[0]} · FM 고유 확대 {specific}'
+    specific='passed' if set(status)=={'passed'} else 'rejected' if 'rejected' in status else 'inconclusive'
+    verdict=f'{primary} FMZ − FMBase {status[0]} · FM-specific expansion {specific}'
     if push:
-        desc='ML1 push-v3, 새 test 50개. ID는 원래 목표, OOD는 목표 x 절댓값 0.11–0.15. Jitter는 양쪽 모두 2회부터 시작 물체 x를 최대 2cm 이동한다. Fixed는 초기 위치 유지. 훈련 분포와 일치하는 시작은 Fixed다. E28 이력 MLP와 고정 Sawyer 제어기. Z는 성공 당시 추정한 목표 xy, Point는 Gaussian 평균이다. 공개 최대 보상 10은 성공을 알려준다. 명령 전체를 기록하고 첫 성공까지 중복 실행을 생략했다.'
-        rule=f"주 지표는 10회 중 성공 수. OOD +0.5 이상, ID −0.25 이상, ID와 OOD 누적 조밀 Return 차이 모두 비음수. Jitter OOD에서 9회까지 한 시드라도 성공한 과제는 FM {sparse[primary,'OOD','FMBase']}/50, Gaussian {sparse[primary,'OOD','GaussianBase']}/50. 10개 미만이면 해당 대조는 희소로 미결. 과제 50개 단위 재표집."
+        desc='ML1 push-v3, 50 new test tasks. ID is the original goal, OOD is absolute goal x 0.11–0.15. Jitter shifts the starting object x by up to 2cm from episode 2 on both sides. Fixed keeps the initial position. The start that matches the training distribution is Fixed. E28 history MLP and the fixed Sawyer controller. Z is the goal xy estimated at the time of success, and Point is the Gaussian mean. The public maximum reward of 10 signals success. The whole command was recorded, and duplicate execution up to the first success was skipped.'
+        rule=f"The primary metric is the number of successes in 10 episodes. OOD at least +0.5, ID at least −0.25, and the cumulative dense Return differences on ID and OOD both non-negative. On Jitter OOD, tasks where any seed succeeded by episode 9: FM {sparse[primary,'OOD','FMBase']}/50, Gaussian {sparse[primary,'OOD','GaussianBase']}/50. Below 10, the contrast is inconclusive as sparse. Resampling in units of the 50 tasks."
     else:
-        desc='Symbolic Alchemy 축 과제. ID는 섞인 축, OOD는 같은 축을 모은 순서다. 48개 규칙은 공통이다. E11의 축별 추정기와 각자 학습한 BC+PPO Student를 동결했다. 공개 전이와 양립하는 규칙 집합을 정확히 갱신한다. 입력은 32차원 토큰 16개 한 세트다. 보상 15를 받은 축에서만 성공을 기억한다. Replay는 같은 축의 정답 행동을 재사용하므로 다시 성공한다. FixedNoise는 훈련처럼 첫 잡음을 유지한다. 모델 간 차이에 정책 학습 차이가 포함된다.'
-        rule='주 지표는 누적 Return. OOD +1 이상, ID −1 이상. 같은 난수를 공유한 48개 규칙을 먼저 평균하고 순서 32개를 재표집한다. +1은 한 회 추가 성공보다 작은 차이다.'
+        desc='Symbolic Alchemy axis tasks. ID is shuffled axes, and OOD is an order that groups the same axes. The 48 rules are shared. The per-axis estimators of E11 and the BC+PPO Students each trained on their own were frozen. The set of rules compatible with the public transitions is updated exactly. The input is one set of 16 tokens of 32 dimensions. Success is remembered only on the axis that received reward 15. Replay reuses the correct action of the same axis and therefore succeeds again. FixedNoise keeps the first noise as in training. Differences between models include differences in policy training.'
+        rule='The primary metric is the cumulative Return. OOD at least +1, ID at least −1. The 48 rules sharing the same noise are averaged first and the 32 orders are resampled. +1 is a smaller difference than one additional success.'
     lines=[f'# {e} · {TITLE[e]}','',f'**{verdict}**','',setup,'',desc,'',
-           'Base는 매회 새 표본, Hold는 첫 성공 잡음으로 다시 추정, Random은 별도 잡음 고정, Z는 성공 입력 고정, Replay는 행동 재생이다. 전환은 성공 다음 회차부터 적용한다. FM Euler 16, 미발견 포함. DID는 FM의 Z−Base에서 Gaussian의 Z−Base를 뺀 값이다.',
-           '',f'|{primary} 대조|ID ΔReturn / Δ성공 수|OOD ΔReturn / Δ성공 수|OOD 주 지표 95% 구간|개선 시드|판정|','|---|---:|---:|---:|---:|---|',*summary,
-           '',rule+' 모델 평균 후 대응 재표집 2,000회. OOD 하한 양수 및 개선 시드 2개 이상도 필요하다. OOD 0 이하 또는 ID 한도 미달이면 기각, 나머지 미충족은 미결. FM 고유 확대에는 첫 다섯 대조가 모두 통과해야 한다. 새 학습 시드 불확실성은 포함하지 않는다.',
-           '',f'평가 {total:,} '+('실제 제어 스텝.' if push else '논리 전이.'),
-           '',f'[전 회차]({e}/episodes.md) · [시드별]({e}/by_seed.csv) · [대응 구간]({e}/contrasts.csv) · [설계 검토](../checks/E51-E52-design.md)',*panels,
-           '',f'로컬 W&B {e} · {TITLE[e]}에서 ID/episode, OOD/episode 대비 cumulative_return, success, cumulative_success를 확인한다.']
+           'Base draws a new sample every episode, Hold re-estimates with the first-success noise, Random fixes a separate noise, Z fixes the success input, and Replay replays the actions. The switch applies from the episode after a success. FM Euler 16, undiscovered included. DID is the Z−Base of FM minus the Z−Base of Gaussian.',
+           '',f'|{primary} contrast|ID ΔReturn / Δ successes|OOD ΔReturn / Δ successes|OOD primary metric 95% interval|Improved seeds|Verdict|','|---|---:|---:|---:|---:|---|',*summary,
+           '',rule+' 2,000 paired resamples after averaging over models. A positive OOD lower bound and at least 2 improved seeds are also required. OOD at most 0 or below the ID limit means rejected, and any other unmet condition means inconclusive. FM-specific expansion requires all of the first five contrasts to pass. Uncertainty from new training seeds is not included.',
+           '',f'Evaluation {total:,} '+('actual control steps.' if push else 'logical transitions.'),
+           '',f'[All episodes]({e}/episodes.md) · [per seed]({e}/by_seed.csv) · [paired intervals]({e}/contrasts.csv) · [design review](../checks/E51-E52-design.md)',*panels,
+           '',f'Local W&B {e} · {TITLE[e]}: check cumulative_return, success, cumulative_success against ID/episode, OOD/episode.']
     for name,rows in [('episodes',means),('by_seed',full),('contrasts',contrasts)]:
         csvout(out(e)/(name+'.csv'),rows)
     (out(e)/'episodes.md').write_text('\n'.join(ep)+'\n')

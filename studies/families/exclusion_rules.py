@@ -8,12 +8,12 @@ def verdict(stats):
     def get(split):
         return [stats['Hard'][split]['FM8Reject-FM8'+other+'/hit'] for other in ('Shift','Base')]
     o,i=get('OOD'),get('ID')
-    decision='보류'
+    decision='on hold'
     if all(t['mean']>=2 and min(t['lo'],*t['seeds'])>0 for t in o) and min(t['mean'] for t in i)>=-1:
-        decision='지지'
+        decision='supported'
     elif min(t['hi'] for t in o)<2 or min(t['hi'] for t in i)<-1:
-        decision='실용 크기 미달'
-    return decision+' · Hard OOD FM8의 실패 칸 표본 교체로 두 대조 대비 발견률 각 2%p 이상 개선 및 ID 손실 제한 가설'
+        decision='below practical size'
+    return decision+' · Hypothesis that replacing failed-cell samples for Hard OOD FM8 improves the discovery rate by at least 2%p against each of the two controls with limited ID loss'
 def replay(d,starts,world,a,r,cells,removed,mode):
     H=a.shape[-1]
     assert cells.shape==a.shape+(16,) and removed.shape==a.shape and cells.max()<d*d

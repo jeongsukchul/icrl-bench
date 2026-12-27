@@ -2,7 +2,7 @@
 source "$(dirname "$0")/env.sh"
 d=$res/reports/E$COUNT_ID
 {
- echo 'Provide independent Korean results review <=170 words. Assess original criteria, safety, seed dependence, FM vs Gaussian and selection vs N1, no tools or action. Do not assume interchangeability.'
+ echo 'Provide independent English results review <=170 words. Assess original criteria, safety, seed dependence, FM vs Gaussian and selection vs N1, no tools or action. Do not assume interchangeability.'
  cat "$d/registered.md" "$d/preflight.md"
  head -32 "$d/draft.md"
  grep -E 'small − TrainPrior|small advantage' "$d/deltas.md"

@@ -115,10 +115,10 @@ def compare(data,sp,tag):
 def decision(contrasts,checks,tag):
     a,b,positive=[r for r in contrasts if r['student']==tag and r['split']=='OOD'][:3]
     few=any(min(r['fit_tasks'],r['test_tasks'])<128 for r in checks if r['student']==tag)
-    if few or positive['delta']<5:return '보류 (감도 또는 표본 수)'
-    if a['delta']>=5 and min(a['low'],b['low'],a['s42'],a['s43'],a['s44'])>0:return '지지'
-    if a['high']<5:return '5% 선형 이득 기각'
-    return '보류'
+    if few or positive['delta']<5:return 'on hold (sensitivity or sample size)'
+    if a['delta']>=5 and min(a['low'],b['low'],a['s42'],a['s43'],a['s44'])>0:return 'supported'
+    if a['high']<5:return '5% linear gain rejected'
+    return 'on hold'
 
 def main():
     files,curves,checks,subgroups,rows={},[],[],[],[]

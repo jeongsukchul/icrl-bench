@@ -203,9 +203,9 @@ def evaluate(fn,b,i,masks):
 def decision(st):
     a=st['OOD']['ASTEROID/gap']
     if a['mean']>=.5 and a['lo']>0 and min(a['seeds'])>0 and st['ID']['ASTEROID/gap']['mean']>0:
-        return '조건부 결정 가치 후보 · 학습 정책의 실제 사용 검토'
-    if a['hi']<.5:return '미달 · 실제 이력의 조건부 가치가 실용 기준 미만'
-    return '보류 · 조건부 가치 구간 불확실'
+        return 'conditional decision-value candidate · review actual use by the trained policy'
+    if a['hi']<.5:return 'below threshold · conditional value of the actual history is under the practical threshold'
+    return 'on hold · conditional value interval uncertain'
 def publish(traces,plans):
     idx=np.random.default_rng(BS).integers(G,size=(10000,G))
     def stat(x):
@@ -227,7 +227,7 @@ def publish(traces,plans):
             scores[m]=y.sum(-1).reshape(3,G,N).mean(-1)
             for k,z in [('gap',gap[m]),('keep',keep),('support',count),('cumulative',scores[m])]:
                 q[m+'/'+k]=stat(z)
-            for seed,curve in zip((*SS,'평균'),[*y.mean(1),y.mean((0,1))]):
+            for seed,curve in zip((*SS,'mean'),[*y.mean(1),y.mean((0,1))]):
                 for h in range(10):
                     episodes.append(f'|{sp}|{m}|{seed}|{h+1}|{curve[h]:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
             a=q[m+'/gap']
@@ -240,14 +240,14 @@ def publish(traces,plans):
             paired.append(f"|{sp}|{k}|{v['mean']:.5f}|[{v['lo']:.5f}, {v['hi']:.5f}]|"+' / '.join(f'{x:.5f}' for x in v['seeds'])+'|—|—|')
     dec=decision(t)
     write(D/'statistics.json',**t)
-    rules=PLAN.read_text().split('## 설계')[1].split('## 판정')[0].strip()
-    desc='비용·예산·위반율은 미정의. 구간은 고정 시드 평균 후 16묶음 1만 회 재표집 95% 구간. gap은 Keep−Reset, ceiling은 F−Reset, support는 남은 후보 수, cumulative는 실제 누적 Return이다.'
-    (D/'episodes.md').write_text('\n'.join(['# E297 · 전 회차','',rules,'',desc,'','|분할|정책|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(['# E297 · 대응 차이','',rules,'',desc,'','|분할|지표|평균|구간|52 / 53 / 54|Cost|위반율|','|---|---|---|---|---|---|---|',*paired])+'\n')
-    lines=['# E297 · Alchemy 실제 이력의 조건부 결정 가치','',dec,'',
-        '주대조 OOD ASTEROID 수집 이력의 Keep−Reset, 실용 기준 +0.50. 학습 정책의 주행 성과와 마지막 회차 계획자가 얻는 점수를 분리한다.',
-        rules,desc,'[전 회차](E297/episodes.md) · [대응 차이](E297/contrasts.md)','',
-        '|분할|수집군|Keep|Reset|F|차이와 구간|후보 수|실제 누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|',*summary]
+    rules=PLAN.read_text().split('## Design')[1].split('## Verdict')[0].strip()
+    desc='Cost, budget and violation rate are undefined. Intervals are 95% from 10,000 resamples of 16 groups after averaging fixed seeds. gap is Keep−Reset, ceiling is F−Reset, support is the number of remaining candidates, cumulative is the actual cumulative Return.'
+    (D/'episodes.md').write_text('\n'.join(['# E297 · All episodes','',rules,'',desc,'','|Split|Policy|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(['# E297 · Paired differences','',rules,'',desc,'','|Split|Metric|Mean|Interval|52 / 53 / 54|Cost|Violation rate|','|---|---|---|---|---|---|---|',*paired])+'\n')
+    lines=['# E297 · Conditional decision value of the actual Alchemy history','',dec,'',
+        'Primary contrast: Keep−Reset on the OOD ASTEROID collection history, practical threshold +0.50. The rollout performance of the trained policy is separated from the score obtained by the last-episode planner.',
+        rules,desc,'[All episodes](E297/episodes.md) · [Paired differences](E297/contrasts.md)','',
+        '|Split|Collection arm|Keep|Reset|F|Difference and interval|Candidates|Actual cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|',*summary]
     for m in BASE:
         for j,s in enumerate(SS):
             curve=[dict(episode=i+1) for i in range(10)]
@@ -292,7 +292,7 @@ def pipeline():
                 with np.load(p) as f:
                     masks[s,m,sp]=replay(f,w,s,m,sp)
                     traces[s,m,sp]=f['reward']
-            log(f'{s} {m} 수집 2분할 검산')
+            log(f'{s} {m} collection verified on 2 splits')
     fn=build()
     for sp,i in CELLS:
         guard()
@@ -305,7 +305,7 @@ def pipeline():
             assert f['protocol']==digest(PLAN) and f['split']==sp and f['index']==i and f['bank']==digest(D/(sp+'.npz'))
             np.testing.assert_array_equal(matrix,f['masks'])
             plans[sp,i]=dict(f)
-        if (i+1)%4==0:log(f'{sp} {i+1}/16 적응 계획 검산')
+        if (i+1)%4==0:log(f'{sp} {i+1}/16 adaptive plans verified')
     guard(True)
     assert set((ROOT/'raw').glob('E297-*.npz'))==set(paths())
     if not (D/'check.json').exists():publish(traces,plans)
@@ -315,7 +315,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E297','E297')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

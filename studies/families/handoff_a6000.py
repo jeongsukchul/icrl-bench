@@ -43,10 +43,10 @@ def run():
                     np.testing.assert_array_equal(v[select],ref[k][select])
                 if s==t:
                     write(marker,method=m,protocol=guard(),seed=s,split=sp,source=digest(cell(214,s,m,m,sp)))
-                    log(f'E233 {m} 시드 42 ID 256지도 · 동일 모델 전 회차 재생 일치')
+                    log(f'E233 {m} seed 42 ID 256 maps · all-episode replay of the same model matches')
                 else:
                     save(s,m,m,t,sp,ref,data)
                     n=len(list((ROOT/'raw').glob('E233-*Plus*.npz')))
-                    log(f'E233 {n}/36 · {m} {s}→{t} {sp} · 공유 이력 일치 · {time.monotonic()-tic:.1f}초')
+                    log(f'E233 {n}/36 · {m} {s}→{t} {sp} · shared history matches · {time.monotonic()-tic:.1f}s')
 
 if __name__=="__main__":run()

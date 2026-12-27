@@ -88,5 +88,5 @@ def register195():
         modeldir(195,s).mkdir(parents=True,exist_ok=False)
         verify(s)
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-        f.write('\n- E195 · Alchemy ASTEROID 동일 이력 · [프로토콜](protocols/20261221_asteroid_replay.md) · [등록](../runs/track_a_1215/families_1218/reports/E195/manifest.json) · 42–44 · 2026124177 · K10 H20\n')
+        f.write('\n- E195 · Alchemy ASTEROID same history · [protocol](protocols/20261221_asteroid_replay.md) · [registration](../runs/track_a_1215/families_1218/reports/E195/manifest.json) · 42–44 · 2026124177 · K10 H20\n')
     write(d/'tested',cache_verified=True)

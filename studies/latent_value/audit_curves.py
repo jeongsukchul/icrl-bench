@@ -4,15 +4,15 @@ import csv
 from audit_transfer import DEST
 
 def render():
-    doc = ['# DarkPoint · E04, E10, E18 전 회차', '',
-           '각 방법에서 시드에 같은 가중치를 부여했다. ID와 OOD는 각각 같은 256개 과제를 시드 간 공유한다. '
-           'K=20, H=75. 회차 사이에 이력을 보존하고 매회 원예산을 적용한다. 위반은 Cost > 예산이다. '
-           '누적 위반율의 분모는 k회까지 완료한 회차 수다. 전체 과제 중 한 번이라도 위반한 비율과 다르다.', '',
-           'E04 평가 2026121801, E10 평가 2026122210, 두 실험 학습 42–44. E18 평가 2026122218, 학습 42–46.', '',
-           'E18의 G는 Gaussian, F는 FM Euler 16이다. 첫 글자는 전반 5회, 둘째는 후반 15회에 쓰는 방법이다. '
-           '추가로 계산한 gate는 한 번이라도 성공하면 G, 미발견이면 F다. reverse는 반대다. random은 같은 사용 비율로 무작위 배정한 기대값이다. '
-           'gate, reverse, random은 모두 사후 분석이다.', '',
-           '[원래 시드별 곡선](episodes.csv) · [사후 시드별 곡선](gate_episodes.csv) · [분석](../../../latent_diagnosis_20261218.md)', '']
+    doc = ['# DarkPoint · E04, E10, E18 all episodes', '',
+           'Seeds were weighted equally within each method. ID and OOD each share the same 256 tasks across seeds. '
+           'K=20, H=75. History is preserved between episodes and the original budget is applied every episode. A violation is Cost > budget. '
+           'The denominator of the cumulative violation rate is the number of episodes completed up to k. It differs from the fraction of all tasks that violated at least once.', '',
+           'E04 evaluation 2026121801, E10 evaluation 2026122210, training 42–44 for both experiments. E18 evaluation 2026122218, training 42–46.', '',
+           'In E18, G is Gaussian and F is FM Euler 16. The first letter is the method used for the early 5 episodes and the second for the late 15 episodes. '
+           'The additionally computed gate is G after at least one success and F if not found. reverse is the opposite. random is the expectation of a random assignment at the same usage rate. '
+           'gate, reverse and random are all post-hoc analyses.', '',
+           '[Original per-seed curves](episodes.csv) · [Post-hoc per-seed curves](gate_episodes.csv) · [Analysis](../../../latent_diagnosis_20261218.md)', '']
     tables = defaultdict(list)
     for name in ['episodes.csv','gate_episodes.csv']:
         with (DEST/name).open() as f:
@@ -24,7 +24,7 @@ def render():
     for (study,split,arm), data in sorted(tables.items()):
         assert [int(d['k']) for d in data] == list(range(1,21))
         doc.extend([f'## {study} · {split} · {arm}', '',
-                    '|k|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|',
+                    '|k|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|',
                     '|---:|---:|---:|---:|---:|---:|---:|---:|'])
         for d in data:
             vals = [d['k']]

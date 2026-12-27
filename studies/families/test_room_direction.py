@@ -38,16 +38,16 @@ class Test(unittest.TestCase):
         t=dict(mean=2.,lo=1.,hi=3.,seeds=[1.,2.,3.])
         q={'FM8Native-'+c+'/score':t for c in ['FM8Rotate','Uniform']}
         data={'Hard':{'ID':q,'OOD':q}}
-        self.assertIn('미진입',r.verdict({'Hard':{'ID':q,'OOD':{k:dict(v,mean=0.5) for k,v in q.items()}}}))
+        self.assertIn('not entered',r.verdict({'Hard':{'ID':q,'OOD':{k:dict(v,mean=0.5) for k,v in q.items()}}}))
         b=dict(t)
         for c in ['DPTNative','ASTEROIDNative','PointNative','Gaussian8Native']:
             q['FM8Native-'+c+'/score']=b
-        self.assertEqual(r.verdict(data).count('지지'),2)
+        self.assertEqual(r.verdict(data).count('supported'),2)
         b.update(mean=-1,hi=0)
-        self.assertIn('미달',r.verdict(data))
+        self.assertIn('not met',r.verdict(data))
     def test_full_tables(self):
         v={(d,s):{m+'/'+k:np.zeros((2,4,3)) for m in r.ARMS for k in ('hit','score','available','changed')} for d,s in r.keys}
         with TemporaryDirectory() as t,patch.object(r,'D',Path(t)),patch.object(r,'report') as rep,patch.object(r,'log'):
             r.finish(v)
             self.assertEqual(len(rep.call_args.args[-1]()),66)
-            self.assertIn('미달',rep.call_args.args[2])
+            self.assertIn('not met',rep.call_args.args[2])

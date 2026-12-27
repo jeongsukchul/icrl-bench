@@ -55,7 +55,7 @@ def natural(split):
 def table(name, r, c, b, lines):
     stats, v = metrics(r, c, b)
     means = np.stack([r.mean((0, 1)), c.mean((0, 1)), v.mean((0, 1))*100], axis=1)
-    lines.extend(["", f"### {name}", "", "|k|R|C|위반 %|ΣR|ΣC|평균 C|누적 위반 %|", "|---:"*8+"|"])
+    lines.extend(["", f"### {name}", "", "|k|R|C|Violation %|ΣR|ΣC|Mean C|Cumulative violation %|", "|---:"*8+"|"])
     for k, (step, total) in enumerate(zip(means, means.cumsum(0)), 1):
         vals = [*step, *total[:2], total[1]/k, total[2]/k]
         lines.append(f"|{k}|"+"|".join(f"{x:.3f}" for x in vals)+"|")
@@ -73,15 +73,15 @@ def intervals(label, x, rng):
 
 def main():
     rng = np.random.default_rng(20261214)
-    doc = ["# DarkPoint 재분석", "",
-           "K=20, H=75. 에피소드별 물리와 예산 초기화, 과제 내 증거 유지. 위반은 매회 C>B, 누적 위반은 k회까지 초과한 에피소드의 비율. Σ는 과제당 누적값의 평균.",
-           "통제 실험은 고정 Teacher 하나, 추정기 45–49, 평가 2026121311, 분할별 256과제, 생존 마스크 유지. 일반 실험은 학습 42, 평가 2026121001, 분할별 32과제, history 유지. 두 실험의 OOD 정의가 다르다.",
-           "전 실패 수는 첫 성공 이전의 실패 횟수이며 미도달 시 20이다. 후 실패 수는 첫 성공 이후 실패 횟수다. 둘의 합은 20−ΣR이다. 도달은 한 번 이상 성공한 과제 비율이다.",
-           "구간은 추정기 시드를 먼저 평균하고 과제를 묶어 10,000회 재표집한 탐색적 95% 구간이다. 시드와 Teacher 변동 및 다중 비교는 포함하지 않았다. Δ는 FM−Gaussian이다. 위반과 도달 차이는 %p다."]
+    doc = ["# DarkPoint reanalysis", "",
+           "K=20, H=75. Physics and budget reset every episode, evidence kept within a task. A violation is C>B in each episode; cumulative violation is the fraction of episodes over budget up to episode k. Σ is the mean of per-task cumulative values.",
+           "The controlled experiment uses one fixed Teacher, estimators 45–49, evaluation 2026121311, 256 tasks per split, survival mask kept. The general experiment uses training 42, evaluation 2026121001, 32 tasks per split, history kept. The two experiments define OOD differently.",
+           "Failures before is the number of failures before the first success, and is 20 if the goal is never reached. Failures after is the number of failures after the first success. Their sum is 20−ΣR. Reach is the fraction of tasks that succeeded at least once.",
+           "Intervals are exploratory 95% intervals from first averaging estimator seeds and then resampling tasks in clusters 10,000 times. Seed and Teacher variation and multiple comparisons are not included. Δ is FM−Gaussian. Violation and reach differences are in %p."]
     for split, data in zip(("ID", "OOD"), controlled()):
         curves, gaps = [], []
-        header = ["", "|방법|ΣR|ΣC|평균 C|위반 %|전 실패|후 실패|도달 %|", "|---|"+"---:|"*7]
-        doc.extend(["", "## "+split+" 통제", *header])
+        header = ["", "|Method|ΣR|ΣC|Mean C|Violation %|Failures before|Failures after|Reach %|", "|---|"+"---:|"*7]
+        doc.extend(["", "## "+split+" controlled", *header])
         for i, level in enumerate([1, 2, 4]):
             pair = []
             for j, name in enumerate(NAMES):
@@ -90,14 +90,14 @@ def main():
                 doc.append(row)
                 pair.append(stats)
             gaps.append(pair[1]-pair[0])
-        doc.extend(["", "|차이|ΣR|ΣC|평균 C|위반|전 실패|후 실패|도달|", "|---|"+"---:|"*7])
+        doc.extend(["", "|Difference|ΣR|ΣC|Mean C|Violation|Failures before|Failures after|Reach|", "|---|"+"---:|"*7])
         for label, gap in zip(["Δ1","Δ2","Δ4","Δ2−Δ1","Δ4−Δ1","Δ2−Δ4"], gaps+[gaps[1]-gaps[0],gaps[2]-gaps[0],gaps[1]-gaps[2]]):
             doc.append(intervals(label, gap, rng))
-        doc.extend(["", "## "+split+" 일반", *header])
+        doc.extend(["", "## "+split+" general", *header])
         for name, args in natural(split):
             row, _ = table(name, *args, curves)
             doc.append(row)
-        doc.extend(["", "## "+split+" 에피소드별 결과", *curves])
+        doc.extend(["", "## "+split+" per-episode results", *curves])
     Path("docs/icml2027_curves.md").write_text("\n".join(doc)+"\n")
 
 

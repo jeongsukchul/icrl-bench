@@ -33,12 +33,12 @@ class TestFork(unittest.TestCase):
     def test_rules(self):
         ks=['FM8/gain']+['FM8-'+m+'/own' for m in ('Degree','Point','Gaussian8','DPT','ASTEROID','Uniform')]
         q={sp:{k:dict(mean=.08,lo=.01,hi=.11,seeds=[.08]*3) for k in ks} for sp in ('ID','OOD')}
-        self.assertTrue(verdict({'Hard':q}).endswith('우위 지지'))
+        self.assertTrue(verdict({'Hard':q}).endswith('advantage supported'))
         q['OOD']['FM8/gain']['seeds'][0]=0
-        self.assertIn('보류',verdict({'Hard':q}))
+        self.assertIn('on hold',verdict({'Hard':q}))
         q['OOD']['FM8/gain']['hi']=.079
-        self.assertIn('미달',verdict({'Hard':q}))
-        self.assertIn('미진입',verdict({'Hard':q}))
+        self.assertIn('below practical size',verdict({'Hard':q}))
+        self.assertIn('not entered',verdict({'Hard':q}))
 
 class ForkDirect(unittest.TestCase):
     def test_direct_policy_draw_preserves_batch(self):

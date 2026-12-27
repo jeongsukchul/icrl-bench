@@ -30,47 +30,47 @@ def audit(i,c):
     return stats
 def overview(cfg,cache,started):
     state=read(J)
-    rows=['# 메인 연구 현황','',time.strftime('%F %T KST')+' · [등록 조건](../E242/registered.md) · [실행 기록](../../../RESEARCH.log) · [로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
-          'CPU · [E241 Door 검증기 전이](../E241.md) 검산 완료. [혼합 · 휴리스틱 포함] [휴리스틱] 접촉 기록의 실제 변위와 후보의 예측 차이로 4개 중 하나를 선택했다. [정답 참조] 대상 링크와 관절 기반 변위.','',
-          'GPU · [혼합 · 휴리스틱 포함] [휴리스틱] 첫 회차 뒤 동일 방법의 다른 시드로 한 번 교체한다. 1회차 성공과 관계없이 전 과제를 비교한다. 한 방법은 18개 원자료, 한 실험은 54개다. 각 완료는 원자료 해시와 두 번째 회차의 모든 대조 재계산 후 표시한다.','',
-          '|실험|과제|ASTEROID|DPT|FM|상태|','|---|---|---|---|---|---|']
+    rows=['# Main study status','',time.strftime('%F %T KST')+' · [Registered conditions](../E242/registered.md) · [Run log](../../../RESEARCH.log) · [Local W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
+          'CPU · [E241 Door verifier transfer](../E241.md) Verification complete. [mixed · includes heuristic] [heuristic] One of 4 was selected by the difference between the actual displacement in the contact record and the prediction of each candidate. [ground-truth reference] Displacement based on the target link and joint.','',
+          'GPU · [mixed · includes heuristic] [heuristic] After the first episode, swap once to another seed of the same method. All tasks are compared regardless of episode-1 success. One method has 18 raw data files, and one experiment 54. Each completion is shown after the raw data hashes and recomputation of all contrasts of the second episode.','',
+          '|Experiment|Task|ASTEROID|DPT|FM|Status|','|---|---|---|---|---|---|']
     current=[];done=0;events=0;flag=[];summary=[]
     ledger=read(ROOT/'chat/delivery.json')['events']
     for i,c in cfg.items():
         d=out(i);title=c['comparison_suite'].split()[0];fin=d.with_suffix('.md').exists()
         if fin and i not in cache:
             cache[i]=audit(i,guard(i))
-            log(f'E{i} 54개 해시와 3×3 대조 독립 산식 일치 · '+cache[i]['verdict'])
+            log(f'E{i} 54 hashes and the independent formula for the 3×3 contrasts match · '+cache[i]['verdict'])
         if fin:
             delivered=ledger.get(f'E{i}',{}).get('state') in ('queued','queued_with_warning')
             events+=int(delivered)
-            st=f'[검산 완료](../E{i}.md)'+(' · 알림 접수' if delivered else ' · 알림 확인 중')
-            if i==244:st+=' · [복구 기록](../E244/technical.md)'
+            st=f'[Verification complete](../E{i}.md)'+(' · notice received' if delivered else ' · checking notice')
+            if i==244:st+=' · [Recovery record](../E244/technical.md)'
             stats=cache[i]['stats']
             summary.append('|'+title+'|'+'|'.join('%+.2f'%stats[m]['OOD']['delta'] for m in ARMS)+'|'+cache[i]['verdict']+'|')
-        else:st='중단 표시' if paused(i) else '진행 또는 대기'
+        else:st='stop marker' if paused(i) else 'in progress or waiting'
         cells=[]
         for m in ARMS:
             item=state.get(key(i,m),{})
             files=[path(i,m,*a) for a in pairs(c) if path(i,m,*a).exists()]
             cnt=len(files);done+=cnt
             if fin or cnt==18:cells.append('18/18');continue
-            stage=item.get('state','대기')
-            if stage in ('실행','격리'):
-                if stage=='격리' or not Path('/proc/'+str(item.get('pid',-1))).exists():
-                    stage='확인 필요';flag.append(key(i,m))
+            stage=item.get('state','waiting')
+            if stage in ('running','quarantined'):
+                if stage=='quarantined' or not Path('/proc/'+str(item.get('pid',-1))).exists():
+                    stage='needs checking';flag.append(key(i,m))
                 elif files and time.time()-max(f.stat().st_mtime for f in files)>1800:
-                    stage='30분간 파일 없음';flag.append(key(i,m))
+                    stage='no file for 30 minutes';flag.append(key(i,m))
                 else:current.append(m+' '+item['device'])
             cells.append(f"{stage} {item.get('device','')} {cnt}/18")
-        if not fin and state.get(key(i,'report'),{}).get('state')=='격리':flag.append(key(i,'report'))
+        if not fin and state.get(key(i,'report'),{}).get('state')=='quarantined':flag.append(key(i,'report'))
         rows.append('|'+ '|'.join([f'[E{i}](../E{i}/manifest.json)',title,*cells,st])+'|')
-    rows+=['',f'검산 {len(cache)}/8 · 알림 접수 {events}/8 · 저장 {done}/432 · 확인 필요 {flag or "없음"}','',
-           '## OOD 2회차 성공률 차이 (%p, 유지−교체)','',
-           '|과제|ASTEROID|DPT|FM|등록된 주판정|','|---|---|---|---|---|',*summary,'',
-           '기존 과제와 학습 시드 재사용. 과제별 누적 Return·평균 Cost·회차 위반율, 정의 여부 및 전 회차 표는 각 보고서에 있다. 판정은 다음 연구의 자동 승인으로 쓰지 않는다.']
+    rows+=['',f'Verified {len(cache)}/8 · notices received {events}/8 · saved {done}/432 · needs checking {flag or "none"}','',
+           '## OOD episode-2 success rate difference (%p, keep−swap)','',
+           '|Task|ASTEROID|DPT|FM|Registered primary verdict|','|---|---|---|---|---|',*summary,'',
+           'Existing tasks and training seeds reused. Per-task cumulative Return, mean Cost and episode violation rate, whether they are defined, and the all-episode tables are in each report. The verdict is not used as automatic approval of the next study.']
     put(D/'overview.md','\n'.join(rows))
-    if time.time()-started>300:log(f'메인 {done}/432 저장 · {len(cache)}/8 검산 · {events}/8 알림 접수 · 실행 {current} · 확인 필요 {flag}');started=time.time()
+    if time.time()-started>300:log(f'Main {done}/432 saved · {len(cache)}/8 verified · {events}/8 notices received · running {current} · needs checking {flag}');started=time.time()
     return started,events
 if __name__=='__main__':
     with (D/'overview.lock').open('a') as lock:
@@ -80,5 +80,5 @@ if __name__=='__main__':
             started,n=overview(cfg,cache,started)
             if n==len(cfg) or sys.argv[1:]!=['watch']:break
             if not Path('/proc/'+(L/'main-dispatch.pid').read_text().strip()).exists() and time.time()-J.stat().st_mtime>300:
-                log('배정기 종료, 진행표에서 미전달·미완료 확인 필요');break
+                log('Dispatcher finished; undelivered or incomplete items need checking in the progress table');break
             time.sleep(30)

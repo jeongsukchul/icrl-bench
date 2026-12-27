@@ -5,8 +5,8 @@ import numpy as np
 
 d=out(ID)
 data=[read(d/f's{s}/metrics.npz') for s in SEEDS]
-tab=table('분할|방법|N|최초 성공 비율|이후 성공 누적|누적 Return|평균 Cost|위반 %|발견 후 기회 수|발견 후 성공 %')
-pairs=table('분할|N|비교|지도·시드 쌍|후속 회차 수|FM 이후 회차 Return|평균 Cost|위반 %|대조 이후 회차 Return|평균 Cost|위반 %')
+tab=table('Split|Method|N|First success fraction|Cumulative later successes|Cumulative Return|Mean Cost|Violation %|Opportunities after discovery|Success after discovery %')
+pairs=table('Split|N|Comparison|Map·seed pairs|Later episodes|FM later-episode Return|Mean Cost|Violation %|Control later-episode Return|Mean Cost|Violation %')
 for sp in SPLITS:
     for n in COUNTS:
         a={m:np.concatenate([u[sp+name(m,n)] for u in data]) for m in SOURCES}
@@ -23,4 +23,4 @@ for sp in SPLITS:
             eq=(first[m]==first['FM']) & (first[m]<19)
             take=eq[:,None]&(np.arange(20)[None,:]>first[m][:,None])
             pairs.append(row(sp,n,'FM − '+m,eq.sum(),take.sum(),*a['FM'][take,:3].mean(0),*a[m][take,:3].mean(0)))
-(d/'reuse.md').write_text('\n'.join([f'# E{ID} · 최초 성공과 이후 성공','','사후 진단이다. 첫 성공까지의 보상은 성공 여부와 같고 나머지 누적 보상은 이후 성공 횟수다. 발견 후 기회 수는 미발견을 0으로 포함한다.','',*tab,'','## 동일 지도·시드에서 최초 성공 회차까지 일치한 경우','','첫 성공이 19회차 이내인 쌍의 이후 회차만 합산했다. 정책별로 경험한 경로는 다르며 결과에 따라 표본을 선택하므로 인과효과를 추정하지 않는다.','',*pairs])+'\n')
+(d/'reuse.md').write_text('\n'.join([f'# E{ID} · First success and later successes','','This is a post hoc diagnostic. The reward up to the first success equals whether success occurred, and the remaining cumulative reward is the number of later successes. Opportunities after discovery include non-discovery as 0.','',*tab,'','## Cases matching up to the first success episode on the same map·seed','','Only the later episodes of pairs whose first success is within episode 19 were summed. The paths experienced differ by policy and the sample is selected on outcomes, so no causal effect is estimated.','',*pairs])+'\n')

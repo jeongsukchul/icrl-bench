@@ -25,6 +25,6 @@ class TestPairing(unittest.TestCase):
     def test_threshold(self):
         div={(g,k):1 for g in f.GENERATORS for k in ('ID','OOD')}
         def stat(m):return np.full((3,170,20),float(m.endswith('Verify')))
-        self.assertTrue(f.assess(stat,div)[0].startswith('대응 채점 공통 기전 후보'))
-        self.assertIn('주장 중단',f.assess(lambda m:stat('FM'),div)[0])
+        self.assertTrue(f.assess(stat,div)[0].startswith('candidate common mechanism of paired scoring'))
+        self.assertIn('stop the +5%p claim',f.assess(lambda m:stat('FM'),div)[0])
 if __name__=='__main__':unittest.main()

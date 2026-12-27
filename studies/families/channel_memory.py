@@ -22,12 +22,12 @@ probe=lambda sp,d,s:raw(287,s,d+'Read',sp)
 roll=lambda sp,d,s:raw(287,s,d,sp)
 basepaths=[fitfile(m) for m in FIT]+[probe('Dev',DON[0],s) for s in SEEDS]
 allpaths=basepaths+[f(*j) for j in JOBS for f in (roll,probe)]
-rules=('Zero·Mean·Mask·Shift [혼합 · 휴리스틱 포함]. [휴리스틱] 학습·추론에서 34개 필드 각각으로 모든 전이를 가중해 열의 절댓값 합으로 나누고 전체 평균도 준다. '
-       '[휴리스틱] 빈 행은 Zero에서 0, Mean에서 전체 평균으로 채운다. '
-       '[휴리스틱] Mask는 학습과 진단에서 보상을 0으로 한 Zero다. [휴리스틱] Shift는 평가에서만 Zero의 종료 보상 19개를 한 회차 뒤로 순환한다. '
-       '[휴리스틱] Origin은 채점 때 원점, [휴리스틱] First는 채점 때 첫 성공의 공개 결과 위치다. '
-       '[휴리스틱] delayed는 18회까지 성공 후 19회 실패, miss는 19회까지 미발견, all은 전체다. '
-       '[정답 참조] 목표 xy/1.5는 감독과 채점에만 사용한다.')
+rules=('Zero·Mean·Mask·Shift [mixed · includes heuristic]. [heuristic] In training and inference, all transitions are weighted by each of the 34 fields and divided by the column sum of absolute values, and the overall mean is also given. '
+       '[heuristic] Empty rows are filled with 0 in Zero and with the overall mean in Mean. '
+       '[heuristic] Mask is Zero with the reward set to 0 in training and diagnostics. [heuristic] Shift cycles the 19 terminal rewards of Zero one episode later, at evaluation only. '
+       '[heuristic] Origin is the origin at scoring time; [heuristic] First is the public outcome position of the first success at scoring time. '
+       '[heuristic] delayed is success by episode 18 then failure at 19, miss is undiscovered through episode 19, all is everything. '
+       '[ground-truth reference] The goal xy/1.5 is used only for supervision and scoring.')
 
 def log(msg):
     line=time.strftime('%F %T KST | E287 ')+msg
@@ -117,7 +117,7 @@ def fit(m):
     if not path.exists():
         b,trace=solve(z,y-ym)
         write(path,protocol=digest(PLAN),method=m,b=b,kkt=trace,xm=xm,scale=scale,ym=ym)
-        log(f'{m} {len(trace)}회 순회, 최적성 잔차 {trace[-1]:.3g}')
+        log(f'{m} {len(trace)} sweeps, optimality residual {trace[-1]:.3g}')
     with np.load(path) as f:
         assert f['method']==m and f['protocol']==digest(PLAN)
         for k,v in [('xm',xm),('scale',scale),('ym',ym)]:np.testing.assert_array_equal(f[k],v)
@@ -203,22 +203,22 @@ def eligible(a):
     return g>=.01 and min(b,j,t,a['all']['diff'][0],a['all']['diff'][2])>0 and a['miss']['diff'][4]<.01
 
 def classify(a):
-    if any(not v.get('ci') for v in a.values()):return '채널별 기억 보류'
+    if any(not v.get('ci') for v in a.values()):return 'per-channel memory on hold'
     hit=a['delayed']
     lo,hi=np.array(hit['ci'][:4]+[a['all']['ci'][0],a['all']['ci'][2]]).T
     mlo,mhi=a['miss']['ci'][4]
-    if hit['diff'][0]>=.01 and min(*lo,*hit['G'])>0 and mhi<.01:return '채널별 기억 회복 후보'
-    if mlo>=.01:return '미발견 손해로 확대 중단'
-    if hi[0]<.01 or min(hi[1:])<=0:return '채널별 기억 확대 중단'
-    return '채널별 기억 보류'
+    if hit['diff'][0]>=.01 and min(*lo,*hit['G'])>0 and mhi<.01:return 'per-channel memory recovery candidate'
+    if mlo>=.01:return 'stop scaling due to loss on undiscovered'
+    if hi[0]<.01 or min(hi[1:])<=0:return 'stop scaling per-channel memory'
+    return 'per-channel memory on hold'
 
 def mechanism(a):
     v=a['miss']
-    if not v.get('ci'):return '평균 채움 영향 보류'
+    if not v.get('ci'):return 'mean-fill effect on hold'
     l,u=v['ci'][5]
-    if l>0 and v['diff'][5]>=.01:return '평균 채움의 실용 손해 후보'
-    if u<.01:return '실용 손해 주장 중단'
-    return '평균 채움 영향 보류'
+    if l>0 and v['diff'][5]>=.01:return 'candidate practical loss from mean fill'
+    if u<.01:return 'stop claiming a practical loss'
+    return 'mean-fill effect on hold'
 
 def verify(path,sp,d,s):
     with np.load(path) as z:
@@ -246,7 +246,7 @@ def worker(s):
             write(tmp,**a,**coll.c.stats(a['seq']),seed=s,method=d,split=sp,eval_seed=ES,protocol=digest(PLAN))
             verify(tmp,sp,d,s)
             tmp.replace(path)
-            log(f's{s} {sp} {d} 수집 검산')
+            log(f's{s} {sp} {d} collection check')
         verify(path,sp,d,s)
 
 def collect():
@@ -290,16 +290,16 @@ def collect():
 
 def publish_result(stats,curves,paths):
     passed=eligible(stats['Dev'])
-    dec=classify(stats['ID_ASTEROIDFull']) if passed else '개발 자료에서 채널별 기억 확대 중단'
-    setting=('E282 ID ASTEROIDFull 42·43·44의 256지도에서 768개 이력. K20 H75, 회차 간 공개 이력 유지, 물리와 예산 복원, 진단 입력 1–19회. '
-             'Joint는 E285 동시 학습 61·62·63의 MSE 평균이다. Zero·Mean·Mask는 결정론 희소 회귀이며 s00은 식별자다. '
-             '개발용 E284 ID ASTEROIDFull 평가 2026125284, 256개 지도다. ')
-    if passed:setting+='새 평가 2026125287, ID·OOD 각 256지도, 동결 ASTEROIDFull·DPTFull 각 42·43·44.'
-    else:setting+='개발 조건 미달로 신규 지도 수집과 주행 평가를 시작하지 않았다.'
-    lines=['# E287 · DarkPoint 채널별 목표 기억','',f'**{dec}**','',setting,'',rules,'',
-           '주지표는 목표 좌표 MSE다. G=Mask−Zero, B=Origin/2−Zero, J=Joint−Zero, T=Shift−Zero, M=Zero−Joint, A=Mean−Zero다. '
-           'G·B·J·T는 클수록, 미발견 손해 M은 작을수록 유리하다. 구간은 고정 모델에서 지도 재표집 95%다. '
-           '공개 필드별 고정 변환과 희소 회귀의 결합 결과다. 직접 정책은 이력 수집자다.']
+    dec=classify(stats['ID_ASTEROIDFull']) if passed else 'stop scaling per-channel memory on development data'
+    setting=('768 histories on the 256 maps of E282 ID ASTEROIDFull 42·43·44. K20 H75, public history kept across episodes, physics and budget restored, diagnostic input episodes 1–19. '
+             'Joint is the MSE mean of the E285 jointly trained 61·62·63. Zero·Mean·Mask are deterministic sparse regressions and s00 is an identifier. '
+             'Development E284 ID ASTEROIDFull evaluation 2026125284, 256 maps. ')
+    if passed:setting+='New evaluation 2026125287, 256 maps each for ID·OOD, frozen ASTEROIDFull·DPTFull 42·43·44 each.'
+    else:setting+='Because the development condition was not met, new map collection and rollout evaluation were not started.'
+    lines=['# E287 · DarkPoint per-channel goal memory','',f'**{dec}**','',setting,'',rules,'',
+           'The primary metric is the goal-coordinate MSE. G=Mask−Zero, B=Origin/2−Zero, J=Joint−Zero, T=Shift−Zero, M=Zero−Joint, A=Mean−Zero. '
+           'Larger is better for G·B·J·T, and smaller is better for the undiscovered loss M. Intervals are 95% map resamples with models fixed. '
+           'This is the combined result of fixed per-public-field transforms and sparse regression. The direct policies are the history collectors.']
     entries=[]
     def add(kind,m,t,rows):
         cfg,_=package('E287','Channel memory','Joint',m,t,rows,K=20,H=75,retained_history=True,eval_seed=ES if passed else coll.ES)
@@ -310,24 +310,24 @@ def publish_result(stats,curves,paths):
     for m in FIT:
         with np.load(fitfile(m)) as z:
             trace=z['kkt']
-            lines+=['',f"{m} [혼합 · 휴리스틱 포함] 순회 {len(trace)}회, 최적성 잔차 {trace[-1]:.3g}."]
+            lines+=['',f"{m} [mixed · includes heuristic] {len(trace)} sweeps, optimality residual {trace[-1]:.3g}."]
             add('train',m+'Fit',0,[{'train/sweep':k+1,'train/kkt':float(v)} for k,v in enumerate(trace)])
-    header=['','|이력·조건|지도 수 42·43·44|Zero|Mask|Joint|Shift|Origin [휴리스틱]|Mean|First [휴리스틱]|',
+    header=['','|History·condition|Maps 42·43·44|Zero|Mask|Joint|Shift|Origin [heuristic]|Mean|First [heuristic]|',
             '|---|---|---|---|---|---|---|---|---|']
     lines+=header
-    cells=['# E287 · 시드별 좌표 오차','',setting,'',rules]+header
-    contrasts=['','|이력·조건|G|B|J|T|M|A|','|---|---|---|---|---|---|---|']
+    cells=['# E287 · Coordinate error by seed','',setting,'',rules]+header
+    contrasts=['','|History·condition|G|B|J|T|M|A|','|---|---|---|---|---|---|---|']
     fmt=lambda v:'|'.join(f'{x:.6f}' for x in v)+('|—' if len(v)==6 else '')
     for key,block in stats.items():
         for label,a in block.items():
             if 'mse' not in a:
-                lines.append(f"|{key} {label}|{a['n']}|[미확인]|—|—|—|—|—|—|")
+                lines.append(f"|{key} {label}|{a['n']}|[unverified]|—|—|—|—|—|—|")
                 continue
             lines.append(f"|{key} {label}|{a['n']}|{fmt(a['mse'])}|")
             for s,v,n in zip(SEEDS,a['cells'],a['n']):cells.append(f'|{key} {label} s{s}|{n}|{fmt(v)}|')
             items=[]
             for j,v in enumerate(a['diff']):
-                ci='[%.6f, %.6f]'%tuple(a['ci'][j]) if a['ci'] else '[미확인]'
+                ci='[%.6f, %.6f]'%tuple(a['ci'][j]) if a['ci'] else '[unverified]'
                 items.append(f'{v:+.6f} {ci}')
             contrasts.append('|'+key+' '+label+'|'+'|'.join(items)+'|')
     for sidx,s in enumerate(SEEDS):
@@ -338,23 +338,23 @@ def publish_result(stats,curves,paths):
                     if 'mse' in a and j<len(a['mse']):
                         row[key.replace('_','/')+'/'+label+'/goal_mse']=a['cells'][sidx][j]
             add('diagnostic',name,s,[row])
-    lines+=contrasts+['','[시드별 진단](E287/cells.md) · train/kkt, diagnostic goal_mse. Fable 독립 검토 [미확인].']
+    lines+=contrasts+['','[Diagnostics by seed](E287/cells.md) · train/kkt, diagnostic goal_mse. Fable independent review [unverified].']
     (D/'cells.md').write_text('\n'.join(cells+contrasts)+'\n')
     if passed:
-        lines+=['','ID ASTEROIDFull 미발견 대조 판정은 '+mechanism(stats['ID_ASTEROIDFull'])+'이다.']
-        lines+=['','새 지도 보조 조건에 같은 기준을 적용한 결과는 '+str({k:classify(v) for k,v in stats.items() if k!='Dev'})+'이다.',
-                '아래 주행은 동결 수집 정책의 성적이다. 새 목표 추정기를 제어에 쓰지 않았다. [전 회차와 대응 차이](E287/episodes.md)']
-        hdr=['','|분할|시드|방법|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|회차 위반율 누적|','|---|---|---|---|---|---|---|---|---|---|---|']
-        table=['# E287 · 동결 수집자 성적','',setting,'','각 회차 예산을 초과한 회차 비율이며 차이는 %p다.']+hdr
+        lines+=['','The verdict of the ID ASTEROIDFull undiscovered contrast is '+mechanism(stats['ID_ASTEROIDFull'])+'.']
+        lines+=['','Applying the same baseline to the secondary conditions on new maps gives '+str({k:classify(v) for k,v in stats.items() if k!='Dev'})+'.',
+                'The rollouts below are the performance of the frozen collection policies. The new goal estimator was not used for control. [All episodes and paired differences](E287/episodes.md)']
+        hdr=['','|Split|Seed|Method|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+        table=['# E287 · Frozen collector performance','',setting,'','The share of episodes that exceeded each episode budget; differences are in %p.']+hdr
         lines+=hdr
-        for sp,s in itertools.product(SPLITS,(*SEEDS,'평균')):
-            v={d:np.mean([curves[sp,d,t] for t in SEEDS if s in (t,'평균')],axis=0) for d in DON}
+        for sp,s in itertools.product(SPLITS,(*SEEDS,'mean')):
+            v={d:np.mean([curves[sp,d,t] for t in SEEDS if s in (t,'mean')],axis=0) for d in DON}
             v['ASTEROIDFull − DPTFull']=v[DON[0]]-v[DON[1]]
             for d,curve in v.items():
                 for k,row in enumerate(curve,1):
                     line=f'|{sp}|{s}|{d}|{k}|{coll.c.numbers(row)}|'
                     table.append(line)
-                    if s=='평균' and k==20:lines.append(line)
+                    if s=='mean' and k==20:lines.append(line)
         (D/'episodes.md').write_text('\n'.join(table)+'\n')
         names=['return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation']
         for d,s in itertools.product(DON,SEEDS):
@@ -375,7 +375,7 @@ def run():
     dev=analyze([diagnostic('Dev',DON[0],s,weights) for s in SEEDS])
     if (D/'screen.json').exists():assert read(D/'screen.json')==dev
     else:write(D/'screen.json',**dev)
-    log('기존 지도 배정 조건 '+str(eligible(dev)))
+    log('Assignment condition on existing maps '+str(eligible(dev)))
     stats={'Dev':dev}
     curves={}
     paths=basepaths
@@ -397,7 +397,7 @@ def run():
     guard(True)
     from finalize import finalize
     finalize('E287','E287')
-    log('발행 완료')
+    log('Publication complete')
 
 if __name__=='__main__':
     guard()

@@ -29,7 +29,7 @@ class Tests(unittest.TestCase):
         t=dict(mean=2.,lo=1.,hi=3.,seeds=[1.,2.,3.])
         q={'FM8Reject-FM8'+m+'/hit':t for m in ['Shift','Base']}
         data={'Hard':{'ID':q,'OOD':q}}
-        for value,expected in [(2,'지지'),(1,'보류'),(0,'실용 크기 미달')]:
+        for value,expected in [(2,'supported'),(1,'on hold'),(0,'below practical size')]:
             t.update(mean=value,hi=value+1,lo=value-1)
             self.assertTrue(r.verdict(data).startswith(expected))
     def test_pipeline_tables(self):
@@ -37,5 +37,5 @@ class Tests(unittest.TestCase):
         with TemporaryDirectory() as t,patch.object(r,'D',Path(t)),patch.object(r,'report') as rep,patch.object(r,'log'):
             r.finish(v)
             self.assertEqual(len(rep.call_args.args[-1]()),54)
-            self.assertIn('미달',rep.call_args.args[2])
+            self.assertIn('below',rep.call_args.args[2])
 if __name__=='__main__':unittest.main()

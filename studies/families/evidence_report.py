@@ -10,7 +10,7 @@ from outcome_report import fmt
 
 def entry(i,s,m,rows,job='eval',**extra):
     task,n,k,h=TASKS[env(i)][:4]
-    meta,_=package(f'E{i}',task+(' 기억 내용' if i in BASE else ' 동일 기억 접근'),
+    meta,_=package(f'E{i}',task+(' memory content' if i in BASE else ' same memory access'),
                    'Free' if i in BASE else 'DPTMemory',m,s,rows,environment=task,
                    eval_seed=test(i),K=k,H=2 if env(i)==90 else h,trials_per_split=n,
                    retained_history=True,protocol_sha=digest(PLAN),evaluation_protocol=PLAN.name,
@@ -110,10 +110,10 @@ def build(i):
                     d.get('violation',np.array(np.nan)).mean(),d['success'].mean(),
                     d['discovered'][...,-1].mean(),100*d['post_successes'].sum()/post if post else np.nan,
                     d.get('retained_pct',np.array(np.nan)).mean()))
-    header='누적 Return|평균 Cost|회차 위반 %|성공 %|한 번 이상 성공 %|첫 성공 후 성공 %|고정 차원 %|'
-    lines=['|분할|방법|'+header,'|'+'---|'*9]
-    seeds=['|분할|방법|시드|'+header,'|'+'---|'*10]
-    ep=['|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|누적 회차 성공 %|한 번 이상 성공 %|고정 차원 %|','|'+'---|'*14]
+    header='Cumulative Return|Mean Cost|Episode violation %|Success %|Succeeded at least once %|Success % after first success|Fixed dimensions %|'
+    lines=['|Split|Method|'+header,'|'+'---|'*9]
+    seeds=['|Split|Method|Seed|'+header,'|'+'---|'*10]
+    ep=['|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Cumulative episode success %|Succeeded at least once %|Fixed dimensions %|','|'+'---|'*14]
     rv={}
     def add(sp,m):
         d=mat(sp,m)
@@ -125,7 +125,7 @@ def build(i):
             ep.append(f'|{sp}|{m}|{t+1}|'+fmt(cv[a][t] if a in cv else np.nan for a in cols)+'|')
         rv[sp,m]=np.stack((d['return'].sum(-1),*(d[a].mean(-1) if a in d else np.full((3,n),np.nan) for a in ('cost','violation'))))
     for sp,m in product(SPLITS,methods(i)):add(sp,m)
-    lines+=['','|분할|A − B|Δ 누적 Return|과제 95%|42 / 43 / 44|Δ 평균 Cost|Δ 회차 위반 %p|','|'+'---|'*7]
+    lines+=['','|Split|A − B|Δ cumulative Return|Task 95%|42 / 43 / 44|Δ mean Cost|Δ episode violation %p|','|'+'---|'*7]
     block=48 if env(i)==90 else n
     weights=np.random.default_rng(test(i)).multinomial(block,np.ones(block)/block,4000)/block
     def cmp(sp,name,left,right):
@@ -158,17 +158,17 @@ def build(i):
                 pairs=[mat(sp,arm+h0) for h0 in HEADS]
                 num=sum(x['changed'].any(-1).sum() for x in pairs)
                 den=sum(x['known'].any(-1).sum() for x in pairs)
-                summary_rows.append(f'{sp} {arm} 확인 과제 중 실제 교환 {num}/{den} ({100*num/max(1,den):.2f}%).')
+                summary_rows.append(f'{sp} {arm} actual swaps among confirmed tasks {num}/{den} ({100*num/max(1,den):.2f}%).')
                 if arm=='Swap' and sp=='OOD':exposed=num/max(1,den)
         else:
             for other in (*MEM,'WritePoint','PointNoise'):
-                decisions[sp,other]=cmp(sp,'세 분포 평균 − '+other,average('Write',HEADS[1:]),rv[sp,other])
+                decisions[sp,other]=cmp(sp,'Three-distribution mean − '+other,average('Write',HEADS[1:]),rv[sp,other])
             for a,b in zip(MEM,DIRECT):cmp(sp,a+' − '+b,rv[sp,a],rv[sp,b])
             for a in ('WriteGaussian','WriteGMM4','WriteFM'):
                 for b in (*MEM,'WritePoint','PointNoise'):
                     cmp(sp,a+' − '+b,rv[sp,a],rv[sp,b])
             y=mat(sp,'PointNoise')
-            summary_rows.append(f"{sp} 회차 시작 FM 목표 산포 {y['target_variance'].mean():.6f}, 잡음 실현 {y['actual_variance'].mean():.6f}, 평균 절대오차 {y['variance_mae'].mean():.6f}.")
+            summary_rows.append(f"{sp} FM target spread at episode start {y['target_variance'].mean():.6f}, realized noise {y['actual_variance'].mean():.6f}, mean absolute error {y['variance_mae'].mean():.6f}.")
         for m in methods(i):
             for b in DIRECT:
                 if m!=b:cmp(sp,m+' − '+b,rv[sp,m],rv[sp,b])
@@ -177,20 +177,20 @@ def build(i):
     for (sp,b),a in decisions.items():
         if sp!='OOD':continue
         other=decisions['ID',b]
-        if b=='Swap' and exposed<.2:flag='노출 부족 보류'
-        elif not(a['safe'] and other['safe']):flag='안전 한도 초과'
-        elif other['mean'] < -margin:flag='ID 한도 초과'
-        elif a['high']<margin:flag='실용 문턱 미달'
-        elif a['mean']>=margin and a['low']>0 and min(a['seeds'])>0:flag='통과'
-        else:flag='보류'
-        status.append(f"{b} 대비 {a['mean']:+.3f} [{a['low']:+.3f}, {a['high']:+.3f}] {flag}")
-    verdict='지지 후보' if all(t.endswith('통과') for t in status) else ('확대 중단' if any(t.endswith(('초과','미달')) for t in status) else '보류')
-    log=['|시드|학습|업데이트|초|기억 노출 / 유효 라벨|전문가 질의|신규 전이|','|---|---|---|---|---|---|---|']
+        if b=='Swap' and exposed<.2:flag='insufficient exposure, on hold'
+        elif not(a['safe'] and other['safe']):flag='safety limit exceeded'
+        elif other['mean'] < -margin:flag='ID limit exceeded'
+        elif a['high']<margin:flag='practical threshold not met'
+        elif a['mean']>=margin and a['low']>0 and min(a['seeds'])>0:flag='passed'
+        else:flag='on hold'
+        status.append(f"vs {b} {a['mean']:+.3f} [{a['low']:+.3f}, {a['high']:+.3f}] {flag}")
+    verdict='support candidate' if all(t.endswith('passed') for t in status) else ('expansion stopped' if any(t.endswith(('exceeded','not met')) for t in status) else 'on hold')
+    log=['|Seed|Training|Updates|Seconds|Memory exposure / valid labels|Expert queries|New transitions|','|---|---|---|---|---|---|---|']
     for meta,rows in trained:
         cfg=meta['config']
         a=rows[-1]
         log.append(f"|{cfg['seed']}|{cfg['method']}|4000|{a['train/seconds']:.2f}|{cfg['known']} / {cfg['labels']}|{cfg['queries']}|{a['train/fresh_steps']}|")
-    log+=['','기존 모델은 동결했다. 파라미터는 평가에 사용된 네트워크 합계다. PointNoise는 보정용 FM을 포함한다.','','|방법|시드|파라미터|ID+OOD 평가 초 (컴파일 포함 가능)|','|---|---|---|---|']
+    log+=['','Existing models were frozen. Parameters are the total of the networks used in evaluation. PointNoise includes the FM used for calibration.','','|Method|Seed|Parameters|ID+OOD evaluation seconds (may include compilation)|','|---|---|---|---|']
     for m,s in product(methods(i),SEEDS):
         secs=0
         for sp in SPLITS:
@@ -198,13 +198,13 @@ def build(i):
         log.append(f'|{m}|{s}|{params}|{secs:.2f}|')
     for file,table in [('episodes',ep),('seeds',seeds),('training',log)]:
         (folder/(file+'.md')).write_text('\n'.join(table)+'\n')
-    title='공개 기억 내용' if i in BASE else '동일 기억 접근'
+    title='Public memory content' if i in BASE else 'Same memory access'
     decision=verdict+' · '+' · '.join(status)
     front=[f'# E{i} · {task} {title}','',decision,'',
-           f'학습 42·43·44, 평가 {test(i)}, ID·OOD 각 {n}개, K={k} H={2 if env(i)==90 else h}. 회차 간 이력 유지. '+('매회 예산 복원.' if env(i) in (80,81) else '비용·위반율 없음.'),
-           '주 비교는 4종 평균 Write. 교환은 별도 train 이력의 동일 마스크와 시점을 맞춘다. 분포 이동과 모순 벌점이 남는다.' if i in BASE else '주 비교는 WriteGaussian·WriteGMM4·WriteFM 결과의 평균. Memory는 공개값과 마스크를 질의에 추가하고 처음부터 학습했다. PointNoise는 FM 표본 32개를 사용한 산포 대조다. 훈련·계산 비용과 시간 상관은 다르다.',
-           f'문턱 {margin}. 원래 과제 재사용. 4천 회 과제 단위 대응 구간은 학습 시드 변동을 포함하지 않는다. '+('48개 규칙 단위, OOD 순서 이동. 회차당 한 번 선택.' if env(i)==90 else ''),
-           *summary_rows,'',f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [학습과 평가 비용](E{i}/training.md). W&B에서 ID·OOD/episode와 cumulative_return, mean_cost, cumulative_violation, 학습은 train/updates와 train/loss.','']
+           f'Training 42·43·44, evaluation {test(i)}, {n} each for ID and OOD, K={k} H={2 if env(i)==90 else h}. History kept across episodes. '+('Budget restored every episode.' if env(i) in (80,81) else 'No cost or violation rate.'),
+           'The primary comparison is the 4-type mean Write. The swap matches the same mask and time point of a separate train history. Distribution shift and a contradiction penalty remain.' if i in BASE else 'The primary comparison is the mean of the WriteGaussian·WriteGMM4·WriteFM results. Memory adds the public values and mask to the query and was trained from scratch. PointNoise is a spread control using 32 FM samples. Training and compute cost and temporal correlation differ.',
+           f'Threshold {margin}. Original tasks reused. The 4,000-draw task-level paired interval does not include training-seed variation. '+('Per 48 rules, OOD order shift. One choice per episode.' if env(i)==90 else ''),
+           *summary_rows,'',f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [Training and evaluation cost](E{i}/training.md). In W&B, ID·OOD/episode with cumulative_return, mean_cost, cumulative_violation; for training, train/updates and train/loss.','']
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     report('E'+str(i),front+lines,decision,paths,lambda:jobs)
 if __name__=='__main__':build(int(sys.argv[1]))

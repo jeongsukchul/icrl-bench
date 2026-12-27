@@ -8,7 +8,7 @@ from commit_report import metrics
 from prior_report import verdict
 from shape_publish import package,report
 
-TITLE={145:'모순 확률',146:'갱신과 결정',147:'선택 교정'}
+TITLE={145:'contradiction probability',146:'update and decision',147:'selection calibration'}
 BASE={145:'EmptyFM',146:'UpdatedPoint',147:'RandomFM'}
 VARIABLE={145:'prefix_mask',146:'decision',147:'repair'}
 
@@ -33,8 +33,8 @@ def save(i,lines,decision,paths,jobs,ep,seeds):
     if REPEAT:
         from p0_sensitivity import training, sensitivity
         jobs.extend(training(i,entry))
-        lines=[x.replace('세 시드','여섯 시드').replace('42 / 43 / 44','45 / 46 / 47 / 48 / 49 / 50')
-                .replace('E147 Original','E150 Original').replace('E146의','E149의') for x in lines]
+        lines=[x.replace('three seeds','six seeds').replace('42 / 43 / 44','45 / 46 / 47 / 48 / 49 / 50')
+                .replace('E147 Original','E150 Original').replace('of E146','of E149') for x in lines]
         lines.extend(sensitivity(i))
     (d/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     for f,table in [('episodes',ep),('seeds',seeds)]:
@@ -42,8 +42,8 @@ def save(i,lines,decision,paths,jobs,ep,seeds):
     lines.insert(0,'# '+title+' · HiddenRoute '+TITLE[i])
     lines.insert(1,'')
     lines.insert(2,decision)
-    detail='신규 학습 45~50' if REPEAT else '학습 42·43·44'
-    lines.insert(3,f'{detail}, 평가 {ES}, ID·OOD 각각 공통 256지도, K20 H75, 회차 간 이력 유지. 평가 중 추가 훈련 없음. [전 회차]({title}/episodes.md) · [시드별]({title}/seeds.md)')
+    detail='New training 45~50' if REPEAT else 'Training 42·43·44'
+    lines.insert(3,f'{detail}, evaluation {ES}, 256 common maps each for ID and OOD, K20 H75, history kept across episodes. No additional training during evaluation. [All episodes]({title}/episodes.md) · [Per seed]({title}/seeds.md)')
     report(title,lines,decision,paths,lambda:jobs)
 
 
@@ -106,10 +106,10 @@ def drive(i):
         return fmt([d['return'].sum(-1).mean(),d['cost'].mean(),d['violation'].mean(),
                     d['discovered'][...,4].mean(),d['discovered'][...,-1].mean(),d['missed'].sum(-1).mean(),
                     d['gate_repairs'].sum(-1).mean(),d['goal_repairs'].sum(-1).mean()])
-    head='누적 Return|평균 Cost|회차 위반 %|5회 내 발견 %|20회 내 발견 %|발견 후 실패 수|통로 교체 수|y 교체 수|'
-    lines=['|분할|방법|'+head,'|'+'---|'*10]
-    seeds=['|분할|방법|시드|'+head,'|'+'---|'*11]
-    ep=['|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|누적 회차 성공 %|한 번 이상 성공 %|','|'+'---|'*13]
+    head='Cumulative Return|Mean Cost|Episode violation %|Discovered within 5 %|Discovered within 20 %|Failures after discovery|Corridor swaps|y swaps|'
+    lines=['|Split|Method|'+head,'|'+'---|'*10]
+    seeds=['|Split|Method|Seed|'+head,'|'+'---|'*11]
+    ep=['|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Cumulative episode success %|Succeeded at least once %|','|'+'---|'*13]
     rv={}
     for sp,m in product(SPLITS,METHODS[i]):
         d={k:np.stack([values[sp,m,s][k] for s in SEEDS]) for k in values[sp,m,SEEDS[0]]}
@@ -123,7 +123,7 @@ def drive(i):
         rv[sp,m]=np.stack([d['return'].sum(2),d['cost'].mean(2),d['violation'].mean(2)])
     groups=256 if i==146 else 16
     mix=np.random.default_rng(ES).multinomial(groups,np.ones(groups)/groups,size=4000)/groups
-    contrasts=['|분할|비교|Δ 누적 Return|지도 95%|42 / 43 / 44|Δ 평균 Cost|Δ 위반 %p|','|'+'---|'*7]
+    contrasts=['|Split|Comparison|Δ cumulative Return|Map 95%|42 / 43 / 44|Δ mean Cost|Δ violation %p|','|'+'---|'*7]
     tests={}
     for sp in SPLITS:
         def contrast(label,z):
@@ -139,29 +139,29 @@ def drive(i):
                         ('UpdatedSample','FrozenSample'),('UpdatedPoint','FrozenPoint'),
                         ('UpdatedPoint','HitLock'),('UpdatedSample','HitLock'),('HitLock','Uniform')]:
                 contrast(a+' − '+b,diff(a,b))
-            contrast('표본 효과 갱신 − 동결',diff('UpdatedSample','UpdatedPoint')-diff('FrozenSample','FrozenPoint'))
+            contrast('Sample effect updated − frozen',diff('UpdatedSample','UpdatedPoint')-diff('FrozenSample','FrozenPoint'))
         else:
             for ref in ('Random','Original','Range','Gate','Goal'):
-                contrast('평균 Both − '+ref,np.mean([diff('Both'+h,ref+h) for h in HEADS],0))
+                contrast('Mean Both − '+ref,np.mean([diff('Both'+h,ref+h) for h in HEADS],0))
             for h in HEADS:
                 for ref in ('Random','Original','Range','Gate','Goal'):
                     contrast(h+' Both − '+ref,diff('Both'+h,ref+h))
-    labels=['UpdatedSample − UpdatedPoint'] if i==146 else ['평균 Both − Random','평균 Both − Original']
+    labels=['UpdatedSample − UpdatedPoint'] if i==146 else ['Mean Both − Random','Mean Both − Original']
     decisions=[]
     for label in labels:
         safe=all(tests[sp,label][4]<=.01 and tests[sp,label][5]<=1 for sp in SPLITS)
-        v=verdict(tests['OOD',label],safe).replace('P1 검토 후보','통과')
+        v=verdict(tests['OOD',label],safe).replace('P1 review candidate','passed')
         decisions.append(label+' '+v)
-        if v!='통과':break
-    intro=['주 기준은 OOD 누적 Return +0.5 이상과 구간 하한 양수, 세 시드 모두 양수, ID·OOD 각각 Cost 증가 ≤0.01 및 위반율 증가 ≤1%p. 매회 예산 0 복원.',
-           f'모델 고정, {groups}개 단위로 같은 지도 짝지어 4000회 재표집. 학습 시드 불확실성 미포함. DPTFull·ASTEROIDFull은 수기 규칙과 제어기를 공유하지 않는다.']
+        if v!='passed':break
+    intro=['The primary criterion is OOD cumulative Return +0.5 or more with a positive interval lower bound, all three seeds positive, and for ID and OOD each a Cost increase ≤0.01 and violation rate increase ≤1%p. Budget 0 restored every episode.',
+           f'Models fixed, 4000 resamples pairing the same maps in units of {groups}. Training-seed uncertainty not included. DPTFull·ASTEROIDFull do not share the hand-written rules and controller.']
     if i==146:
-        intro+=['Uniform은 독립 균등과 성공 기억이다. 나머지 개입군은 첫 성공까지 정확한 사후표본으로 동일 경로를 검산했다. HitLock은 도달 위치를 고정한다.',
-                'Frozen은 첫 성공까지의 분포, Updated는 이후에도 갱신한 분포다. Point는 평균에 가장 가까운 유효점, Sample은 매회 독립 추출이다.']
+        intro+=['Uniform is independent uniform with success memory. The other intervention groups were verified to follow the same path with exact posterior samples up to the first success. HitLock fixes the reached position.',
+                'Frozen is the distribution up to the first success, and Updated the distribution that keeps updating afterwards. Point is the valid point nearest to the mean, and Sample is an independent draw every episode.']
     else:
-        intro+=['Original은 Write, Gate·Goal·Both는 모순 축만 교체, Range는 원 범위를 벗어난 y만 교체한다. 첫 성공 뒤에는 도달 y를 고정한다. HitLock과 UpdatedSample은 E146의 전체 사후표본 참조다.',
-                'Random은 각 회차 고정 16지도 내 자체 모순 개수만큼 미확정 축을 무작위 교체했다. 총 교체 수는 경로에 따라 달라진다. 표는 지도당 평균 교체 시도다. 블록 간 16개 단위로 재표집했다.']
-    intro+=['W&B는 ID 또는 OOD/episode 대비 cumulative_return, mean_cost, cumulative_violation, discovered를 본다.','']
+        intro+=['Original is Write, Gate·Goal·Both swap only the contradicted axes, and Range swaps only y outside the original range. After the first success the reached y is fixed. HitLock and UpdatedSample are the full posterior-sample reference of E146.',
+                'Random swapped undetermined axes at random, as many as its own contradiction count within the 16 fixed maps of each episode. The total number of swaps varies with the path. The table shows mean swap attempts per map. Resampled in units of 16 across blocks.']
+    intro+=['In W&B look at cumulative_return, mean_cost, cumulative_violation, discovered against ID or OOD/episode.','']
     save(i,intro+contrasts+['']+lines,' · '.join(decisions),paths,jobs,ep,seeds)
 
 

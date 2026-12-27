@@ -219,19 +219,19 @@ def factors(y):
                 ranges=[float(np.ptp(m)) for m in means],spread=float(np.ptp(a)))
 
 def decide(A,B):
-    if B['spread']<.02:return '새 시드에서 큰 셀 차이 재현 보류'
-    for k,label in enumerate(('초기화','이력 질의 표집','흐름 시각·잡음')):
-        if all((m['shares'][k] or 0)>.5 and m['ranges'][k]>=.02 for m in (A,B)):return label+' 우선 점검'
-    if all((m['residual'] or 0)>.5 for m in (A,B)):return '상호작용 우선 점검'
-    return '단일 요인 구분 보류'
+    if B['spread']<.02:return 'reproduction of the large cell difference on new seeds on hold'
+    for k,label in enumerate(('initialization','history query sampling','flow time·noise')):
+        if all((m['shares'][k] or 0)>.5 and m['ranges'][k]>=.02 for m in (A,B)):return label+' to be checked first'
+    if all((m['residual'] or 0)>.5 for m in (A,B)):return 'interaction to be checked first'
+    return 'single-factor separation on hold'
 
-def fraction(v):return f'{100*v:.2f}%' if v is not None else '정의 불가'
+def fraction(v):return f'{100*v:.2f}%' if v is not None else 'undefined'
 
 def finish(a,g):
     cells=diag+(extra+new if g['expand'] else [])
     assert set((ROOT/'raw').glob('E279-*.npz'))==set(map(file,cells))
     init={};samples={};values={};entries=[]
-    table=['# E279 · 첫 성공 전후 FM 목표 중심 오차','','I 초기화, Q 이력 질의, N 흐름 시각·잡음. 낮을수록 정확하다.','','|I|Q|N|직전|직후|직후−직전|','|---|---|---|---|---|---|']
+    table=['# E279 · FM goal-center error before and after the first success','','I initialization, Q history query, N flow time·noise. Lower is more accurate.','','|I|Q|N|Just before|Just after|After−before|','|---|---|---|---|---|---|']
     for c in cells:
         before,after=values[c]=validate(c,a,file(c))
         i,q,n=c
@@ -250,31 +250,31 @@ def finish(a,g):
                                  updates=2000,training_budget='E30 train, batch 64 x 2000')
             entries.append((cfg,rows))
     assert len(set(init.values()))==len(set(samples.values()))==(6 if g['expand'] else 3)
-    lines=['# E279 · DarkPoint FM 학습 난수 분리','','오프라인 추정기 진단. [전체 조합](E279/cells.md) · [검산](E279/check.json) · [등록](E279/registered.md)',
-        '', 'E30 훈련 648개 지도 중 첫 성공 뒤 질의가 남은 580개, K20 H75, 회차 간 이력 유지. 평가 키 2026141278. [정답 참조] 목표 xy/1.5와 표본 32개 중심의 좌표 평균 제곱오차. 원 수집 추가 규칙 [미확인]. DPT·ASTEROID는 직접 행동 정책으로 추정기 대조 대상에서 제외했다. 주행 평가 없음.',
-        '', '|시드|E278 Gaussian 직후|E278 FM 직후|재학습 FM 직전|재학습 FM 직후|직후−직전|','|---|---|---|---|---|---|']
+    lines=['# E279 · Separating the training randomness of DarkPoint FM','','Offline estimator diagnostic. [All combinations](E279/cells.md) · [Verification](E279/check.json) · [Registration](E279/registered.md)',
+        '', 'Of the 648 E30 training maps, the 580 with queries remaining after the first success, K20 H75, history kept across episodes. Evaluation key 2026141278. [ground-truth reference] Per-coordinate mean squared error between goal xy/1.5 and the center of 32 samples. Additional rules of the original collection [unverified]. DPT·ASTEROID are direct-action policies and were excluded from the estimator contrast. No rollout evaluation.',
+        '', '|Seed|E278 Gaussian just after|E278 FM just after|Retrained FM just before|Retrained FM just after|After−before|','|---|---|---|---|---|---|']
     for k,s in enumerate(SEEDS):
         b,z=g['replay'][k]
         lines.append(f"|{s}|{g['gaussian'][k][1]:.6f}|{g['original'][k][1]:.6f}|{b:.6f}|{z:.6f}|{z-b:+.6f}|")
-    decision='원 시드 재현 보류'
+    decision='original-seed reproduction on hold'
     stats={}
     if g['expand']:
-        lines+=['','주효과 비중과 주변평균. 차이는 개발 44−42, 새 난수 최댓값−최솟값이다.','',
-                '|조합|요인|수준별 직후 평균|차이|분산 비중|','|---|---|---|---|---|']
+        lines+=['','Main-effect shares and marginal means. The difference is development 44−42, and max−min for new random numbers.','',
+                '|Combination|Factor|Just-after mean per level|Difference|Variance share|','|---|---|---|---|---|']
         for label,cs,size in [('42·44',dev,2),('45·46·47',new,3)]:
             cube=np.array([values[c] for c in cs]).reshape(size,size,size,2)
             b,z=cube[...,0],cube[...,1]
             stats[label]=dict(before=factors(b),after=factors(z),change=factors(z-b))
             u=stats[label]['after']
-            for j,name in enumerate(('초기화','질의 표집','흐름 시각·잡음')):
+            for j,name in enumerate(('initialization','query sampling','flow time·noise')):
                 av=u['means'][j]
                 diff=av[1]-av[0] if size==2 else u['ranges'][j]
                 lines.append(f'|{label}|{name}|'+', '.join(f'{v:.6f}' for v in av)+f"|{diff:+.6f}|{fraction(u['shares'][j])}|")
-            lines.append(f"|{label}|상호작용 합계|전체 셀 범위 {u['spread']:.6f}|—|{fraction(u['residual'])}|")
+            lines.append(f"|{label}|Interaction total|Range over all cells {u['spread']:.6f}|—|{fraction(u['residual'])}|")
         decision=decide(*(v['after'] for v in stats.values()))
-        lines+=['','두 교차표는 같은 훈련 지도에 대한 결정적 분해다. 잔여에는 수치 변동도 섞일 수 있다. 새 지도·과제 일반화, 모집단 유의성, 주행 개선은 판정하지 않는다.']
-    else:lines+=['','원 시드 재현 기준 미달로 추가 33개 조합은 실행하지 않았다.']
-    lines+=['','W&B train은 train/updates와 train/loss, diagnostic은 train_prefix/phase와 train_prefix/goal_mse로 확인한다.']
+        lines+=['','The two cross tables are deterministic decompositions on the same training maps. The residual may also contain numerical variation. Generalization to new maps and tasks, population significance and rollout improvement are not judged.']
+    else:lines+=['','The additional 33 combinations were not run because the original-seed reproduction criterion was not met.']
+    lines+=['','In W&B, check train with train/updates and train/loss, and diagnostic with train_prefix/phase and train_prefix/goal_mse.']
     (D/'cells.md').write_text('\n'.join(table)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,ensure_ascii=False,allow_nan=False))
     write(D/'statistics.json',gate=g,stats=stats,verdict=decision)
@@ -291,7 +291,7 @@ def pipeline():
         if (D/'gate.json').exists():assert g==read(D/'gate.json')
         else:
             write(D/'gate.json',**g)
-            log(f"원 시드 재현 판정 확대={g['expand']} 직전·직후 차이 {g['difference']}")
+            log(f"original-seed reproduction verdict expand={g['expand']} before/after difference {g['difference']}")
         if g['expand']:launch('cross')
         guard(True)
         assert g==gate(a)
@@ -306,7 +306,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E279','E279')
-        log('발행 완료')
+        log('publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

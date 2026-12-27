@@ -73,15 +73,15 @@ def build(i):
     for s in seeds:
         if i!=231:
             p=history(i,s)
-            proof.append(f"- s{s} 원 수집자 가중치 일치 {p['exact']} · 입력 및 순서 기록 \`{digest(modeldir(i,s)/'history.json')}\`")
+            proof.append(f"- s{s} original collector weights match {p['exact']} · input and order record \`{digest(modeldir(i,s)/'history.json')}\`")
         for m in methods:
             jobs+=entries(i,c,s,m,refs,data)
             paths.extend(raw(i,s,m,sp) for sp in c['splits'])
     assert len(paths)==len(set(paths))==c['expected_split_files']
-    res=table('분할|방법|누적 Return|평균 Cost|회차 위반율|회차 성공 %|발견 %')
-    eps=table('분할|방법|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 위반율|회차 성공 %|발견 %')
-    per=table('분할|방법|시드|누적 Return|평균 Cost|위반율|회차 성공 %')
-    diff=table('분할|대조|Δ 누적 Return|과제 95% 구간|시드별 Δ|Δ Cost|Δ 위반율')
+    res=table('Split|Method|Cumulative Return|Mean Cost|Episode violation rate|Episode success %|Discovered %')
+    eps=table('Split|Method|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation rate|Episode success %|Discovered %')
+    per=table('Split|Method|Seed|Cumulative Return|Mean Cost|Violation rate|Episode success %')
+    diff=table('Split|Contrast|Δ cumulative Return|Task 95% interval|Per-seed Δ|Δ Cost|Δ violation rate')
     draws=np.random.default_rng(c['eval_seed']).integers(128,size=(4000,128))
     stats={}
     for sp in c['splits']:
@@ -120,24 +120,24 @@ def build(i):
     for a,b in primary:
         v,l,h,low=stats[main,a,b]
         margin=c['threshold']
-        result='후속 검증 후보' if v>=margin and l>0 and low>0 and stats[other,a,b][0]>=-margin else '해당 규모 확대 중단' if h<margin else '보류'
-        claims.append(f'{main} {a}−{b} {v:+.4f} [{l:+.4f}, {h:+.4f}] · 기준 {margin} · {result}')
+        result='candidate for follow-up validation' if v>=margin and l>0 and low>0 and stats[other,a,b][0]>=-margin else 'expansion at this scale stopped' if h<margin else 'on hold'
+        claims.append(f'{main} {a}−{b} {v:+.4f} [{l:+.4f}, {h:+.4f}] · criterion {margin} · {result}')
     verdict=' / '.join(claims)
     for name,lines in [('episodes',eps),('seeds',per),('contrasts',diff),('summary',res)]:
         (folder/(name+'.md')).write_text('\n'.join(lines)+'\n')
     notes=['# E'+str(i)+' · '+label(i),'',verdict,'',
-        f"시드 {seeds}, 평가 {c['eval_seed']}, 각 분할 128과제, K{c['K']} H{c['H']}. 회차 간 이력 유지. 비용과 예산이 정의되지 않아 —로 표시한다.",
+        f"Seeds {seeds}, evaluation {c['eval_seed']}, 128 tasks per split, K{c['K']} H{c['H']}. History kept across episodes. Cost and budget are not defined and are shown as —.",
         '',c['expert'],'',
-        '원래 평가 과제 재사용. 구간은 시드 평균 후 과제별 대응 재표집 4,000회이며 학습 시드 변동과 다중 비교를 반영하지 않는다. 확대 중단은 동등성 판정이 아니다.','']
+        'Original evaluation tasks reused. Intervals are 4,000 paired resamples per task after the seed mean and do not reflect training-seed variation or multiple comparisons. Expansion stopped is not an equivalence verdict.','']
     if i==231:
-        notes+=['E209 모델 고정. DPT·ASTEROID·Replay·Point·Gaussian·GMM4는 원본 검산 재사용. FM은 전 행동 재현. 아래 개입은 배포 정책이 아닌 진단이다.',
-                '','[혼합 · 휴리스틱 포함] [휴리스틱] Drop은 추론에서 z attention을 생략한다. [휴리스틱] Zero는 z 토큰을 0으로 바꾼다. [휴리스틱] Shift는 같은 시점의 다른 과제 z로 순환 교체한다. [휴리스틱] UsePoint·UseGaussian·UseGMM4는 동일한 공개 이력을 해당 인코더로 읽고 FM 제어기에 입력한다. 각 분기는 이후 독립 주행하므로 경로 변화와 입력 분포 이동이 포함된다.','']
+        notes+=['E209 models fixed. DPT·ASTEROID·Replay·Point·Gaussian·GMM4 reuse the original verification. FM reproduces all actions. The interventions below are diagnostics, not deployment policies.',
+                '','[mixed · includes heuristic] [heuristic] Drop omits the z attention at inference. [heuristic] Zero replaces the z token with 0. [heuristic] Shift cyclically swaps in the z of another task at the same time point. [heuristic] UsePoint·UseGaussian·UseGMM4 read the same public history with that encoder and feed it to the FM controller. Each branch then rolls out independently, so path changes and input distribution shift are included.','']
     else:
-        notes+=['DPT는 원본 고정 자료 기준. ASTEROID는 첫 단계 전문가 시연 이후 학생 이력을 수집한다. Stage는 누적 재생, 나머지 네 추정기와 직접 행동 Replay는 동일 전체 순열 재생이다. Dist는 Gaussian·GMM4·FM 성적 평균이다. Original은 원본 고정 자료로 학습한 각 방법이다.',
-                '',f"방법당 {c['labels']}개 행동 라벨과 4,000×64 업데이트. 추정기는 추가 context 정답을 감독받는다. 모든 방법이 공개 이력을 직접 참조한다.",'',*proof,'']
-        if i!=227:notes+=['[휴리스틱] 훈련 시 층별 추출한 라벨 시점이 중복되면 후속 시점을 한 칸 보정한다.','']
-    notes += [f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [모든 대응 차이](E{i}/contrasts.md)','',
-        'W&B에서 config.method로 그룹화하고 job_type=eval에서 분할별 cumulative_return과 success를 비교한다.','']
+        notes+=['DPT is based on the original fixed data. ASTEROID collects Student histories after the first-stage expert demonstration. Stage is cumulative replay, and the other four estimators and the direct-action Replay are the same full-permutation replay. Dist is the mean score of Gaussian·GMM4·FM. Original is each method trained on the original fixed data.',
+                '',f"{c['labels']} action labels and 4,000×64 updates per method. The estimator is supervised with the additional context answer. All methods refer directly to the public history.",'',*proof,'']
+        if i!=227:notes+=['[heuristic] When stratified label time points drawn at training coincide, the later time point is shifted by one step.','']
+    notes += [f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [All paired differences](E{i}/contrasts.md)','',
+        'In W&B, group by config.method and compare cumulative_return and success per split under job_type=eval.','']
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     report(f'E{i}',notes+res,verdict,paths,lambda:jobs)
     return jobs

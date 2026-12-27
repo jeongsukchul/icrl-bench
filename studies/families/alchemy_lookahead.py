@@ -94,24 +94,24 @@ def aggregate(rows):
 def decide(t):
     def rule(key):
         a=t['OOD'][key]
-        if a['hi']<.5:return '실용 크기 미달'
-        if a['mean']>=.5 and a['lo']>0 and t['ID'][key]['mean']>0:return '지지'
-        return '보류'
+        if a['hi']<.5:return 'practical size below threshold'
+        if a['mean']>=.5 and a['lo']>0 and t['ID'][key]['mean']>0:return 'supported'
+        return 'on hold'
     call=rule('gap')
-    first=rule('first_gap') if call=='지지' else '검정 미진입'
-    return '미래 관측을 고려한 계획의 추가 가치 '+call+' · 첫 선택 제약 효과 '+first
+    first=rule('first_gap') if call=='supported' else 'test not entered'
+    return 'additional value of planning that accounts for future observations '+call+' · effect of the first-choice constraint '+first
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E358 · Alchemy 미래 관측과 행동 순위 · 오프라인 진단','',dec,'',
-           'gap은 Bayes−QMDP, first_gap은 Bayes−FirstOnly, later_gap은 FirstOnly−QMDP, perfect_gap은 Known−Bayes다. disjoint는 첫 결정 공동 최선이 없는 비율, any_gap은 gap 양수 비율이다. 64묶음 대응 재표집 1만 회. [모든 재고](E358/cells.md)','',
-           rules,'','|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E358 · Future observations and action ranking in Alchemy · offline diagnostic','',dec,'',
+           'gap is Bayes−QMDP, first_gap is Bayes−FirstOnly, later_gap is FirstOnly−QMDP, perfect_gap is Known−Bayes. disjoint is the fraction with no jointly best first decision, any_gap is the fraction with positive gap. 10,000 paired resamples of 64 groups. [All inventories](E358/cells.md)','',
+           rules,'','|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    long=['# E358 · 묶음별 값','',rules,'','|분할|묶음|생성 시드|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
+    long=['# E358 · Per-group values','',rules,'','|Split|Group|Generation seed|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
     for sp,i in JOBS:
         with np.load(dst(sp,i)) as f:seed=int(f['source'])
         long.append(f'|{sp}|{i}|{seed}|'+''.join(f'{x:.6f}|' for x in rows[sp,i]))
@@ -157,7 +157,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%8==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E358-*.npz'))==set(dst(*j) for j in JOBS)
@@ -168,7 +168,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E358','E358')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

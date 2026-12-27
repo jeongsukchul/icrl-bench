@@ -125,10 +125,10 @@ def summarize(v,d,j):
     return q
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[]
-    pairs=['|난이도|분할|대조·지표|평균|95% 구간|42 / 43 / 44|','|---|---|---|---|---|---|']
-    summary=['|난이도|분할|방법|단일 제안 %|공유 %|재추출 %|차이 %p|상한 %|DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['|Difficulty|Split|Contrast·metric|Mean|95% interval|42 / 43 / 44|','|---|---|---|---|---|---|']
+    summary=['|Difficulty|Split|Method|Single proposal %|Shared %|Redraw %|Difference %p|Upper bound %|Versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---|---|---|---|---|---|']
     for d,case in TASK.items():
         stats[case]={}
         for j,sp in enumerate(SPLITS):
@@ -152,10 +152,10 @@ def finish(results):
                 md['config'].update(comparison_suite='room_redraw',comparison_variable='latent_redraw',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E368 · DarkRoom 잠재 재추출과 미방문 방향 제안','',dec,'',rules,'',
-          'shared는 [휴리스틱] 한 묶음 공유, redraw는 [휴리스틱] 명령별 새 묶음 사용, gain은 재추출−공유, upper는 [휴리스틱] 조건부 합집합 상한, ceiling은 FM8 상한−균등 독립 제안, one은 단일 명령 확률이다. 확률은 %, 차이는 %p다.','']
+    head=['# E368 · DarkRoom latent redraw and unvisited-direction proposals','',dec,'',rules,'',
+          'shared is [heuristic] sharing one bundle, redraw is [heuristic] using a new bundle per command, gain is redraw−shared, upper is the [heuristic] conditional-union upper bound, ceiling is the FM8 upper bound−uniform independent proposals, and one is the single-command probability. Probabilities are in %, differences in %p.','']
     selected=[x for x in pairs if x.split('|')[3] in ('FM8/gain','FM8-Uniform/redraw','FM8-Point/redraw','FM8-Uniform/ceiling')]
-    lines=head+pairs[:2]+selected+['',*summary,'','[전체 대응 대조](E368/contrasts.md) · [통계](E368/statistics.json)']
+    lines=head+pairs[:2]+selected+['',*summary,'','[All paired contrasts](E368/contrasts.md) · [statistics](E368/statistics.json)']
     (D/'contrasts.md').write_text('\n'.join(head+pairs)+'\n')
     assert len(jobs)==36 and len(paths())==30
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -181,7 +181,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E368','E368')
-    log('E368 검산과 발행 완료')
+    log('E368 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

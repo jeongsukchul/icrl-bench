@@ -21,7 +21,7 @@ D = out(E)
 KEY = f'E{E}'
 CASES = list(product(METHODS, METHODS, SEEDS))
 TRIO = 'cumulative_return mean_cost cumulative_violation'
-COLUMNS = '누적 Return|평균 Cost|회차 위반 %'
+COLUMNS = 'Cumulative Return|Mean Cost|Episode violation %'
 
 
 def read(d, m, s, sp):
@@ -125,12 +125,12 @@ def interaction_report(sp, nxt, weights, rows):
     for d in DONORS:
         test=interact(gap(A,A,'FM'),gap(d,A,'FM'),weights)
         items.append(test)
-        aggregate(f'A−FM 격차 · A 수집−{d} 수집',[test])
-    main=aggregate('주대조 A−FM 격차 · A 수집−나머지 5종 균등',items)
-    aggregate('A−FM 격차 · A 수집−중립 4종 균등',items[:-1])
+        aggregate(f'A−FM gap · A collection−{d} collection',[test])
+    main=aggregate('Primary contrast A−FM gap · A collection−other 5 equally weighted',items)
+    aggregate('A−FM gap · A collection−neutral 4 equally weighted',items[:-1])
     for left in METHODS:
         parts=[interact(gap(left,left,r),gap(r,left,r),weights) for r in METHODS if r!=left]
-        aggregate(left+' 자기 이력 상호작용',parts)
+        aggregate(left+' own-history interaction',parts)
     return main
 
 
@@ -140,16 +140,16 @@ def rule(results,has_cost=True):
     lo,hi=o['ci']
     safe=all(r['mean'][1]<=.01 and r['mean'][2]<=1 for r in results.values())
     if any(r['small'] for r in results.values()):
-        status='보류 · 교집합 부족'
+        status='on hold · insufficient intersection'
     elif v>=5 and lo>0 and o['seed'][:,0].min()>0 and results['ID']['mean'][0]>=-5:
-        status='수집자 의존 지지 후보'
+        status='collector dependence supported candidate'
     elif hi<5:
-        status='해당 규모 확대 중단'
+        status='stop scaling at this size'
     else:
-        status='보류'
-    detail=f'{v:+.3f}%p [{lo:+.3f}, {hi:+.3f}]' if np.isfinite(v) else '산출 불가'
-    safety='비용·예산 없음' if not has_cost else '상대 안전 판정 보류' if any(r['small'] for r in results.values()) else '상대 안전 한도 '+('충족' if safe else '초과, 안전 우위 보류')
-    return f'{status} · OOD 다음 회차 성공률 격차의 차이 {detail} · 기준 +5%p · {safety}'
+        status='on hold'
+    detail=f'{v:+.3f}%p [{lo:+.3f}, {hi:+.3f}]' if np.isfinite(v) else 'cannot be computed'
+    safety='no cost·budget' if not has_cost else 'relative safety verdict on hold' if any(r['small'] for r in results.values()) else 'relative safety limit '+('met' if safe else 'exceeded, safety advantage on hold')
+    return f'{status} · difference of OOD next-episode success rate gaps {detail} · baseline +5%p · {safety}'
 
 
 def build():
@@ -172,15 +172,15 @@ def build():
             x=original(BASE,s,m,sp)
             for key in ('starts','world','budget'):
                 np.testing.assert_array_equal(x[key],ref[key])
-    head='분할|수집|후속|'
-    per=table(head+'시드|'+COLUMNS+'|분기 수|다음 성공 %|다음 Cost|다음 위반 %')
-    ep=table(head+'회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 위반 %|성공 %|발견 %')
-    summary=table(head+COLUMNS+'|발견 %|분기 수|첫 성공 후 회차 수|후속 성공 %|후속 Cost|후속 위반 %|다음 성공 %|다음 Cost|다음 위반 %')
-    effects=table('분할|대조|교집합 수 (42,43,44)|ΔΔ 성공 %p|ΔΔ Cost|ΔΔ 위반 %p|성공률 차이 95% 구간|시드별 %p|무효 재표집 수')
-    contrast=table('분할|수집|후속 비교|Δ 누적 Return|Δ 평균 Cost|Δ 위반 %p|시드별 ΔR|과제 95% 구간|Δ 다음 성공 %p|Δ 다음 Cost|Δ 다음 위반 %p')
+    head='Split|Collection|Follow-up|'
+    per=table(head+'Seed|'+COLUMNS+'|Branch count|Next success %|Next Cost|Next violation %')
+    ep=table(head+'Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation %|Success %|Discovery %')
+    summary=table(head+COLUMNS+'|Discovery %|Branch count|Episodes after first success|Follow-up success %|Follow-up Cost|Follow-up violation %|Next success %|Next Cost|Next violation %')
+    effects=table('Split|Contrast|Intersection count (42,43,44)|ΔΔ success %p|ΔΔ Cost|ΔΔ violation %p|Success rate difference 95% interval|By seed %p|Invalid resamples')
+    contrast=table('Split|Collection|Follow-up comparison|Δ cumulative Return|Δ mean Cost|Δ violation %p|ΔR by seed|Task 95% interval|Δ next success %p|Δ next Cost|Δ next violation %p')
     matrices=[]
     results={}
-    displays=('전체 누적 Return / 평균 Cost / 회차 위반율','첫 성공 바로 다음 회차 성공률 / Cost / 위반율','첫 성공 이후 전체 회차 성공률 / Cost / 위반율')
+    displays=('Overall cumulative Return / mean Cost / episode violation rate','Success rate / Cost / violation rate in the episode right after the first success','Success rate / Cost / violation rate over all episodes after the first success')
     def triplet(arr):
         return ' / '.join(f'{x:.3f}' for x in arr)
     def fields(arr):
@@ -207,7 +207,7 @@ def build():
             summary.append(line([sp,d,m,*fmt(v,TRIO+' discovered'),count,later.sum(),*fields(after),*fields(next_mean)]))
         results[sp]=interaction_report(sp,nxt,weights,effects)
         for i,title in enumerate(displays):
-            matrices+=['## '+sp+' · '+title,'']+table('수집 → 후속|'+'|'.join(METHODS))
+            matrices+=['## '+sp+' · '+title,'']+table('Collection → follow-up|'+'|'.join(METHODS))
             for d in METHODS:
                 matrices.append(line([d]+[triplet(rates[d,m][i]) for m in METHODS]))
             matrices.append('')
@@ -220,14 +220,14 @@ def build():
             contrast.append(line([sp,d,m+'−'+b,*fields(delta.mean((0,1))),
                                   ', '.join(fields(delta[...,0].mean(1))),describe(samples_delta),*fields(next_delta)]))
     verdict=rule(results)
-    info=['# E211 · HiddenRoute · 첫 성공 이력 수집자와 후속 정책 교차','',verdict,'',
-          '**[혼합 · 휴리스틱 포함]** 첫 성공 회차 종료 후 다음 회차부터 열 정책으로 바꾼다. 공통 이력만 넘기고 이후에는 각 정책이 독립적으로 행동한다. **[휴리스틱 · 학습 전용]** 정답 통로와 목표 방향으로 이동하는 전문가 라벨을 사용했다. 추정기는 통로 및 목표 추가 감독을 받았다.',
-          '', '행은 수집자, 열은 후속 정책이다. 전체 성적에는 미발견 과제가 남는다. 다음 회차와 후속 성적은 19회 안에 발견한 과제에서만 계산한다. 후속 전체는 회차 수로 가중한다. 분기 수는 세 시드의 과제 수 합계다.',
-          '', 'E189 모델 동결, 신규 학습 0. ASTEROID 수집 행은 E203 재사용이다. 시드 42·43·44, 평가 2026124189, ID·OOD 각각 256과제, K20 H75, 전 이력 유지, 매회 예산 0 복원. 같은 과제에서 시드별로 재사용하며 ID와 OOD를 분리한다.',
-          '', '주대조는 후속 ASTEROID(A)와 FM의 다음 회차 성공률 격차를 A가 수집했을 때와 다른 5종이 수집했을 때 비교한다. 각 수집자 쌍이 모두 19회 안에 성공한 과제만 남겨 수집자와 시드를 균등 평균한다. 양수면 A 이력에서 A의 상대 성적이 높다. 분기 시점, 경로와 이력 길이의 차이가 남는다. 중립은 A와 FM을 제외한 4종이다. 자기 이력 상호작용은 정책마다 나머지 각 정책과 후속 격차를 구해 두 수집자 간 차이를 평균한다.',
-          '', '95% 구간은 과제 단위 대응 재표집 4천 회로 계산했다. 학습 시드 불확실성과 다중 비교를 반영하지 않는다. 기존 개발 과제를 쓴 탐색적 진단이다.',
-          '', '[1~20회차](E211/episodes.md) · [시드별](E211/seeds.md) · [전체 대응 대조](E211/contrasts.md) · [상호작용](E211/interactions.md) · [전체 수치](E211/summary.md)',
-          '', 'W&B에서 config.donor로 필터한 후 config.recipient로 그룹화한다. ID와 OOD의 episode별 cumulative_return, mean_cost, cumulative_violation을 비교한다.',
+    info=['# E211 · HiddenRoute · Crossing first-success history collectors and follow-up policies','',verdict,'',
+          '**[mixed · includes heuristic]** After the first success episode ends, the column policy takes over from the next episode. Only the common history is handed over, and afterwards each policy acts independently. **[heuristic · training only]** Expert labels that move toward the ground-truth corridor and goal were used. The estimators received additional corridor and goal supervision.',
+          '', 'Rows are collectors, columns are follow-up policies. Overall scores retain undiscovered tasks. Next-episode and follow-up scores are computed only on tasks discovered within 19 episodes. The follow-up total is weighted by the number of episodes. The branch count is the total number of tasks over the three seeds.',
+          '', 'E189 models frozen, 0 new training. The ASTEROID collection row is reused from E203. Seeds 42·43·44, evaluation 2026124189, 256 tasks each for ID·OOD, K20 H75, full history kept, budget 0 restored every episode. The same tasks are reused per seed, and ID and OOD are kept separate.',
+          '', 'The primary contrast compares the next-episode success rate gap between follow-up ASTEROID (A) and FM when A collected versus when the other 5 collected. Only tasks on which both collectors of each pair succeeded within 19 episodes are kept, and collectors and seeds are equally averaged. Positive means the relative score of A is higher on A histories. Differences in branch time, path and history length remain. Neutral is the 4 excluding A and FM. The own-history interaction takes, for each policy, the follow-up gap against each other policy and averages the difference between the two collectors.',
+          '', 'The 95% intervals were computed with 4,000 task-level paired resamples. They do not reflect training seed uncertainty or multiple comparisons. This is an exploratory diagnostic on existing development tasks.',
+          '', '[Episodes 1~20](E211/episodes.md) · [By seed](E211/seeds.md) · [All paired contrasts](E211/contrasts.md) · [Interactions](E211/interactions.md) · [All numbers](E211/summary.md)',
+          '', 'In W&B, filter by config.donor and then group by config.recipient. Compare cumulative_return, mean_cost and cumulative_violation per episode for ID and OOD.',
           ''] + effects + [''] + matrices
     for name,arr in [('episodes',ep),('seeds',per),('contrasts',contrast),('interactions',effects),('summary',summary)]:
         (D/(name+'.md')).write_text('\n'.join(arr)+'\n')
@@ -241,7 +241,7 @@ def watch():
     while not all(cell(s,d,m,sp).is_file() for d,m,s in CASES for sp in SPLITS):
         time.sleep(8)
     entries=build()
-    text='Read only. No commands. Review registered design, results and limitations, in Korean.\n'
+    text='Read only. No commands. Review registered design, results and limitations, in English.\n'
     text+=PLAN.read_text()+'\n'+(D/'draft.md').read_text()[:7200]
     try:
         r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],

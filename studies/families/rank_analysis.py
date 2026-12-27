@@ -47,5 +47,5 @@ def verdicts(results):
         safe=all(results[(sp,)+name][2][2]<=.5+1e-10 and results[(sp,)+name][2][3]<=1+1e-10 for sp in SPLITS)
         unsafe=any(results[(sp,)+name][0][3]>1+1e-10 for sp in SPLITS)
         ok=avg[0]>=.5 and lo[0]>0 and (seeds[:,0]>0).all() and safe
-        verdict='지지 후보' if ok else '확대 중단' if unsafe or hi[0]<=0 else '보류'
+        verdict='supported candidate' if ok else 'expansion stopped' if unsafe or hi[0]<=0 else 'on hold'
         yield letter,name,verdict,safe

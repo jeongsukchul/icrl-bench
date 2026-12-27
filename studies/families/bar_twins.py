@@ -76,7 +76,7 @@ def prepare():
             assert np.all(b['z'][::2]<0)
             assert np.all((np.abs(b['z'])>=.75)==(sp=='OOD'))
     assert len(keys)==2048
-    log('256쌍 좌우 대응 세계 검산 및 분기 재현 4개 완료')
+    log('Check of 256 left-right paired worlds and 4 branch reproductions complete')
 def launch(s,idx):
     # uuid and all device locks checked twice. Never target local GPU 3.
     assert idx in [0,2,4,7,1,5,6]
@@ -139,7 +139,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E304','E304')
-    log('결과 발행')
+    log('Publishing results')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         assert not (D/'manifest.json').exists() and not any(f.exists() for f in paths())

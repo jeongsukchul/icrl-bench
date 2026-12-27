@@ -9,13 +9,13 @@ class TestCommandDecision(unittest.TestCase):
         self.stats={'OOD/primary':self.main,'ID/primary':dict(mean=.5),'OOD/DPTMaskCmd-DPTMask':self.base}
 
     def test_support_inclusive_size(self):
-        self.assertTrue(decision(self.stats).startswith('지지'))
+        self.assertTrue(decision(self.stats).startswith('supported'))
 
     def test_rejection_boundary(self):
         self.main.update(mean=2.,lo=-1.,hi=5.)
-        self.assertTrue(decision(self.stats).startswith('보류'))
+        self.assertTrue(decision(self.stats).startswith('on hold'))
         self.main.update(hi=4.99)
-        self.assertTrue(decision(self.stats).startswith('기각'))
+        self.assertTrue(decision(self.stats).startswith('rejected'))
 
     def test_guard_conditions(self):
         for obj,key,val in [(self.main,'lo',0.),(self.base,'mean',4.9),(self.base,'lo',0.),
@@ -24,7 +24,7 @@ class TestCommandDecision(unittest.TestCase):
             with self.subTest(key=key,val=val):
                 old=obj[key]
                 obj[key]=val
-                self.assertTrue(decision(self.stats).startswith('보류'))
+                self.assertTrue(decision(self.stats).startswith('on hold'))
                 obj[key]=old
 
     def test_matched_worlds(self):

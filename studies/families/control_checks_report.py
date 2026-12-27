@@ -86,25 +86,25 @@ def contrast(e,a,b):
     draws=diff[rng.integers(0,3,(4000,3,1)),rng.integers(0,n,(4000,1,n))]
     lo,hi=np.quantile(draws.mean((1,2)),[.025,.975])
     cutoff=1 if e==114 else 5
-    label='후속 후보' if v.mean()>=cutoff and lo>0 and (v>0).all() else '실용 기각' if hi<cutoff else '보류'
-    return label,f'{v.mean():+.4f} [95% {lo:+.4f}, {hi:+.4f}] · 시드별 '+', '.join(f'{x:+.4f}' for x in v)
+    label='follow-up candidate' if v.mean()>=cutoff and lo>0 and (v>0).all() else 'practically rejected' if hi<cutoff else 'on hold'
+    return label,f'{v.mean():+.4f} [95% {lo:+.4f}, {hi:+.4f}] · by seed '+', '.join(f'{x:+.4f}' for x in v)
 def build(e):
     validate(e)
     es,n,k,h,methods,trained,main,base,title=settings(e)
     tag='E'+str(e)
     rows=list(jobs(e))
-    intro=f'학습 42·43·44, 평가 {es}, ID와 OOD 각 {n}과제, K={k} H={h}. 회차 간 전체 공개 전이 이력 유지. 비용과 위반율 미정의. 기존 E{parent(e,base)} 대조군은 원본 해시 및 과제 대조 후 재사용.'
-    metric='순차 도달 수' if e==114 else '회차 성공률(%p)'
-    lines=[f'# {tag} · {title} 제어 진단','',intro,'',f'[전 회차와 시드]({tag}/episodes.md) · [대응 비교]({tag}/paired.md) · [학습]({tag}/training.md) · [실행 전 보완]({tag}/extra.md)','']
-    ep=['# 전 회차',intro,'','|분할|방법|시드|회차|Return|누적 Return|도달 수 또는 준비 %|성공 %|누적 회차 성공 %|한 번 이상 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
-    pairs=['# 대응 비교',intro,'',f'시드 순서 42,43,44. 같은 목표열과 초기 상태에서 과제별 차이를 짝짓고 시드와 과제를 따로 복원추출한 4천회 구간. 주대조 외 탐색적. 단위는 {metric}.','']
-    tr=['# 학습 비용','기존 모델 평가는 추가 학습 없음. Hierarchy는 E91 BC 225,000개 제안 명령 4,000회 사전학습 제어기를 재사용한다.' if e==115 else '정답 학습 두 군은 최초 초기화에서 입력 너비 오류로 첫 업데이트 전 중단 후 20차원으로 수정, 재실행. [기록](attempts.txt).','',
-        '|방법|시드|업데이트|라벨|신규 전이|초|마지막 손실|','|---|---|---:|---:|---:|---:|---:|']
+    intro=f'Training 42·43·44, evaluation {es}, {n} tasks each for ID and OOD, K={k} H={h}. Full public transition history kept between episodes. Cost and violation rate undefined. The existing E{parent(e,base)} controls are reused after checking the source hashes and tasks.'
+    metric='sequential reach count' if e==114 else 'episode success rate (%p)'
+    lines=[f'# {tag} · {title} control diagnostics','',intro,'',f'[All episodes and seeds]({tag}/episodes.md) · [Paired comparison]({tag}/paired.md) · [Training]({tag}/training.md) · [Pre-run supplement]({tag}/extra.md)','']
+    ep=['# All episodes',intro,'','|Split|Method|Seed|Episode|Return|Cumulative Return|Reach count or ready %|Success %|Cumulative episode success %|At least once %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    pairs=['# Paired comparison',intro,'',f'Seed order 42,43,44. Per-task differences are paired under the same goal sequence and initial state, with 4,000-resample intervals drawing seeds and tasks separately with replacement. Exploratory except for the primary contrast. Unit is {metric}.','']
+    tr=['# Training cost','Evaluating existing models needs no additional training. Hierarchy reuses the controller pretrained for 4,000 updates on the 225,000 proposed commands of E91 BC.' if e==115 else 'The two ground-truth training arms stopped before the first update at the initial initialization because of an input width error, then were fixed to 20 dimensions and rerun. [Record](attempts.txt).','',
+        '|Method|Seed|Updates|Labels|New transitions|Seconds|Final loss|','|---|---|---:|---:|---:|---:|---:|']
     for m,s in product(trained,SEEDS):
         r=trainrows(e,s,m)[-1]
         tr.append(f"|{m}|{s}|4000|{r['train/labels']}|{r['train/fresh_steps']}|{r['train/seconds']:.2f}|{r['train/loss']:.6f}|")
-    header='순차 도달 수' if e==114 else '밀기 자세 진입 %'
-    lines.extend([f'|분할|방법|누적 Return|{header}|회차 성공 %|1회 이상 %|1회차 성공 %|','|---|---|---:|---:|---:|---:|---:|'])
+    header='Sequential reach count' if e==114 else 'Push pose entry %'
+    lines.extend([f'|Split|Method|Cumulative Return|{header}|Episode success %|At least once %|Episode-1 success %|','|---|---|---:|---:|---:|---:|---:|'])
     diag=[]
     for sp in SPLITS:
         by={}
@@ -117,8 +117,8 @@ def build(e):
             aux='—' if z is None else f'{z.mean():.4f}'
             lines.append(f'|{sp}|{m}|{r.sum(-1).mean():.4f}|{aux}|{y.mean():.3f}|{y.any(-1).mean()*100:.3f}|{y[:,:,0].mean():.3f}|')
             if e==115 and z is not None:
-                diag.append(f"- {sp} {m} · XY {100*arr('aligned').mean():.2f}% · 준비 {z.mean():.2f}% · 전문가 {100*arr('share').mean():.2f}% · 평균 전환 {arr('switches').mean():.2f}회")
-            for s,ix in [('평균',slice(None)),*zip(SEEDS,range(3))]:
+                diag.append(f"- {sp} {m} · XY {100*arr('aligned').mean():.2f}% · ready {z.mean():.2f}% · expert {100*arr('share').mean():.2f}% · mean switches {arr('switches').mean():.2f}")
+            for s,ix in [('mean',slice(None)),*zip(SEEDS,range(3))]:
                 for j in range(k):
                     aux='—' if z is None else f'{z[ix,...,j].mean():.4f}'
                     ep.append(f'|{sp}|{m}|{s}|{j+1}|{r[ix,...,j].mean():.4f}|{r[ix,...,:j+1].sum(-1).mean():.4f}|{aux}|{y[ix,...,j].mean():.3f}|{y[ix,...,:j+1].mean():.3f}|{100*y[ix,...,:j+1].any(-1).mean():.3f}|')
@@ -126,14 +126,14 @@ def build(e):
         for m,b in dict.fromkeys([(main,base),*extra,*[(m,b) for m in methods[2:] for b in old[:2]]]):
             label,txt=contrast(e,by[m][0],by[b][0])
             dr,dy=[np.mean(a-c) for a,c in zip(by[m][1:],by[b][1:])]
-            pairs.append(f'- {sp} {m} − {b} · {txt} · ΔReturn {dr:+.4f} · Δ성공 {dy:+.3f}%p')
+            pairs.append(f'- {sp} {m} − {b} · {txt} · ΔReturn {dr:+.4f} · Δsuccess {dy:+.3f}%p')
             if sp=='OOD' and (m,b)==(main,base):
                 verdict=label
-                lines[3:3]=['',f'**원판정 {label}** · OOD {m} − {b} {metric} {txt}. 학습 시드 3개.']
+                lines[3:3]=['',f'**Original verdict {label}** · OOD {m} − {b} {metric} {txt}. 3 training seeds.']
     if e==114:
-        lines+=['','Truth는 정답 10쌍을 기존 정책에 주입, Shuffle은 다른 과제의 정답 열을 주입. TrainTruth는 전체 정답 열, TrainCurrent는 진행도에 맞는 정답 한 쌍을 10회 반복해 같은 구조로 훈련·평가했다. Expert는 특권 참조 1개다. OOD는 원판 안 외곽 고리다. 마지막 도달 이후에도 보상을 계속 합산한다.']
+        lines+=['','Truth injects the 10 ground-truth pairs into the existing policy; Shuffle injects the ground-truth sequence of another task. TrainTruth was trained and evaluated with the same architecture on the full ground-truth sequence, and TrainCurrent on the one ground-truth pair matching the progress, repeated 10 times. Expert is a single privileged reference. OOD is the outer ring inside the disk. Rewards keep being summed after the last reach.']
     else:
-        lines+=['','ExpertApproach는 접근·하강, ExpertLower는 하강만 공개 자세로 개입한다. ExpertPush는 준비 상태에서만 실제 목표를 사용한다. Replay는 동일 엔진으로 기존 ASTEROID를 재평가했다. BCFM과 SawyerTruth는 E91에서 재사용했다. Hierarchy는 별도 목표 지도와 E91 BC를 사용한다. 밀기 자세 진입은 접촉을 의미하지 않는다. [원본 대비 점검](E115/preflight.json)','']+diag
+        lines+=['','ExpertApproach intervenes in approach and descent, ExpertLower only in descent, using the public pose. ExpertPush uses the actual goal only in the ready state. Replay re-evaluated the existing ASTEROID with the same engine. BCFM and SawyerTruth were reused from E91. Hierarchy uses a separate goal map and the E91 BC. Push pose entry does not imply contact. [Check against the source](E115/preflight.json)','']+diag
     for name,content in [('episodes',ep),('paired',pairs),('training',tr)]:
         (out(e)/(name+'.md')).write_text('\n'.join(content)+'\n')
     report(tag,lines,verdict,[raw(parent(e,m),s,m,sp) for m,s,sp in product(methods,SEEDS,SPLITS)],lambda:rows)

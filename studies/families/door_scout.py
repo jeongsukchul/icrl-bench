@@ -186,9 +186,9 @@ def pipeline():
                         children[gpu] = subprocess.Popen(
                             ['bash', str(P/'device.sh'), str(gpu), f'E262-{gpu}', 'door_scout.py'],
                             stdout=out, stderr=subprocess.STDOUT)
-            status = f'{count}/{TOTAL} 저장, V100 {list(children)}, 시도당 접촉 제한과 관측 이력 대조'
+            status = f'{count}/{TOTAL} saved, V100 {list(children)}, contrast of per-attempt contact limit and observation history'
             log(status)
-            (D/'status.md').write_text('# E262 SCOUT\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[설계](registered.md)\n')
+            (D/'status.md').write_text('# E262 SCOUT\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Design](registered.md)\n')
             time.sleep(30)
         subprocess.run([sys.executable, '-Bu', str(P/'door_scout_finish.py')], check=True)
 

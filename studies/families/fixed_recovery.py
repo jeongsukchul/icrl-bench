@@ -4,7 +4,7 @@ from main_review_watch import log
 import concurrent.futures
 def route(m,gpu):
     if paused(244):raise SystemExit(8)
-    log(f'E244 기술 복구 · 동일 재생 경로 {m} A6000-{gpu}')
+    log(f'E244 technical recovery · same replay path {m} A6000-{gpu}')
     sub.run(remote(f'bash studies/families/fixed_route.sh {gpu} {m} 244'),check=True)
     pull(244,m)
     from fixed_report import validate
@@ -13,7 +13,7 @@ def route(m,gpu):
     for q in pairs(c):
         with np.load(path(244,m,*q)) as z:
             assert z['technical_retry']==1 and z['runner']==digest(P/'fixed_route.py') and z['capture_error']<1e-5
-    log(f'E244 {m} 동일 경로 검산 완료')
+    log(f'E244 {m} same-path verification complete')
 if __name__=='__main__':
     todo=list(ARMS)
     with concurrent.futures.ThreadPoolExecutor(3) as pool:

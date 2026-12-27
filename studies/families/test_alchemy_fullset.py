@@ -29,8 +29,8 @@ class Fullset(unittest.TestCase):
     def test_rule(self):
         d={'total':{'mean':.50,'lo':.1,'hi':.6},'remaining':{'mean':.49},'group_gain':{'lo':.001}}
         t=dict(ID=d,OOD=d)
-        self.assertTrue(a.decide(t).startswith('지지'))
+        self.assertTrue(a.decide(t).startswith('supported'))
         d['group_gain']['lo']=0
-        self.assertTrue(a.decide(t).startswith('보류'))
+        self.assertTrue(a.decide(t).startswith('on hold'))
         d['total']['hi']=.49
-        self.assertTrue(a.decide(t).startswith('미달'))
+        self.assertTrue(a.decide(t).startswith('below threshold'))

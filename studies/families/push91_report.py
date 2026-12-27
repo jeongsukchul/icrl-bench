@@ -114,10 +114,10 @@ def upload():
 
 def decision(delta,lo,hi,wins,guard,success):
     if hi<500 or guard < -500:
-        return '실용 기각'
+        return 'practically rejected'
     if delta>=500 and lo>0 and wins>=2 and guard>=-500 and success>=0:
-        return '후속 후보'
-    return '보류'
+        return 'follow-up candidate'
+    return 'on hold'
 
 
 def status():
@@ -147,8 +147,8 @@ def status():
                 eta=round(float(t)/int(k)*(20-n)/60,1)
             pending.append((m,s,n,eta))
     stamp=str(datetime.datetime.now().replace(microsecond=0))
-    lines=['# E91 · Push',stamp,'','완료한 시드별 작업 '+str(31-len(pending))+'/31. SawyerTruth는 한 번만 계산한다.',
-           '','|방법|시드|진행 회차 / 20|남은 시간 추정 (분)|','|--|--:|--:|--:|']
+    lines=['# E91 · Push',stamp,'','Per-seed jobs complete '+str(31-len(pending))+'/31. SawyerTruth is computed only once.',
+           '','|Method|Seed|Episodes done / 20|Estimated time left (min)|','|--|--:|--:|--:|']
     lines.extend(f'|{m}|{s}|{n}|{eta}|' for m,s,n,eta in pending)
     (DIR/'progress.md').write_text('\n'.join(lines)+'\n')
     print(stamp,len(pending),'pending',flush=True)
@@ -159,16 +159,16 @@ def status():
 def build():
     assert digest(SPEC)==digest(DIR/'registered.md') and digest(CHECKS)==digest(DIR/'checks.md')
     assert len(ALL)==len(set(ALL))==16
-    assert decision(500,1,600,2,-500,0)=='후속 후보'
-    assert decision(499,1,499,3,1,1)=='실용 기각'
-    assert decision(501,0,600,2,-500,1)=='보류'
-    assert decision(501,1,600,2,-501,1)=='실용 기각'
+    assert decision(500,1,600,2,-500,0)=='follow-up candidate'
+    assert decision(499,1,499,3,1,1)=='practically rejected'
+    assert decision(501,0,600,2,-500,1)=='on hold'
+    assert decision(501,1,600,2,-501,1)=='practically rejected'
     audit=[row for s in SEEDS for row in swap(s)]
     csvout(DIR/'swap.csv',audit)
-    table=['|분할|방법|누적 Return|평균 Cost|위반율|회차 성공률 %|발견율 %|',
+    table=['|Split|Method|Cumulative Return|Mean Cost|Violation rate|Episode success rate %|Discovery rate %|',
            '|--|--|--:|--:|--:|--:|--:|']
-    ep=['# E91 · 1–10회차와 누적 지표','',
-        '|분할|시드|방법|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 위반율|성공률 %|누적 평균 성공률 %|발견율 %|',
+    ep=['# E91 · episodes 1–10 and cumulative metrics','',
+        '|Split|Seed|Method|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation rate|Success rate %|Cumulative mean success rate %|Discovery rate %|',
         '|--|--|--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|']
     ret={}; hit={}
     paths=[ROOT/'raw'/f'E91-{s}-swap.npz' for s in SEEDS]
@@ -184,7 +184,7 @@ def build():
             ret[sp,m]=np.stack([d['reward'].sum(1) for d in ds])
             hit[sp,m]=np.stack([d['success'].mean(1)*100 for d in ds])
             both={k:np.concatenate([d[k] for d in ds]) for k in ('success','length','reward')}
-            for s,d in zip((*SEEDS,'전체'),[*ds,both]):
+            for s,d in zip((*SEEDS,'all'),[*ds,both]):
                 v=curves(metrics(d))
                 for i in range(10):
                     ep.append(f"|{sp}|{s}|{m}|{i+1}|{v['return'][i]:.3f}|—|—|{v['cumulative_return'][i]:.3f}|—|—|—|{v['success'][i]:.3f}|{v['mean_success'][i]:.3f}|{v['discovered'][i]:.3f}|")
@@ -207,15 +207,15 @@ def build():
         r=compare(m,b,'OOD')
         di=compare(m,b,'ID')['delta']
         v=decision(r['delta'],r['lo'],r['hi'],r['wins'],di,r['success_pp'])
-        return v, (f"**{m} − {b} · {v}**. OOD ΔReturn {r['delta']:+.2f}, 95% 과제 구간 [{r['lo']:+.2f}, {r['hi']:+.2f}], {r['wins']}/3 양수. OOD 회차 성공률 {r['success_pp']:+.3f}%p, ID ΔReturn {di:+.2f}.")
+        return v, (f"**{m} − {b} · {v}**. OOD ΔReturn {r['delta']:+.2f}, 95% task interval [{r['lo']:+.2f}, {r['hi']:+.2f}], {r['wins']}/3 positive. OOD episode success rate {r['success_pp']:+.3f}%p, ID ΔReturn {di:+.2f}.")
     verdict,primary=contrast('BCFM','FMStudent')
-    lines=['# E91 · Meta-World Push · 목표 추정과 제어 분리','',primary,'',
-        '보조 '+contrast('AdaptFM','BCFM')[1],'',
-        '학습 시드 42·43·44, 평가 2026122461, ID·OOD 각 50과제, K=10 H=500. 회차 간 공개 이력 유지. 비용과 예산은 정의되지 않는다. E89 평가 과제를 재사용한 탐색 결과다. 3시드 평균 후 과제 2,000회 대응 재표집으로 학습 시드 불확실성은 포함하지 않는다. 실용 기각은 동등성을 의미하지 않는다.','',
-        '[전 회차와 시드](E91/episodes.md) · [시드별 대응 차이](E91/paired.csv) · [행동 교환 진단](E91/swap.csv) · [등록 정정](E91/checks.md) · [설계 검토](../checks/E91-design.md)','',
-        'Full은 E89 원 결과를 재사용한다. DPT와 ASTEROID는 공개 이력에서 직접 행동을 출력한다. ASTEROID만 88만 전이를 추가 수집했다. FMStudent는 기존 FM1Full의 표본을 회차 동안 고정한다. SawyerFM은 수작업 제어기다. Truth 행은 정답을 제공한 진단이며 SawyerTruth는 결정론적 한 실행을 공유한다. 배포 가능한 방법과 분리한다.','',
-        'BC는 시도 목표와 실행 명령 225,000쌍으로 학습했다. Adapt는 같은 2천회 중간 모델에서 자기 이력 45,000개를 추가 수집한 뒤 원자료와 절반씩 섞었다. 둘 다 총 4천회 × 64개다. 각 제어기는 Point·Gaussian·FM에서 공유한다. 추정기는 E89 Full을 동결했고 새 이력을 회차마다 다시 읽는다. 이력 분포도 달라지므로 주대조는 시스템 효과다.','',*table,'',
-        'W&B에서 config.experiment_id=E91, job_type=eval을 선택하고 config.method별로 ID/episode와 OOD/episode에 cumulative_return, mean_success를 그린다. diagnostic 축 0~3은 1회차 전체 표본, 접근, 하강, 밀기 순이다. 진단은 E61 미학습 5과제의 관측을 고정한 행동 민감도다.']
+    lines=['# E91 · Meta-World Push · separating goal estimation and control','',primary,'',
+        'Secondary '+contrast('AdaptFM','BCFM')[1],'',
+        'Training seeds 42·43·44, evaluation 2026122461, 50 tasks each for ID·OOD, K=10 H=500. Public history kept across episodes. Cost and budget are not defined. Exploratory results that reuse the E89 evaluation tasks. With 2,000 paired task resamples after averaging over 3 seeds, training-seed uncertainty is not included. A practical rejection does not mean equivalence.','',
+        '[All episodes and seeds](E91/episodes.md) · [per-seed paired differences](E91/paired.csv) · [action-swap diagnostic](E91/swap.csv) · [registration corrections](E91/checks.md) · [design review](../checks/E91-design.md)','',
+        'Full reuses the original E89 results. DPT and ASTEROID output actions directly from the public history. Only ASTEROID collected an additional 880k transitions. FMStudent fixes a sample of the existing FM1Full during the episode. SawyerFM is a hand-crafted controller. The Truth rows are diagnostics given the ground truth, and SawyerTruth shares one deterministic run. They are kept separate from deployable methods.','',
+        'BC was trained on 225,000 pairs of attempted goals and executed commands. Adapt additionally collected 45,000 of its own histories from the same 2k-update intermediate model and then mixed them half and half with the original data. Both total 4k updates × 64. Each controller is shared by Point·Gaussian·FM. The estimators freeze E89 Full and reread the new history every episode. Since the history distribution also changes, the primary contrast is a system effect.','',*table,'',
+        'In W&B, select config.experiment_id=E91, job_type=eval and plot cumulative_return, mean_success on ID/episode and OOD/episode per config.method. The diagnostic axes 0~3 are, in order, all first-episode samples, approach, descent, and push. The diagnostic is the action sensitivity with the observations of the 5 untrained E61 tasks fixed.']
     report(ID,lines,verdict,paths,runs)
 
 

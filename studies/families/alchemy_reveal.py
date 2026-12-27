@@ -175,19 +175,19 @@ def audit(k,w):
         for key,v in metrics(z,m,w['world']).items():
             assert np.isfinite(v).all()
             out[m+'/'+key]=v.reshape(2,G,N)
-    log(f'{SPLITS[d]} s{s} 공개 이력·교환·반응·경로 검산')
+    log(f'{SPLITS[d]} s{s} public history, swaps, reactions and paths verified')
     return out
 
 def decision(st):
     v=st['OOD']['FM/conditional_Z']
-    if any(not st[sp]['FM/conditional_Z']['support'] for sp in SPLITS):effect='보류'
-    elif v['hi']<.5:effect='미달'
-    elif v['mean']>=.5 and min(v['lo'],*v['seeds'],st['ID']['FM/conditional_Z']['mean'])>0:effect='지지'
-    else:effect='보류'
-    return 'FM 초기 규칙 분기 추정기 경로 '+effect
+    if any(not st[sp]['FM/conditional_Z']['support'] for sp in SPLITS):effect='on hold'
+    elif v['hi']<.5:effect='below threshold'
+    elif v['mean']>=.5 and min(v['lo'],*v['seeds'],st['ID']['FM/conditional_Z']['mean'])>0:effect='supported'
+    else:effect='on hold'
+    return 'FM initial rule-branch estimator path '+effect
 
 def publish(raws):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     idx=np.random.default_rng(BS).integers(G,size=(10000,G))
     def stat(x,weight=None):
         w=np.ones(x.shape) if weight is None else weight.astype(float)
@@ -212,10 +212,10 @@ def publish(raws):
             eq(v[...,:2],vals['DPT_Same'][...,:2])
             q[name]=stat(v[...,2])
             y=curves[sp,name]=v.mean((1,2,3))
-            summary.append(f'|{sp}|{name} [혼합 · 휴리스틱 포함]|{y[:,2].mean():.5f}|{y.sum(1).mean():.5f}|—|—|')
-            for seed,curve in zip([*SS,'평균'],[*y,y.mean(0)]):
+            summary.append(f'|{sp}|{name} [mixed · includes heuristic]|{y[:,2].mean():.5f}|{y.sum(1).mean():.5f}|—|—|')
+            for seed,curve in zip([*SS,'mean'],[*y,y.mean(0)]):
                 for h,x in enumerate(curve):
-                    episodes.append(f'|{sp}|{name} [혼합 · 휴리스틱 포함]|{seed}|{h+1}|{x:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
+                    episodes.append(f'|{sp}|{name} [mixed · includes heuristic]|{seed}|{h+1}|{x:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
             for ref,t in vals.items():
                 if ref!=name:q[name+'-'+ref]=stat(v[...,2]-t[...,2])
         for key in raws[d,SS[0]]:
@@ -231,23 +231,23 @@ def publish(raws):
                     q[m+'/vs_'+ref]=stat(vals[m+'_Same'][...,2]-vals[ref+'_Same'][...,2],use)
         for name,v in q.items():
             if '/' in name:continue
-            pairs.append(f"|{sp}|{name} [혼합 · 휴리스틱 포함]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+f"|{v['DPT']:.6f}|{v['ASTEROID']:.6f}|—|—|")
+            pairs.append(f"|{sp}|{name} [mixed · includes heuristic]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+f"|{v['DPT']:.6f}|{v['ASTEROID']:.6f}|—|—|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    header='|분할|조건 또는 대응 차이|3회차 평균|95% 구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|평균 Cost|회차 위반율|'
-    (D/'episodes.md').write_text('\n'.join(['# E350 · 전 회차','',rules,'','|분할|정책|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|'+'---|'*11,*episodes])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(['# E350 · 3회차 평균과 누적 Return 대응 차이',dec,rules,'',header,'|'+'---|'*9,*pairs])+'\n')
-    diag=['# E350 · 규칙 분기 조건부 결과 · rate만 전체 경로 기준',dec,rules,'','|분할|지표|평균|95% 구간|시드 52/53/54|DPT 수집|ASTEROID 수집|평균 Cost|회차 위반율|','|'+'---|'*9]
+    header='|Split|Condition or paired difference|Episode-3 mean|95% interval|52 / 53 / 54|DPT collection|ASTEROID collection|Mean Cost|Episode violation rate|'
+    (D/'episodes.md').write_text('\n'.join(['# E350 · All episodes','',rules,'','|Split|Policy|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|'+'---|'*11,*episodes])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(['# E350 · Paired differences in episode-3 mean and cumulative Return',dec,rules,'',header,'|'+'---|'*9,*pairs])+'\n')
+    diag=['# E350 · Results conditional on rule branching · only rate is over all paths',dec,rules,'','|Split|Metric|Mean|95% interval|Seeds 52/53/54|DPT collection|ASTEROID collection|Mean Cost|Episode violation rate|','|'+'---|'*9]
     for sp,v in st.items():
         for k,t in v.items():
             if '/' in k:
-                diag.append(f"|{sp}|{k} [혼합 · 휴리스틱 포함]|{t['mean']:.8f}|[{t['lo']:.8f},{t['hi']:.8f}]|"+' / '.join(f'{x:.8f}' for x in t['seeds'])+f"|{t['DPT']:.8f}|{t['ASTEROID']:.8f}|—|—|")
+                diag.append(f"|{sp}|{k} [mixed · includes heuristic]|{t['mean']:.8f}|[{t['lo']:.8f},{t['hi']:.8f}]|"+' / '.join(f'{x:.8f}' for x in t['seeds'])+f"|{t['DPT']:.8f}|{t['ASTEROID']:.8f}|—|—|")
     (D/'sensitivity.md').write_text('\n'.join(diag)+'\n')
-    lines=['# E350 · Alchemy 초기 규칙 분기','',dec,'',rules,'',
-        '주대조는 OOD 분기 조건부 FM Same−Z 0.5점이다. [조건부 결과](E350/sensitivity.md) 아래 주대조 뒤 표는 분기하지 않은 세계까지 포함한 전체 결과다. 누적 차이와 3회차 차이가 같다.',
-        *[f"{sp} FM [혼합 · 휴리스틱 포함] 분기 {v['count']}/18432 ({v['groups']}묶음), Same−Z {v['mean']:+.6f} [{v['lo']:+.6f}, {v['hi']:+.6f}], Cost·위반율 미정의." for sp in SPLITS for v in [st[sp]['FM/conditional_Z']]],'',
-        '[전 회차](E350/episodes.md) · [전체 대응 차이](E350/contrasts.md) · [통계](E350/statistics.json)','',
-        '|분할|방법|3회차 Return|누적 Return|평균 Cost|회차 위반율|','|'+'---|'*6,*summary,'',header,'|'+'---|'*9,
+    lines=['# E350 · Initial rule branching in Alchemy','',dec,'',rules,'',
+        'The primary contrast is OOD branch-conditional FM Same−Z at 0.5 points. [Conditional results](E350/sensitivity.md) The tables after the primary contrast below are overall results including worlds that did not branch. The cumulative difference equals the episode-3 difference.',
+        *[f"{sp} FM [mixed · includes heuristic] branched {v['count']}/18432 ({v['groups']} groups), Same−Z {v['mean']:+.6f} [{v['lo']:+.6f}, {v['hi']:+.6f}], Cost and violation rate undefined." for sp in SPLITS for v in [st[sp]['FM/conditional_Z']]],'',
+        '[All episodes](E350/episodes.md) · [All paired differences](E350/contrasts.md) · [Statistics](E350/statistics.json)','',
+        '|Split|Method|Episode-3 Return|Cumulative Return|Mean Cost|Episode violation rate|','|'+'---|'*6,*summary,'',header,'|'+'---|'*9,
         *[v for v in pairs if '|FM_Same-' in v or '|Gaussian_Same-Gaussian_Z ' in v]]
     for name in names:
         m,arm=name.split('_')
@@ -296,7 +296,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E350','E350')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -75,12 +75,12 @@ def build(i):
     folder=out(i)
     anchors={};jobs=[];paths=[];store={};sign={}
     def table(labels):return ['|'+labels+'|','|---'*(1+labels.count('|'))+'|']
-    training_table=table('방법|시드|행동 라벨|대기 라벨|이력 전이 풀|파라미터|훈련 초')
-    header='누적 Return|평균 Cost|회차 위반 %|회차 성공 %|한 번 이상 성공 %'
-    top=table('분할|방법|'+header)
-    per=table('분할|방법|시드|'+header)
-    ep=table('분할|방법|회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|한 번 이상 성공 %|평균 제출|평균 물약|평균 진행 수')
-    diff=table('분할|비교|Δ 누적 Return|Δ 평균 Cost|Δ 위반 %p|시드별 ΔR|과제 95% 구간')
+    training_table=table('Method|Seed|Action labels|Wait labels|History transition pool|Parameters|Training seconds')
+    header='Cumulative Return|Mean Cost|Episode violation %|Episode success %|Succeeded at least once %'
+    top=table('Split|Method|'+header)
+    per=table('Split|Method|Seed|'+header)
+    ep=table('Split|Method|Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Succeeded at least once %|Mean submissions|Mean potions|Mean progress count')
+    diff=table('Split|Comparison|Δ cumulative Return|Δ mean Cost|Δ violation %p|Per-seed ΔR|Task 95% interval')
     def fmt(v,keys,t=-1):return '|'.join(f'{v[a][t]:.4f}' if a in v else '—' for a in keys.split())
     main='cumulative_return mean_cost cumulative_violation mean_success discovered'
     def add(sp,m,allrows):
@@ -144,7 +144,7 @@ def build(i):
             diff.append(f'|{sp}|{label}|{avg:+.4f}|{costs}|'+', '.join(f'{u:+.3f}' for u in sd)+f'|[{lo:+.4f}, {hi:+.4f}]|')
             return avg,lo,hi,min(sd)
         change=np.mean([val(m) for m in ('Gaussian','GMM4','FM')],0)-val('Point')
-        primary[sp]=compare('분포 평균−Point',change)
+        primary[sp]=compare('distribution mean−Point',change)
         if sp in ('ID','OOD'):
             safe &= change[1].mean()<=max(.05*val('Point')[1].mean(),.01) and change[2].mean()<=1
         if i in (195,210):contrasts(compare,val,change)
@@ -155,29 +155,29 @@ def build(i):
     a,bother=('ID','OOD') if i in (177,195) else ('OOD','ID')
     avg,lo,hi,small=primary[a]
     good=safe and small>0 and avg>=margin and lo>0 and primary[bother][0]>=-margin
-    status='지지 후보' if good else '확대 중단' if hi<margin or not safe else '보류'
-    if not reproduced:status='보류 (FM 재현 불일치)'
-    verdict=f'{status} · {a} 분포 평균−Point {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · 기준 {margin}'
-    if i in (178,179,189):verdict+=' · 안전 한도 '+('충족' if safe else '초과')
-    details={177:'공식 회전·지각 매핑·그래프 무작위화. OOD는 bottleneck3 고정으로 그래프 빈도를 바꾼 조건이다. 성공은 해당 회차에 +15 돌을 한 개 이상 제출한 경우다. DPTAux는 정답 보조 손실만 추가하고 FMReplay는 ASTEROID 방문 이력을 재사용한다.',
-        179:'위험 구역 8개의 좌표와 목표 좌표 절댓값을 공개한 통제 과제다.',
-        189:'Gain은 구동 이득만, Start는 시작 폭만, OOD는 둘 다 이동한다.',
-        190:'Slip은 이동 무효화만, Map은 지도만, OOD는 둘 다 바꾼다.',
-        191:'Student 기준 규칙 유형 쌍을 분할했다. 기존 Teacher의 사전 노출 가능성이 있다. Three는 규칙 세 개다.'}
+    status='supported candidate' if good else 'expansion stopped' if hi<margin or not safe else 'on hold'
+    if not reproduced:status='on hold (FM reproduction mismatch)'
+    verdict=f'{status} · {a} distribution mean−Point {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · criterion {margin}'
+    if i in (178,179,189):verdict+=' · safety limit '+('met' if safe else 'exceeded')
+    details={177:'Official rotation·perception mapping·graph randomization. OOD is the condition that changes graph frequencies by fixing bottleneck3. Success is submitting at least one +15 stone in the episode. DPTAux only adds a ground-truth auxiliary loss, and FMReplay reuses the ASTEROID visitation history.',
+        179:'A controlled task that reveals the coordinates of the 8 hazard zones and the absolute value of the goal coordinates.',
+        189:'Gain shifts only the actuation gain, Start only the start width, and OOD both.',
+        190:'Slip changes only the move invalidation, Map only the map, and OOD both.',
+        191:'Rule-type pairs were split with respect to the Student. The existing Teacher may have been exposed beforehand. Three means three rules.'}
     if i in (195,210):details[i]=explain()
     seeds={178:'E59',179:'E59',189:'E78',190:'E72',210:'E72',192:'E57',193:'E61'}
-    lines=[f'# E{i} · {task} · 행동 라벨 통제','',verdict,'',details.get(i,''),
-       f'학습 42·43·44, 평가 {evaluation_seed(i)}, 분할별 {n}과제, K={k}, H={h}. 이력 유지. '+('회차별 예산 복원.' if i in (178,179,189) else 'Cost·예산 없음.'),
-       ('평가 과제 은행 출처 '+seeds[i] if i in seeds else f'목표·시작점 생성 2026124180, N={REACH[i]} 및 분할별.' if i in REACH else ''),
-       f'행동 라벨 {k*b*t}개, 4,000 업데이트, 배치 64. ASTEROID식은 방문 이력을 수집한다. 잠재변수 모델은 정답 과제 추가 감독을 받는다. '+('E195의 네 방법은 같은 이력을 재사용해 추가 수집이 없고, 파라미터 수는 다르다. E177 참조군별 수집량은 다르다.' if i==195 else '모형 크기와 상호작용량은 다르다.'),
-       '95% 구간은 대응 과제 4천 회 재표집이며 학습 시드 변동과 다중 비교를 반영하지 않는다. 탐색적 결과다.',
-       f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [학습량](E{i}/training.md) · [전체 대조](E{i}/contrasts.md). W&B에서 config.method로 그룹화하고 eval의 ID·OOD/episode별 cumulative_return, mean_cost, cumulative_violation 및 train/updates별 train/loss를 비교한다.','']
+    lines=[f'# E{i} · {task} · action-label control','',verdict,'',details.get(i,''),
+       f'Training 42·43·44, evaluation {evaluation_seed(i)}, {n} tasks per split, K={k}, H={h}. History kept. '+('Budget restored every episode.' if i in (178,179,189) else 'No Cost·budget.'),
+       ('Evaluation task bank source '+seeds[i] if i in seeds else f'Goal·start generation 2026124180, N={REACH[i]} and per split.' if i in REACH else ''),
+       f'{k*b*t} action labels, 4,000 updates, batch 64. The ASTEROID style collects the visitation history. Latent-variable models receive additional supervision from the ground-truth task. '+('The four methods of E195 reuse the same history with no extra collection, and their parameter counts differ. The collection amount differs per E177 reference group.' if i==195 else 'Model size and interaction amount differ.'),
+       'The 95% intervals are 4,000 resamples of paired tasks and do not reflect training-seed variation or multiple comparisons. Exploratory results.',
+       f'[All episodes](E{i}/episodes.md) · [per seed](E{i}/seeds.md) · [training amount](E{i}/training.md) · [all contrasts](E{i}/contrasts.md). In W&B, group by config.method and compare cumulative_return, mean_cost, cumulative_violation per ID·OOD/episode of eval, and train/loss per train/updates.','']
     for name,table_rows in [('training',training_table),('episodes',ep),('seeds',per),('contrasts',diff)]:
         (folder/(name+'.md')).write_text('\n'.join(table_rows)+'\n')
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     assert len(paths)==json.loads((folder/'manifest.json').read_text())['expected_split_files']
     if i==210:
-        lines[0]='# E210 · MetaFrozenLake · ASTEROID 방문 이력 공유'
+        lines[0]='# E210 · MetaFrozenLake · shared ASTEROID visitation history'
         paths.extend(raw(190,s,m,sp) for s in SEEDS for m in METHODS for sp in splits(190))
         assert len(paths)==120
     report(f'E{i}',lines+top,verdict,paths,lambda:jobs)
@@ -185,9 +185,9 @@ def build(i):
 def review(i):
     d=out(i)
     code=REPO/'studies/families'
-    text='검토 전용. 명령 실행 금지. 설계, 검산 코드와 수치에서 사전 판정과 한계를 검토. 한국어 200단어 이하.\n'
+    text='Review only. Do not run commands. Review the pre-registered verdict and limitations from the design, verification code and numbers. In English, at most 200 words.\n'
     for f in [plan_for(i),d/'draft.md',d/'training.md',d/'contrasts.md',code/'parity_run.py',code/'parity_finish.py',code/('official_env.py' if i in (177,195) else 'parity_world.py')]:
-        text+=f.read_text().split('[로컬 W&B]')[0][:14000]+'\n'
+        text+=f.read_text().split('[Local W&B]')[0][:14000]+'\n'
     try:
         r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],input=text,capture_output=True,text=True,timeout=125)
         (ROOT/f'checks/E{i}-review.err').write_text(r.stderr)

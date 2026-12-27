@@ -28,7 +28,7 @@ def main():
             def glob(self,*a):return range(4140)
         with patch.multiple(f,ROOT=root,D=d,RAW=Mock(),meta=lambda:cfg,checked=fixture,log=lambda x:None),patch.object(shape_publish,'outdir',lambda x:d),open(os.devnull,'w') as sink,contextlib.redirect_stdout(sink):
             f.finish()
-        assert len(json.loads((d/'entries.json').read_text()))==33 and '두 생성기 전이 후보' in (d/'draft.md').read_text()
+        assert len(json.loads((d/'entries.json').read_text()))==33 and 'transfer candidate for both generators' in (d/'draft.md').read_text()
         assert 'GMM4Verify' in (d/'episodes.md').read_text()
     print('isolated report checks passed')
 if __name__=='__main__':main()

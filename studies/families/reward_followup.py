@@ -6,11 +6,11 @@ from reward_transfer import TASK, HEADS, SEEDS, SPLITS, SOURCES, out, raw
 
 def main():
     lines = [
-        '# E123 · 첫 성공 뒤 5회 추적 가능 이력의 대응 비교',
+        '# E123 · paired comparison of histories traceable for 5 episodes after the first success',
         '',
-        '사후 분석. 각 시드와 출처에서 첫 성공 뒤 5회가 남은 동일 이력만 세 시점에 사용했다. 빈 셀은 제외하고 셀별 평균을 동일 가중했다. 이력 수는 시드·출처에 걸친 합계다. 5회 후 가림은 그때까지의 모든 성공 보상을 제거하므로 반복 성공도 포함한다. 첫 보상 하나를 기억하는 기간으로 해석할 수 없다.',
+        'Post-hoc analysis. For each seed and source, only the same histories with 5 episodes left after the first success were used at the three time points. Empty cells are excluded and per-cell means are equally weighted. The number of histories is the total over seeds·sources. Masking after 5 episodes removes all success rewards up to then, so repeated successes are included as well. It cannot be interpreted as the period of remembering a single first reward.',
         '',
-        '|과제|분할|추정기|이력|셀|직전 MAE|성공 회차 종료 MAE|5회 뒤 MAE|종료 시 가림 효과|5회 뒤 가림 효과|',
+        '|Task|Split|Estimator|Histories|Cells|MAE just before|MAE at end of success episode|MAE 5 episodes later|Masking effect at end|Masking effect 5 episodes later|',
         '|---|---|---|---:|---:|---:|---:|---:|---:|---:|',
     ]
     for task, split, method in product(TASK.values(), SPLITS, HEADS):

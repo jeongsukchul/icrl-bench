@@ -54,13 +54,13 @@ class Ties(unittest.TestCase):
         x=dict(mean=.5,lo=.01,hi=.8)
         q=dict(six=dict(mean=.25),six_gap=x,excess=x,gini_gain=x)
         data=dict(ID=q,OOD=q)
-        self.assertEqual(a.decide(data).count('지지'),2)
+        self.assertEqual(a.decide(data).count('supported'),2)
         x.update(lo=0)
-        self.assertIn('보류',a.decide(data))
+        self.assertIn('on hold',a.decide(data))
         x.update(hi=.49,mean=.1)
-        self.assertEqual(a.decide(data).count('미달'),2)
+        self.assertEqual(a.decide(data).count('below threshold'),2)
         q['six']['mean']=.95
-        self.assertIn('표본 부족',a.decide(data))
+        self.assertIn('insufficient samples',a.decide(data))
     def test_groups(self):
         stats=a.aggregate({(sp,i):np.array([0,0,1,1,float(i<32),0,0,0,0,float(i<32)]) for sp,i in a.JOBS})
         self.assertEqual(stats['OOD']['excess']['lo'],1)

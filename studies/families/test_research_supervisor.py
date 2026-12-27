@@ -59,9 +59,9 @@ class Recovery(TestCase):
             r.check(368,{},set(),memo,100)
             r.check(368,{},set(),memo,101)
         first,retry=[c.args[0] for c in events.call_args_list]
-        self.assertIn('첫 시작 요청',first)
-        self.assertNotIn('종료',first)
-        self.assertIn('재시작 요청',retry)
+        self.assertIn('first start requested',first)
+        self.assertNotIn('shutdown',first)
+        self.assertIn('restart requested',retry)
 
     def test_recovery_bounded(self):
         memo={}
@@ -88,7 +88,7 @@ class Recovery(TestCase):
             self.assertTrue(r.check(354,{},set(),{},100).startswith('error'))
             note.write_bytes(b'proof')
             self.assertEqual(r.check(354,{},set(),{},100),'technical hold')
-            self.assertEqual(r.reason(['technical hold','reviewed']),'다음 연구 결정')
+            self.assertEqual(r.reason(['technical hold','reviewed']),'next research decision')
             self.assertFalse(r.reason(['technical hold','active']))
             self.assertTrue(r.check(354,{'E354':{}},set(),{},100).startswith('error'))
             with patch.object(r,'paused',return_value=True):
@@ -96,7 +96,7 @@ class Recovery(TestCase):
             ctl.assert_not_called()
     def test_review_summary_distinguishes_held_work(self):
         states={'E354':'technical hold','E366':'reviewed'}
-        self.assertEqual(r.review_summary(states),'보류 외 등록 건 검토 완료 / 기존 기술 보류 유지 E354')
+        self.assertEqual(r.review_summary(states),'review of registered items other than holds complete / existing technical hold kept E354')
         for state in ('review','error: failed after retries'):
             states['E366']=state
             self.assertTrue(r.review_summary(states).startswith('E366 '+state))
@@ -111,7 +111,7 @@ class Recovery(TestCase):
         d.mkdir(parents=True)
         d.with_suffix('.md').touch()
         (d/'check.json').touch()
-        with patch.object(r,'status',return_value='원자료 대조 완료'),patch.object(r,'ctl') as command:
+        with patch.object(r,'status',return_value='raw-data cross-check complete'),patch.object(r,'ctl') as command:
             self.assertEqual(r.check(256,{'E256':{}},set(),{},100),'review')
             self.assertEqual(r.check(256,{'E256':{}},{'E256'},{},100),'reviewed')
             command.assert_not_called()
@@ -140,5 +140,5 @@ class Recovery(TestCase):
             send.assert_called_once()
         self.assertFalse(r.reason(['active','reviewed']))
         self.assertFalse(r.reason(['paused','reviewed']))
-        self.assertEqual(r.reason(['review','active']),'새 결과 종합')
+        self.assertEqual(r.reason(['review','active']),'synthesize new results')
 if __name__=='__main__':main()

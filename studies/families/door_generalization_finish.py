@@ -26,12 +26,12 @@ def paired(d):
     ix=np.random.default_rng(ES).integers(0,6,(30000,6))
     lo,hi=np.quantile(sums[ix].sum(1)/den[ix].sum(1),[.025/6,1-.025/6])
     passed=d.mean()>=.05 and lo>0 and d.mean(1).min()>0
-    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], 시드별 '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
+    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], by seed '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
     return passed,hi<.05,result
 def decide(contrasts):
-    if all(c[0] for c in contrasts):return '지지 후보'
-    if any(c[1] for c in contrasts):return '동시 +5%p 개선 주장 중단'
-    return '보류'
+    if all(c[0] for c in contrasts):return 'candidate support'
+    if any(c[1] for c in contrasts):return 'stop the claim of a simultaneous +5%p improvement'
+    return 'on hold'
 
 def assess(stat):
     labels={}
@@ -42,11 +42,11 @@ def assess(stat):
         labels[g]=decide(diffs)
         beats=all(hit.mean()>stat(m)[:,:,-1].mean() for m in ('DPT','ASTEROID'))
         result += [f'### {g} · '+labels[g],
-                   f'- Verify − 첫 표본 {diffs[0][2]}',
+                   f'- Verify − first sample {diffs[0][2]}',
                    f'- Verify − Zero {diffs[1][2]}',
-                   '- 직접 정책 두 개 대비 평균이 모두 높음' if beats else '- 직접 정책 대비 실용 우위 보류']
-    transfer=(labels['FM']=='지지 후보' and any(labels[g]=='지지 후보' for g in GENERATORS[1:]))
-    verdict=('FM 재현 및 비FM 전이 후보' if transfer else 'FM 재현과 비FM 전이 동시 지지 미충족')
+                   '- Mean higher than both direct policies' if beats else '- Practical advantage over the direct policies on hold']
+    transfer=(labels['FM']=='candidate support' and any(labels[g]=='candidate support' for g in GENERATORS[1:]))
+    verdict=('candidate FM replication and non-FM transfer' if transfer else 'joint support for FM replication and non-FM transfer not met')
     return verdict+' · '+' / '.join(g+' '+labels[g] for g in GENERATORS),result
 
 def finish():
@@ -76,25 +76,25 @@ def finish():
     def stat(m,sp='OOD',k=0):
         return np.stack([arrays[s,m,sp][k] for s in SEEDS])
     verdict,contrasts=assess(stat)
-    rules=(D/'registered.md').read_text().split('## 고정 조건')[1].split('## 사전 판정')[0].strip()
-    notes=[rules,'기존 물체·학습 시드 재사용. 6개 원본 물체별 30000회 짝 재표집, 양측 99.1667% 구간. 학습 시드 불확실성은 미반영. 물체 외삽과 FM 고유 우위는 [미확인].']
-    lines=['# E258 · Ambiguous Door 관측 피드백과 생성기 전이','',f'**{verdict}**','','[혼합 · 휴리스틱 포함] 전군. OOD 성공률 차이와 학습 시드 42·43·44 순서의 차이를 표시한다.',*contrasts,'','[전체 시도 및 시드별 대조](E258/episodes.md) · [시행별 데이터](../raw/E258-trials.json)','',*notes]
-    details=['# E258 · 시도별 누적 성공률','',*notes]
+    rules=(D/'registered.md').read_text().split('## Fixed conditions')[1].split('## Pre-registered verdict')[0].strip()
+    notes=[rules,'Existing objects and training seeds reused. 30000 paired resamples per each of the 6 source objects, two-sided 99.1667% interval. Training-seed uncertainty is not reflected. Object extrapolation and an FM-specific advantage are [unverified].']
+    lines=['# E258 · Ambiguous Door observation feedback and generator transfer','',f'**{verdict}**','','[mixed · includes heuristic] all arms. Shows the OOD success-rate difference and the differences in the order of training seeds 42·43·44.',*contrasts,'','[All attempts and contrasts by seed](E258/episodes.md) · [Per-trial data](../raw/E258-trials.json)','',*notes]
+    details=['# E258 · Cumulative success rate by attempt','',*notes]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법|성공률|평균 시도|최종 개방 비율|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        details+=['',f'## {sp}','','|방법|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method|Success rate|Mean attempts|Final opening ratio|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        details+=['',f'## {sp}','','|Method|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in NAMES:
             h=stat(m,sp)
             dpt,ast=[(h-stat(b,sp))[:,:,-1].mean(1)*100 for b in NAMES[:2]]
-            lines.append(f'|{m} [혼합 · 휴리스틱 포함]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
+            lines.append(f'|{m} [mixed · includes heuristic]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
             for j,s in enumerate(SEEDS):
-                details.append(f'|{m} [혼합 · 휴리스틱 포함]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
-    lines+=['','W&B에서 attempt를 가로축으로 ID/success_by_attempt, OOD/success_by_attempt를 비교한다.']
+                details.append(f'|{m} [mixed · includes heuristic]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
+    lines+=['','In W&B, compare ID/success_by_attempt and OOD/success_by_attempt with attempt on the horizontal axis.']
     raw=ROOT/'raw/E258-trials.json'
     write(raw,rows);write(D/'entries.json',entries)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E258',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict)
+    log('check '+verdict)
 def sync():
     from length_finish import publish,pending
     publish([e for e in json.loads((D/'entries.json').read_text()) if pending(e)])
@@ -107,4 +107,4 @@ if __name__=='__main__':
         if halted():raise SystemExit(8)
         from finalize import finalize
         finalize('E258','E258')
-        log('보고서 발행 완료')
+        log('Report publication complete')

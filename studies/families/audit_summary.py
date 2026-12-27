@@ -7,9 +7,9 @@ def summary():
     r=pd.read_csv(D/'ranks.csv')
     b=pd.read_csv(D/'deltas.csv')
     assert a.id.nunique()==11 and len(b)>2500
-    rows=['# 대조별 일관성과 순위 변동','',
-          '[해석](README.md) · [모든 방법의 지표](evidence.md) · [회차 비교](viewer.html)','',
-          '판정 변경 없이 비교 가능 범위를 요약했다. 같은 설정에서 대응되는 두 방법의 누적 Return 차이를 사용한다. 평균 승수에는 작은 차이도 포함한다. 같은 계열의 설정을 포함하므로 각 행을 독립 시행의 통계 검정으로 해석할 수 없다. 시드 전승은 세 시드 모두 양수, 전패는 모두 음수다. 구간 열은 대응 시드와 세계를 교차 재표집한 95% 범위가 0을 벗어난 설정 이름이다. 다중 비교 보정 전이다.']
+    rows=['# Consistency and rank changes by contrast','',
+          '[Interpretation](README.md) · [Metrics for all methods](evidence.md) · [Episode comparison](viewer.html)','',
+          'The comparable range is summarized without changing any verdict. The cumulative Return difference of two paired methods in the same setting is used. Mean win counts include small differences. Since settings of the same family are included, rows cannot be read as statistical tests of independent trials. A seed sweep win means all three seeds positive, a sweep loss all negative. The interval columns name the settings where the 95% range from crossed resampling of paired seeds and worlds excludes 0. Before multiple-comparison correction.']
     pairs=[('ASTEROIDFull','DPTFull')]
     pairs.extend((m+'Full',m+'Short') for m in ['DPT','ASTEROID','Point','Gaussian1','FM1','HT'])
     pairs.extend([('FM1Full','PointFull'),('Gaussian1Full','PointFull'),('FM1Full','Gaussian1Full'),('FM8Full','Gaussian8Full'),('FMStudent','FM1Full')])
@@ -20,7 +20,7 @@ def summary():
     for A,B in [('Adapt','BC'),('Visit','Adapt'),('Est','Visit'),('Est','Adapt')]:
         pairs.extend((A+m,B+m) for m in ['Point','Gaussian','FM'])
     for sp in ['OOD','ID']:
-        rows.extend(['','## '+sp,'','|A − B|설정 수|평균 승/동/패|시드 전승/전패|구간이 양수|구간이 음수|','|---|---:|---:|---:|---|---|'])
+        rows.extend(['','## '+sp,'','|A − B|Settings|Mean win/tie/loss|Seed sweep win/loss|Interval positive|Interval negative|','|---|---:|---:|---:|---|---|'])
         for A,B in pairs:
             x=b[(b.split==sp)&(b.A==A)&(b.B==B)]
             if x.empty:continue
@@ -28,9 +28,9 @@ def summary():
             pos=', '.join(x.task[x.crossLo>0]) or '—'
             neg=', '.join(x.task[x.crossHi<0]) or '—'
             rows.append(f"|{A} − {B}|{len(x)}|{'/'.join(map(str,sign))}|{sum(x.wins==3)}/{sum(x[['s42','s43','s44']].max(axis=1)<0)}|{pos}|{neg}|")
-        rows.extend(['','### 공통 18행 내 Return 1위','',
-             '최고 평균 성적은 안전 과제에서 누적 Return / 평균 Cost / 회차 위반율, 그 밖은 누적 Return / 회차 성공률이다. 마지막 열은 학습 시드 쌍마다 계산한 순위 상관의 평균이다. 1위가 같아도 그 아래 순위는 바뀔 수 있다.','',
-             '|설정|평균 1위|성적|42|43|44|한 시드 제외 시 평균 1위 유지|순위 상관|','|---|---|---:|---|---|---|---:|---:|'])
+        rows.extend(['','### Return rank 1 within the common 18 rows','',
+             'The best mean score is cumulative Return / mean Cost / episode violation rate for safety tasks and cumulative Return / episode success rate otherwise. The last column is the mean rank correlation computed for each pair of training seeds. Even if rank 1 is the same, the ranks below it can change.','',
+             '|Setting|Mean rank 1|Score|42|43|44|Mean rank 1 kept when one seed is left out|Rank correlation|','|---|---|---:|---|---|---|---:|---:|'])
         for v in r[(r.split==sp)&(r.panel=='18')].itertuples():
             t=a[(a.seed=='mean')&(a.task==v.task)&(a.split==sp)&(a.method==v.winner)].iloc[0]
             score=f'{t.R:.3f} / '+(f'{t.C:.3f} / {t.V:.2f}%' if pd.notna(t.C) else f'{t.S:.2f}%')

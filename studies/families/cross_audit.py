@@ -46,7 +46,7 @@ def audit():
                 ids=aa.keys() & af.keys() & da.keys() & df.keys()
                 row.append(100*np.mean([aa[j]-af[j]-da[j]+df[j] for j in ids]))
             diffs.append(np.mean(row))
-        main=next(t for t in (folder/'interactions.md').read_text().splitlines() if t.startswith('|'+split+'|주대조'))
+        main=next(t for t in (folder/'interactions.md').read_text().splitlines() if t.startswith('|'+split+'|Primary contrast'))
         np.testing.assert_allclose(np.mean(diffs),float(main.split('|')[4]),atol=.000051)
         result[split]=dict(seed_pp=diffs,primary_pp=np.mean(diffs))
     write(folder/'cross_audit.json',eval_seed=ES,verified_files=len(hashes),verified_summary_rows=72,**result)

@@ -3,12 +3,12 @@ from shape_publish import package,report
 def publish():
     verify()
     assert set((ROOT/'raw').glob('E305-*.npz'))==set(paths())
-    description=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판단')[0].strip()
+    description=PLAN.read_text().split('## Data and rules')[1].split('## Judgment')[0].strip()
     data={}
     jobs=[]
     aux={}
-    curves=['# E305 · K2 전 회차 · 전 방법 [혼합 · 휴리스틱 포함]',description,'',
-        '|분할|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|위반율|',
+    curves=['# E305 · K2 all episodes · all methods [mixed · includes heuristic]',description,'',
+        '|Split|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Violation rate|',
         '|---|---|---|---|---|---|---|---|---|---|---|']
     for s,m in itertools.product(SEEDS,METHODS):
         rows=[{},{}]
@@ -79,9 +79,9 @@ def publish():
         jobs.append((md,records))
     def arr(sp,m,i,k=1):return np.stack([data[s,m,sp][i][:,k] for s in SEEDS]).reshape(3,128,2).mean(2)
     entries={}
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E305 · 대응 차이 · 전 방법 [혼합 · 휴리스틱 포함]',description,'','|분할|대조|지표|평균|95% 구간|52 / 53 / 54|평균 Cost|위반율|','|---|---|---|---|---|---|---|---|']
-    diagnostics=['|분할|방법|양쪽 첫 실패 쌍|서로 다른 칸 %|거리 순위 적중 %|z 절대오차|','|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E305 · Paired differences · all methods [mixed · includes heuristic]',description,'','|Split|Contrast|Metric|Mean|95% interval|52 / 53 / 54|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|---|']
+    diagnostics=['|Split|Method|Pairs with first failure on both sides|Different cells %|Distance-rank hit %|z absolute error|','|---|---|---|---|---|---|']
     for j,t in enumerate(SPLITS):
         ix=np.random.default_rng(2026950305+j).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -105,19 +105,19 @@ def publish():
     oracle=gap('Truth-TruthRand')
     g=gap('Wide-WideRand')
     if oracle['lo']<=0 or oracle['mean']<5:
-        verdict='보류 · 거리의 실행 가치 기준 미충족'
+        verdict='on hold · execution-value threshold for distance not met'
     elif g['mean']>=5 and min(g['lo'],*g['seeds'],gap('Wide-Narrow')['lo'])>0 and gap('Wide-Narrow','ID')['mean']>=-5:
-        verdict='공개 반응의 거리 정보와 범위 확장 효과 후보'
-    elif g['hi']<5:verdict='미달 · 배정 효과 실용 크기 미달'
-    else:verdict='보류 · 거리 정보와 범위 확장 효과 기준 미충족'
-    lines=['# E305 · Push Bar 거리 구별과 참조 자료 범위','',verdict,'',
-        '주대조는 OOD Wide−WideRand다. 시도별 점수는 시도자만, 누적은 전체를 포함한다. [전 회차](E305/episodes.md) · [대응 차이](E305/contrasts.md)','',
-        description,'','학습 정책 [혼합 · 휴리스틱 포함]. Truth·Rand 계열은 [정답 참조] 진단이다. 고정 시드 평균 후 분할별 쌍 재표집 1만 회, 95% 구간.']
+        verdict='candidate for distance information in public reactions and range-expansion effect'
+    elif g['hi']<5:verdict='below threshold · assignment effect under the practical size'
+    else:verdict='on hold · threshold for distance information and range-expansion effect not met'
+    lines=['# E305 · Push Bar distance discrimination and reference-data range','',verdict,'',
+        'The primary contrast is OOD Wide−WideRand. Per-attempt scores cover only those attempting; cumulative values include all. [All episodes](E305/episodes.md) · [Paired differences](E305/contrasts.md)','',
+        description,'','Learned policies [mixed · includes heuristic]. The Truth·Rand families are [ground-truth reference] diagnostics. After averaging fixed seeds, 10,000 pair resamples per split, 95% intervals.']
     for t in SPLITS:
         for ab in ('Truth-TruthRand','Wide-WideRand','Narrow-NarrowRand','Wide-Narrow','Wide-Guided','Wide-DPT','Wide-ASTEROID'):
             v=gap(ab,t)
             lines.append(f"- {t} {ab} {v['mean']:+.3f}%p [{v['lo']:+.3f}, {v['hi']:+.3f}]")
-    lines+=['',*table,'','[정답 참조] 보조 지표는 두 세계 모두 첫 실패한 쌍에서 구했다. [휴리스틱] |z| 순위 동률은 절반으로 계산했다.','',*diagnostics,'','로컬 W&B eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines+=['',*table,'','[ground-truth reference] Auxiliary metrics were computed on pairs where both worlds failed first. [heuristic] Ties in |z| rank were counted as half.','',*diagnostics,'','Local W&B eval ID·OOD/cumulative_success and cumulative_return.']
     write(D/'statistics.json',**entries)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')

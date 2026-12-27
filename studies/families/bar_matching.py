@@ -63,7 +63,7 @@ def compute(s,sp,hit):
 def run():
     guard()
     stats={};items={s:{} for s in SS}
-    cells=['|분할|시드|원배정−순열 %p|첫 접촉까지 일치 %p|전체 보정 이득 %p|복수 세계가 있는 행|첫 접촉까지 일치한 복수 행|','|---|---|---|---|---|---|---|']
+    cells=['|Split|Seed|Original assignment−permutation %p|Match up to first contact %p|Total correction gain %p|Rows with multiple worlds|Multi-world rows matching up to first contact|','|---|---|---|---|---|---|---|']
     for k,sp in enumerate(SPLITS):
         hit=get(sp)
         vs=[]
@@ -85,11 +85,11 @@ def run():
     assert threshold>0
     positive=all(r['OOD/matched_gap_pp']>0 for r in items.values())
     ok=p['mean'][0]>=threshold and p['ci'][0][0]>0 and positive and p['mean'][1]>0
-    verdict='세계별 대응 우선 후보' if ok else '단순 이동 설명 우선' if p['ci'][1][0]<threshold else '보류 · 대응 기여 불확실'
-    rules=PLAN.read_text().split('## 방법')[1].split('## 기준')[0].strip()
-    lines=['# E302 · Push Bar 보정 대응 · 사후 오프라인 진단','',verdict,'',rules,'',
-           'E301 관측 집단의 순열 기대값을 고정한 기술적 95% 구간이다. 세계 1만 회 재표집. [시드별 표](E302/cells.md) · [이전 정책 표](E301/episodes.md)','',
-           '|분할|원배정−순열 %p|첫 접촉까지 일치 %p|전체 보정 이득 %p|','|---|---|---|---|']
+    verdict='per-world correspondence first: candidate' if ok else 'simple-shift explanation first' if p['ci'][1][0]<threshold else 'on hold · correspondence contribution uncertain'
+    rules=PLAN.read_text().split('## Method')[1].split('## Criteria')[0].strip()
+    lines=['# E302 · Push Bar correction correspondence · post hoc offline diagnostic','',verdict,'',rules,'',
+           'Descriptive 95% intervals with the permutation expectation of the E301 observation groups fixed. 10,000 resamples of worlds. [Per-seed table](E302/cells.md) · [Previous policy table](E301/episodes.md)','',
+           '|Split|Original assignment−permutation %p|Match up to first contact %p|Total correction gain %p|','|---|---|---|---|']
     for sp,t in stats.items():
         lines.append('|'+sp+'|'+''.join(f"{m:+.4f} [{l:+.4f}, {h:+.4f}]|" for m,l,h in zip(t['mean'],*t['ci'])))
     jobs=[]
@@ -100,7 +100,7 @@ def run():
     guard()
     files=[dst(*j) for j in JOBS]
     if not (D/'check.json').exists():
-        (D/'cells.md').write_text('\n'.join(['# E302 · 시드별 진단',rules,*cells])+'\n')
+        (D/'cells.md').write_text('\n'.join(['# E302 · Per-seed diagnostics',rules,*cells])+'\n')
         write(D/'statistics.json',**stats)
         (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
         report('E302',lines,verdict,files,lambda:jobs)

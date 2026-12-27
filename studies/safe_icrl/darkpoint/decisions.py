@@ -57,14 +57,14 @@ def estimator(d, identity):
 
 def transfer(d, identity):
     if d is None or identity is None or len(d.delta) != 3 or len(identity.delta) != 3:
-        return WAIT, "6개 Student 양쪽 분할 완료 전"
+        return WAIT, "before both splits of the 6 Students are complete"
     r = d.avg[0]
     if (r >= 1 and identity.avg[0] >= -.5 and max(d.avg[2], identity.avg[2]) <= 1
             and (d.delta[:, 0] > 0).all()):
-        return YES, "45·46 확장 검토"
+        return YES, "review expanding to 45·46"
     if abs(r) < .5 or (d.delta[:, 0].min() < 0 < d.delta[:, 0].max()):
-        return NO, "기존 전달 주장 중단"
-    return WAIT, "추가 2시드 검토"
+        return NO, "stop the existing transfer claim"
+    return WAIT, "review 2 more seeds"
 
 
 def energy_rule(seed_by_source, lo, hi):

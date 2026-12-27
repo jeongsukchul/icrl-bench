@@ -189,27 +189,27 @@ def aggregate(rows):
 def decide(t):
     def call(key):
         o=t['OOD'][key]
-        if t['OOD']['strict' if key=='gain' else 'strict_'+key]['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD']['strict' if key=='gain' else 'strict_'+key]['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return 'supported'
+        return 'on hold'
     x=call('gain')
-    y=call('unit') if x=='지지' else '검정 미진입'
-    return f'순위 대비 점수 간격 보존 효과 {x} · 폭을 맞춘 간격 보존 효과 {y}'
+    y=call('unit') if x=='supported' else 'test not entered'
+    return f'effect of preserving score gaps versus ranks {x} · effect of preserving gaps with matched width {y}'
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E378 · Alchemy 같은 최대 질량 가설의 점수와 순위 평균 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 8,192개 대응 재표집 1만 회. [전체 추출](E378/cells.md). 방법별 제한 점수와 차이. gain은 Score−Rank, unit은 UnitScore−UnitRank, score_scale은 Score−UnitScore, rank_scale은 Rank−UnitRank, interaction은 gain−unit이다. strict·strict_unit은 둘째 최적 행동 집합이 겹치지 않는 질량이고 각 항목의 _gain은 이때의 전체 기여다. null은 첫 무변화, multiple은 무변화와 복수 MAP 동시 발생, different·different_unit은 두 대조에서 둘째 최적 집합이 다른 질량이다. loss·unit_loss는 각 대조의 손실 추출 비율이다.','',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E378 · Score and rank averaging over equal-maximum-mass hypotheses in Alchemy · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 8,192 per split. [All draws](E378/cells.md). Restricted scores and differences per method. gain is Score−Rank, unit is UnitScore−UnitRank, score_scale is Score−UnitScore, rank_scale is Rank−UnitRank, interaction is gain−unit. strict·strict_unit are the masses where the second optimal action sets do not overlap, and the _gain of each is the total contribution in those cases. null is the first no-change, multiple is no-change co-occurring with multiple MAPs, different·different_unit are the masses where the second optimal sets differ in the two contrasts. loss·unit_loss are the fractions of loss draws in each contrast.','',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
-            lines.append(f"|{sp}|[휴리스틱] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E378 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+            lines.append(f"|{sp}|[heuristic] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
+    cells=['# E378 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -236,7 +236,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E378-*.npz'))==set(dst(*j) for j in JOBS)
@@ -245,11 +245,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E378','E378')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

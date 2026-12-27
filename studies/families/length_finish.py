@@ -14,9 +14,9 @@ def review(i):
     d=out(i)
     code=REPO/'studies/families'
     audit={173:'route',174:'risk',175:'match',176:'match'}[i]
-    text='검토 전용. 명령 실행 금지. 설계와 실제 수치와 코드에서 사전 판정과 한계 검토. 한국어 200단어 이하.\n'
+    text='Review only. Do not run commands. Review the pre-registered verdict and limitations against the design, the actual numbers and the code. English, at most 200 words.\n'
     for f in [PLAN,d/'draft.md',d/'training.md',code/f'length_{audit}.py',code/'length_report.py']:
-        text+=f.read_text().split('[로컬 W&B]')[0][:14000]+'\n'
+        text+=f.read_text().split('[Local W&B]')[0][:14000]+'\n'
     if i==174:text+=(d/'frontier.md').read_text()[:1500]
     result=ROOT/f'checks/E{i}-review.md'
     try:

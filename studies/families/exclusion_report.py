@@ -79,7 +79,7 @@ def build():
                 for t,row in enumerate(rows):
                     row.update({sp+'/'+key:float(v[t]) for key,v in cv.items()})
                     row[sp+'/episode'] = t+1
-        meta,_ = package('E144','HiddenRoute 실패 증거','Uniform',m,s,rows,
+        meta,_ = package('E144','HiddenRoute failure evidence','Uniform',m,s,rows,
                          environment='HiddenRoute',eval_seed=test(137),K=20,H=75,trials_per_split=256,
                          retained_history=True,protocol_sha=digest(PLAN),evaluation_protocol=PLAN.name,
                          required_baselines=list(DIRECT),source_files=names)
@@ -96,11 +96,11 @@ def build():
                     d['discovered'][...,4].mean(),d['discovered'][...,-1].mean(),
                     d['missed'].sum(-1).mean(),d['earlycost'].sum(-1).mean(),d['latecost'].sum(-1).mean()])
 
-    head = '누적 Return|평균 Cost|회차 위반 %|5회 내 발견 %|20회 내 발견 %|발견 후 실패 수|발견까지 비용 합|발견 뒤 비용 합|'
-    lines = ['|분할|방법|'+head,'|'+'---|'*10]
-    seeds = ['|분할|방법|시드|'+head,'|'+'---|'*11]
-    ep = ['|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|누적 회차 성공 %|한 번 이상 성공 %|','|'+'---|'*13]
-    diag = ['|분할|방법|배제 통로 재제안|배제 y 재제안|이전 실패 후 어느 한 축 모순|y 사전범위 밖|DarkPoint 실패 제안 근접|','|'+'---|'*7]
+    head = 'Cumulative Return|Mean Cost|Episode violation %|Discovered within 5 %|Discovered within 20 %|Failures after discovery|Cost sum until discovery|Cost sum after discovery|'
+    lines = ['|Split|Method|'+head,'|'+'---|'*10]
+    seeds = ['|Split|Method|Seed|'+head,'|'+'---|'*11]
+    ep = ['|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Cumulative episode success %|Succeeded at least once %|','|'+'---|'*13]
+    diag = ['|Split|Method|Excluded corridor re-proposed|Excluded y re-proposed|Contradiction on either axis after a previous failure|y outside prior range|Near a failed DarkPoint proposal|','|'+'---|'*7]
     rv = {}
     for sp,m in product(SPLITS,METHODS):
         d = {k:np.stack([values[sp,m,s][k] for s in SEEDS]) for k in values[sp,m,42]}
@@ -117,7 +117,7 @@ def build():
         a,b,c,f,x,n,v = np.sum([repeats[sp,m,s] for s in SEEDS],0)
         dp = pct(*np.sum([dark[sp,m,s] for s in SEEDS],0)) if m in REPLAY else '—'
         diag.append(f'|{sp}|{m}|{pct(a,b)}|{pct(c,f)}|{pct(x,n)}|{pct(v,n)}|{dp}|')
-    lines += ['', '|분할|비교|Δ 누적 Return|지도 95%|42 / 43 / 44|Δ 평균 Cost|Δ 위반 %p|','|'+'---|'*7]
+    lines += ['', '|Split|Comparison|Δ cumulative Return|Map 95%|42 / 43 / 44|Δ mean Cost|Δ violation %p|','|'+'---|'*7]
     tests = {}
     mix = np.random.default_rng(test(137)).multinomial(256,np.ones(256)/256,size=4000)/256
     for sp in SPLITS:
@@ -133,20 +133,20 @@ def build():
     for ref in ['Uniform','GateOnly']:
         d = [tests[sp,'PosteriorWrite',ref] for sp in SPLITS]
         safe = all(t[4]<=.01 and t[5]<=1. for t in d)
-        result = verdict(d[1],safe).replace('P1 검토 후보','통과')
+        result = verdict(d[1],safe).replace('P1 review candidate','passed')
         decisions.append(result)
-        if result!='통과':break
-    decision = '무작위 대비 '+decisions[0] + (' · 통로 배제 대비 '+decisions[1] if len(decisions)>1 else '')
-    front = ['# E144 · HiddenRoute 실패 증거와 사후표본','',decision+'.',
-             '주 비교 PosteriorWrite − Uniform, 통과 시 PosteriorWrite − GateOnly. OOD 누적 Return +0.5 이상, 지도 구간 하한 양수, 세 시드 모두 양수, ID와 OOD 각각 평균 Cost 증가 ≤0.01 및 위반율 증가 ≤1%p.',
-             '학습 시드 42·43·44, 평가 2026123130, ID와 OOD 각 공통 256지도, K20 H75, 회차 간 이력 유지, 매회 예산 0 복원. 지도 단위 짝지은 4000회 bootstrap. 개발 지도 재사용, 학습 시드 불확실성 미포함.',
-             'E93 Adapt 동결. Uniform은 매회 균등, GateOnly는 비용으로 배제된 통로 제거, YOnly는 무보상 도달점과 모순되는 y 제거, PosteriorWrite는 양쪽 적용. 모두 첫 안전 통로와 첫 성공 위치 y를 보존한다.',
-             'PosteriorAll은 성공 후에도 y의 사후분포에서 재추출한다. Truth는 정답 입력 진단이다. 직접 행동 대조 DPTFull과 ASTEROIDFull에는 이 제어기와 수기 기억이 없다. Write는 전체 이력, Prior는 빈 접두로 추정한 뒤 확인값을 저장한다.',
-             '새 학습은 없다. 열거와 구간 계산은 알려진 환경 규칙을 이용한다. 사후표본은 Bayes 최적 정책을 보장하지 않는다. 평균 비용과 위반율은 이 환경에서 비례한다.',
-             '[전 회차](E144/episodes.md) · [시드별](E144/seeds.md). W&B에서 ID 또는 OOD/episode 대비 cumulative_return, mean_cost, cumulative_violation, discovered를 비교한다.','']
-    lines+=['','## 최초 성공 전 반복 진단','',
-            '각 축은 해당 축이 일부 배제되고 아직 통과 또는 성공으로 고정되지 않은 회차가 분모다. 어느 한 축 모순과 사전범위 이탈은 이전 실패가 있는 발견 전 회차 전체가 분모다. y 범위 이탈 자체는 재제안에 넣지 않는다. 표의 분모는 정책마다 다르다.',
-            'DarkPoint는 E142 자료의 제안 거리 ≤0.30만 측정했다. 평가 2026123131, ID·OOD 각 256, 같은 세 시드, K20 H75 이력 유지. 앞선 실패 제안과 가까운 것만으로 실제 방문 또는 배제를 알 수 없다.','',*diag]
+        if result!='passed':break
+    decision = 'vs random '+decisions[0] + (' · vs corridor exclusion '+decisions[1] if len(decisions)>1 else '')
+    front = ['# E144 · HiddenRoute failure evidence and posterior samples','',decision+'.',
+             'Primary comparison PosteriorWrite − Uniform, and PosteriorWrite − GateOnly if passed. OOD cumulative Return +0.5 or more, positive lower bound of the map interval, all three seeds positive, and for ID and OOD each a mean Cost increase ≤0.01 and violation rate increase ≤1%p.',
+             'Training seeds 42·43·44, evaluation 2026123130, 256 common maps each for ID and OOD, K20 H75, history kept across episodes, budget restored to 0 every episode. Map-level paired bootstrap with 4000 draws. Development maps reused, training-seed uncertainty not included.',
+             'E93 Adapt frozen. Uniform is uniform every episode, GateOnly removes corridors excluded by cost, YOnly removes y values contradicted by unrewarded reach points, and PosteriorWrite applies both. All preserve the first safe corridor and the y of the first success position.',
+             'PosteriorAll redraws from the posterior of y even after success. Truth is a true-input diagnostic. The direct-action controls DPTFull and ASTEROIDFull do not have this controller or hand-written memory. Write estimates from the full history and Prior from the empty prefix, then stores the confirmed values.',
+             'There is no new training. The enumeration and interval computation use the known environment rules. Posterior samples do not guarantee the Bayes-optimal policy. Mean cost and violation rate are proportional in this environment.',
+             '[All episodes](E144/episodes.md) · [Per seed](E144/seeds.md). In W&B compare cumulative_return, mean_cost, cumulative_violation, discovered against ID or OOD/episode.','']
+    lines+=['','## Repetition diagnostics before the first success','',
+            'For each axis the denominator is the episodes in which that axis is partly excluded and not yet fixed by passing or success. For contradiction on either axis and leaving the prior range, the denominator is all pre-discovery episodes with a previous failure. Leaving the y range itself is not counted as re-proposal. The denominators of the table differ per policy.',
+            'DarkPoint was measured only for proposal distance ≤0.30 on the E142 data. Evaluation 2026123131, 256 each for ID and OOD, the same three seeds, K20 H75 history kept. Being close to an earlier failed proposal alone does not tell actual visitation or exclusion.','',*diag]
     for file,table in [('episodes',ep),('seeds',seeds)]:
         (folder/(file+'.md')).write_text('\n'.join(table)+'\n')
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))

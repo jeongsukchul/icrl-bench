@@ -18,7 +18,7 @@ for spec in "$@"; do
       echo "group $arm $cfg starts on $g at $(date +%H:%M)"
       for s in 42 43 44; do
         [ -f results/$arm/$arm-$cfg-seed$s/final_model.pth ] && continue
-        ( tic=$(date +%s); "$work/orig/venv/bin/python" -u "$work/orig_latent2.py" --config configs/$cfg.yaml --seed $s --arm $arm > "$work/out/logs/orig5_${arm}_${cfg}_$s.log" 2>&1 || echo "FAILED $arm $cfg $s"
+        ( tic=$(date +%s); "$work/orig/venv/bin/python" -u "$here/orig_latent2.py" --config configs/$cfg.yaml --seed $s --arm $arm > "$work/out/logs/orig5_${arm}_${cfg}_$s.log" 2>&1 || echo "FAILED $arm $cfg $s"
           echo "done $arm $cfg $s in $(( $(date +%s) - tic )) s" ) &
       done; wait
     done; echo "worker $g done"' _ "$here" "$g" "${spec#*=}" > "$work/out/logs/orig5_gpu$g.log" 2>&1 < /dev/null &

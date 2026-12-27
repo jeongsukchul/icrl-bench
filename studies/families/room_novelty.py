@@ -120,10 +120,10 @@ def summarize(v,d,j):
     return q
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[]
-    pairs=['|난이도|분할|대조·지표|평균|95% 구간|42 / 43 / 44|','|---|---|---|---|---|---|']
-    summary=['|난이도|분할|방법|단일 제안 %|8회 포함 %|순열 평균 %|차이 %p|DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---|---|---|---|---|']
+    pairs=['|Difficulty|Split|Contrast·metric|Mean|95% interval|42 / 43 / 44|','|---|---|---|---|---|---|']
+    summary=['|Difficulty|Split|Method|Single proposal %|Included in 8 %|Permutation mean %|Difference %p|Versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---|---|---|---|---|']
     for d,case in TASK.items():
         stats[case]={}
         for j,sp in enumerate(SPLITS):
@@ -147,10 +147,10 @@ def finish(results):
                 md['config'].update(comparison_suite='room_novelty',comparison_variable='feasible_direction',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E367 · DarkRoom 무보상 이력과 미방문 방향 제안','',dec,'',rules,'',
-          'cover8은 8회 제안 포함 확률, perm8은 [휴리스틱] 방향 확률 순열 평균, gain은 둘의 차이다. one은 단일 제안 확률, eligible은 방향 구별이 가능한 질의 비율이다. 확률은 %, 차이는 %p다.','']
+    head=['# E367 · DarkRoom no-reward history and unvisited-direction proposals','',dec,'',rules,'',
+          'cover8 is the probability of inclusion within 8 proposals, perm8 the [heuristic] mean over permutations of direction probabilities, and gain their difference. one is the single-proposal probability, and eligible the share of queries where directions can be distinguished. Probabilities are in %, differences in %p.','']
     selected=[x for x in pairs if x.split('|')[3] in ('FM8/gain','FM8-Uniform/cover8','FM8-Point/cover8','FM8/eligible')]
-    lines=head+pairs[:2]+selected+['',*summary,'','[전체 대응 대조](E367/contrasts.md) · [통계](E367/statistics.json)']
+    lines=head+pairs[:2]+selected+['',*summary,'','[All paired contrasts](E367/contrasts.md) · [statistics](E367/statistics.json)']
     (D/'contrasts.md').write_text('\n'.join(head+pairs)+'\n')
     assert len(jobs)==36 and len(paths())==30
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -176,7 +176,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E367','E367')
-    log('E367 검산과 발행 완료')
+    log('E367 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

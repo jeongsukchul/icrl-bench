@@ -215,17 +215,17 @@ def summarize(by,sp):
 def verdict(stats):
     b=stats['OOD_ASTEROIDFull']
     cond={'H':.0025,'FMG':.0025,'FMR':.0005}
-    if b['H']['hi']<cond['H']:return '위험 정보 활용 폭 미달'
-    if any(b[k]['hi']<cond[k] for k in ('FMG','FMR')):return '이력별 위험 편차 확대 중단'
+    if b['H']['hi']<cond['H']:return 'hazard-information usage margin not met'
+    if any(b[k]['hi']<cond[k] for k in ('FMG','FMR')):return 'expansion of per-history hazard deviation stopped'
     if min(b['FMR1']['delta'],b['FMR2']['delta'])>0 and all(b[k]['delta']>=v and b[k]['lo']>0 for k,v in cond.items()) and all(
         min(*b[k]['seeds'],stats['ID_ASTEROIDFull'][k]['delta'],stats['OOD_DPTFull'][k]['delta'])>0 for k in ('FMG','FMR')):
-        return '동일 잡음 이력 효과 후보'
-    return '동일 잡음 이력 효과 보류'
+        return 'same-noise history effect candidate'
+    return 'same-noise history effect on hold'
 def label(m):
     if m in DON:return m
-    return m+' [혼합 · 휴리스틱 포함]'+(' [정답 참조]' if m in ('Truth','Wrong') else '')
+    return m+' [mixed · includes heuristic]'+(' [ground-truth reference]' if m in ('Truth','Wrong') else '')
 def publish_result(data,err):
-    desc=PLAN.read_text().split('## 동결 자료와 대조')[1].split('## 판정')[0]
+    desc=PLAN.read_text().split('## Frozen data and contrasts')[1].split('## Verdict')[0]
     stats={};rows={};jobs=[]
     for sp,d in itertools.product(SPLITS,DON):
         k=sp+'_'+d
@@ -233,13 +233,13 @@ def publish_result(data,err):
         stats[k]=summarize(by,sp)
         rows[k]=np.stack([by[m].mean(1) for m in NAMES],1)
     dec=verdict(stats)
-    lines=['# E290 · DarkPoint 위험 편차의 이력 효과와 표본 난수','',dec,'',
-           '오프라인 진단. 측정한 값은 20회차 전문가 행동과의 지도별 평균 제곱 오차다. 정책을 새로 주행하지 않았다. Fable 독립 검토 [미확인].',
-           '수집 행동 복원 최대 절댓값 오차 %.7f.'%err,desc,
-           'H는 Wrong−Truth, G는 Center−Own, R은 Pair−Own이다. 양수이면 각각 실제 위험과 자기 이력에 유리하다. Own과 Pair는 두 난수별 오차 평균이다. R1·R2는 개별 난수의 R이다. Dhistory와 Dnoise는 각각 이력만 바꾼 행동 간, 난수만 바꾼 행동 간 MSE다. 주대조는 OOD ASTEROIDFull의 H와 FM G·R이다. 구간은 고정 모델에서 128개 지도 쌍을 재표집한 95% 구간이다.',
-           '[모든 수집자·시드·대응 대조](E290/cells.md) · [원자료 해시](E290/check.json) · diagnostic의 분할/수집자/action_mse.',
-           '', '|수집 이력|대조|평균|95% 구간|42·43·44|','|---|---|---|---|---|']
-    long=lines[:8]+['','|이력|방법|평균 MSE|42·43·44|','|---|---|---|---|']
+    lines=['# E290 · DarkPoint history effect of hazard deviation and sample noise','',dec,'',
+           'Offline diagnostic. The measured value is the per-map mean squared error against the 20-episode expert actions. No policy was newly rolled out. Fable independent review [unverified].',
+           'Maximum absolute error of collection-action reconstruction %.7f.'%err,desc,
+           'H is Wrong−Truth, G is Center−Own, R is Pair−Own. Positive values favor the true hazard and the own history, respectively. Own and Pair are the mean error over the two noise draws. R1·R2 are R for the individual noise draws. Dhistory and Dnoise are the MSE between actions that differ only in history and only in noise, respectively. The primary contrasts are H of OOD ASTEROIDFull and FM G·R. Intervals are 95% intervals resampling the 128 map pairs with the models fixed.',
+           '[All collectors·seeds·paired contrasts](E290/cells.md) · [raw-data hashes](E290/check.json) · split/collector/action_mse under diagnostic.',
+           '', '|Collection history|Contrast|Mean|95% interval|42·43·44|','|---|---|---|---|---|']
+    long=lines[:8]+['','|History|Method|Mean MSE|42·43·44|','|---|---|---|---|']
     show=lambda v:' / '.join(f'{x:.7f}' for x in v)
     for k,v in rows.items():
         for m,col in zip(NAMES,v.T):long.append(f'|{k}|{label(m)}|{col.mean():.7f}|{show(col)}|')
@@ -250,7 +250,7 @@ def publish_result(data,err):
             line=f"|{k}|{name}|{c['delta']:+.7f}|[{c['lo']:+.7f}, {c['hi']:+.7f}]|{show(c['seeds'])}|"
             long.append(line)
             if '-' not in m:lines.append(line)
-    lines+=['','|방법|'+'|'.join(rows)+'|','|---|---|---|---|---|']
+    lines+=['','|Method|'+'|'.join(rows)+'|','|---|---|---|---|---|']
     for i,m in enumerate(NAMES):
         lines.append('|'+label(m)+'|'+'|'.join(f'{v[:,i].mean():.7f}' for v in rows.values())+'|')
         for j,s in enumerate(SEEDS):
@@ -284,7 +284,7 @@ def run():
             write(f,**r)
         with np.load(f) as r:loss[arg],err=check(r,a,*arg)
         maxerr=max(maxerr,err)
-        log(f'{s} {sp} {d} 검산, 수집 행동 최대 오차 {err:.7f}')
+        log(f'{s} {sp} {d} verified, maximum collection-action error {err:.7f}')
     assert len(set(map(bytes,np.concatenate(list(maps.values())))))==512
     assert set((ROOT/'raw').glob('E290-*.npz'))==set(dst(*j) for j in JOBS)
     guard(True)
@@ -295,7 +295,7 @@ def run():
     guard(True)
     from finalize import finalize
     finalize('E290','E290')
-    log('발행 완료')
+    log('publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

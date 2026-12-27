@@ -28,12 +28,12 @@ class Escape(TestCase):
         data={'Hard':{'ID':q.copy(),'OOD':q}}
         for k in ('Uniform','DPT','ASTEROID','Point','Gaussian8'):
             for sp in ['ID','OOD']:data['Hard'][sp]['FM8Escape-'+k+'Escape/score']=val
-        self.assertEqual(r.verdict(data).count('지지'),2)
+        self.assertEqual(r.verdict(data).count('supported'),2)
         q[r.PRIMARY+'/hit']=dict(val,mean=1.9)
-        self.assertIn('보류',r.verdict(data))
+        self.assertIn('on hold',r.verdict(data))
         q[r.PRIMARY+'/hit']=dict(val,hi=1.9)
-        self.assertIn('미진입',r.verdict(data))
-        self.assertIn('미달',r.verdict(data))
+        self.assertIn('not entered',r.verdict(data))
+        self.assertIn('below',r.verdict(data))
     def test_pilot(self):
         self.assertEqual(parse_pilot('test\nE380_PROOF='+'a'*64),'a'*64)
         with self.assertRaises(ValueError):parse_pilot('E357_PROOF='+'c'*64)
@@ -42,4 +42,4 @@ class Escape(TestCase):
         with TemporaryDirectory() as t,patch.object(r,'D',Path(t)),patch.object(r,'report') as rep,patch.object(r,'log'):
             r.finish(v)
             self.assertEqual(len(rep.call_args.args[-1]()),72)
-            self.assertIn('미달',rep.call_args.args[2])
+            self.assertIn('below',rep.call_args.args[2])

@@ -2,8 +2,8 @@
 from decoder_spec import *
 import json, numpy as np
 def check():
-    lines=['# Decoder 학습 항 검산','','표는 마지막 100 업데이트의 평균이다. 학습 분할에서 기록한 손실이며 평가 점수가 아니다. 절대 행동과 행동 차이는 같은 head에서 계산하므로 Act의 행동 차이와 Delta의 절대 행동도 참고로 적었다. 행동 차이는 0.5 × MSE다. Delta는 관측마다 공통으로 더해지는 항을 식별하지 못한다.','',
-           '|과제|시드|표현|위치|보상|비용|절대 행동|행동 차이|좌표|KL|','|'+'---|'*10]
+    lines=['# Decoder training term check','','The table is the mean over the last 100 updates. These are losses recorded on the training split, not evaluation scores. Absolute action and action difference are computed from the same head, so the action difference of Act and the absolute action of Delta are also listed for reference. The action difference is 0.5 × MSE. Delta cannot identify a term added in common to every observation.','',
+           '|Task|Seed|Representation|Position|Reward|Cost|Absolute action|Action difference|Coordinate|KL|','|'+'---|'*10]
     for e,s,v in itertools.product(TASK,SEEDS,CODECS):
         f=file(e,s,v,'Codec')
         d=json.loads(f.with_suffix('.json').read_text())

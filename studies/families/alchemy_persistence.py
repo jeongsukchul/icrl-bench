@@ -162,27 +162,27 @@ def aggregate(rows):
 def decide(t):
     def call(prefix):
         o=t['OOD'][prefix+'_gain']
-        if t['OOD'][prefix+'_switch']['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][prefix+'_gain']['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD'][prefix+'_switch']['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][prefix+'_gain']['mean'])>0:return 'supported'
+        return 'on hold'
     first=call('step')
-    second=call('pair') if first=='지지' else '검정 미진입'
-    return '동일 규칙 유지의 독립 전이 대비 가치 '+first+' · 두 번 유지 대비 추가 가치 '+second
+    second=call('pair') if first=='supported' else 'test not entered'
+    return 'value of keeping the same rule versus independent transitions '+first+' · additional value versus keeping twice '+second
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E372 · Alchemy 전이 규칙의 시간적 일관성 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 4,096개 대응 재표집 1만 회. [전체 추출](E372/cells.md). 방법별 제한 점수, step은 JointStep−Step, pair는 JointPair−Pair다. gain은 실제 차이, pred는 사전 예측 차이, switch는 교체 비율, loss는 점수 하락 비율, versions는 남은 가설 수, sequences는 후보 순서 수다.','',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E372 · Temporal consistency of Alchemy transition rules · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 4,096 per split. [All draws](E372/cells.md). Restricted scores per method; step is JointStep−Step, pair is JointPair−Pair. gain is the actual difference, pred is the difference predicted beforehand, switch is the replacement rate, loss is the fraction with a score drop, versions is the number of remaining hypotheses, sequences is the number of candidate sequences.','',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E372 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+    cells=['# E372 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -209,7 +209,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E372-*.npz'))==set(dst(*j) for j in JOBS)
@@ -218,11 +218,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E372','E372')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

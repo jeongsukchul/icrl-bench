@@ -162,21 +162,21 @@ def estimates(loss):
 
 def verdict(stats):
     b=stats['bounds']
-    if stats['n']<100:return '구분 보류'
-    if stats['mean'][1]>=.02 and min(v[0] for v in b[1:])>0:return '훈련 이력에서도 갱신 격차 관측'
-    if b[1][1]<.02:return '훈련 이력의 큰 상대 격차 주장 중단'
-    return '구분 보류'
+    if stats['n']<100:return 'distinction on hold'
+    if stats['mean'][1]>=.02 and min(v[0] for v in b[1:])>0:return 'update gap also observed in training history'
+    if b[1][1]<.02:return 'claim of a large relative gap in training history stopped'
+    return 'distinction on hold'
 
 def finish(loss,exp,paths):
     stats=estimates(loss)
     decision=verdict(stats)
     diff={k:exp[2][-1][k]-np.mean([a[-1][k] for a in exp[:2]]) for k in ('any','single')}
     flag=min(diff.values())<=-.05
-    expl='큰 노출 부족 후보' if flag else '5%p 이상 노출 부족 기준 미충족'
-    lines=['# E278 · DarkPoint 훈련 이력에서 첫 성공 직후의 추정 차이','',f'**{decision}**','',
-      '오프라인 진단. [표집 복원](E278/sampling.md) · [검산](E278/check.json) · [설계](E278/registered.md)','',
-      '훈련 648개 지도 중 첫 성공 뒤 유효 질의가 있는 580개. [정답 참조] 실제 목표 xy/1.5와 표본 중심의 제곱거리/2. 작을수록 정확하다.','',
-      '|방법|시드|직전|직후|직후−직전|','|---|---|---|---|---|']
+    expl='large under-exposure candidate' if flag else '5%p-or-more under-exposure criterion not satisfied'
+    lines=['# E278 · DarkPoint estimate difference just after the first success in training history','',f'**{decision}**','',
+      'Offline diagnostic. [Sampling restoration](E278/sampling.md) · [Verification](E278/check.json) · [Design](E278/registered.md)','',
+      'Of the 648 training maps, the 580 with a valid query after the first success. [ground-truth reference] Squared distance/2 between actual goal xy/1.5 and the sample center. Smaller is more accurate.','',
+      '|Method|Seed|Just before|Just after|After−before|','|---|---|---|---|---|']
     entries=[]
     for i,s in enumerate(SEEDS):
         for k,m in enumerate(METHODS):
@@ -187,14 +187,14 @@ def finish(loss,exp,paths):
                 eval_seed=ES,train_tasks=648,eligible=580)
             cfg['config'].update(comparison_suite='training_hit',comparison_variable='estimator_seed',training_budget='frozen E123, no updates')
             entries.append((cfg,rows))
-    lines+=['','|대조|평균|지도 95% 구간|','|---|---|---|']
-    for name,x,(l,h) in zip(('M 직전','M 직후','ΔM','F 직후'),stats['mean'],stats['bounds']):
+    lines+=['','|Contrast|Mean|Map 95% interval|','|---|---|---|']
+    for name,x,(l,h) in zip(('M just before','M just after','ΔM','F just after'),stats['mean'],stats['bounds']):
         lines.append(f'|{name}|{x:+.6f}|[{l:+.6f}, {h:+.6f}]|')
-    desc=(f"표집 복원의 보조 판정은 {expl}이다. 44 − (42·43 평균) 기준 성공 1회 이상 비율 차이 {diff['any']*100:+.3f}%p, "
-          f"정확히 1회 {diff['single']*100:+.3f}%p. 당시 배치 로그와 일치 여부 [미확인].")
-    lines+=['',desc,'',PLAN.read_text().split('## 자료와 실행')[1].split('## 발행')[0]]
-    table=['# E278 · 훈련 질의 표집 복원','',desc,'','각 셀은 질의 수 / 서로 다른 지도 수. 마지막 열은 첫 성공 전이가 질의의 직전 전이인 경우다. 정확히 한 번 성공한 이력에 포함된다. 같은 시드 FM·Gaussian은 같은 질의를 뽑는다.','',
-           '|시드|갱신|질의|성공 0|성공 1|성공 2 이상|첫 성공 직후|','|---|---|---|---|---|---|---|']
+    desc=(f"The auxiliary verdict of the sampling restoration is {expl}. Relative to 44 − (mean of 42·43), difference in the share with at least 1 success {diff['any']*100:+.3f}%p, "
+          f"exactly 1 {diff['single']*100:+.3f}%p. Match with the batch logs of the time [unverified].")
+    lines+=['',desc,'',PLAN.read_text().split('## Data and execution')[1].split('## Publication')[0]]
+    table=['# E278 · Training query sampling restoration','',desc,'','Each cell is query count / number of distinct maps. The last column is the case where the first-success transition is the transition just before the query. It is included in histories with exactly one success. FM and Gaussian with the same seed draw the same queries.','',
+           '|Seed|Update|Queries|0 successes|1 success|2+ successes|Just after first success|','|---|---|---|---|---|---|---|']
     for s,blocks in zip(SEEDS,exp):
         for row in blocks:
             cells=[str(row[k])+' / '+str(row[k+'_maps']) for k in ('none','one','many','first')]
@@ -227,7 +227,7 @@ def pipeline():
             loss.append(validate(path,info))
             exp.append(exposure(info))
             paths.append(path)
-            log(f's{s} {len(paths)}/3 표본과 질의 검산')
+            log(f's{s} {len(paths)}/3 samples and queries verified')
         guard(True)
         if (D/'check.json').exists():
             assert read(D/'check.json')['sha256']=={p.name:digest(p) for p in paths}
@@ -238,7 +238,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E278','E278')
-        log('발행 완료')
+        log('publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

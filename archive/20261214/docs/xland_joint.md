@@ -1,21 +1,21 @@
-# XLand · Causal Transformer와 정책의 공동 학습
+# XLand · Joint training of the Causal Transformer and the policy
 
-## 비교
+## Comparison
 
-| 모델 | 정책 입력 코드 | 보조 학습 |
+| Model | Policy input code | Auxiliary training |
 |---|---|---|
-| direct | tanh(h) | 없음 |
+| direct | tanh(h) | none |
 | direct_ip | tanh(h) | IP |
-| det | tanh(점 추정) | MSE + IP |
-| gaussian | tanh(대각 Gaussian 표본) | NLL + IP |
-| gmm | tanh(대각 Gaussian 4성분 혼합 표본) | NLL + IP |
-| fm | tanh(Euler 32회 출력) | 조건부 속도 회귀 + IP |
+| det | tanh(point estimate) | MSE + IP |
+| gaussian | tanh(diagonal Gaussian sample) | NLL + IP |
+| gmm | tanh(sample from a 4-component diagonal Gaussian mixture) | NLL + IP |
+| fm | tanh(output of 32 Euler steps) | conditional velocity regression + IP |
 
-공통 입력은 현재 5×5 시야, 공개 목표 물체와 일치하는 칸의 표시, 64차원 코드다. 직접 모델은 Transformer 출력에 별도 분포 모듈을 두지 않는다. latent 모델은 전용 head가 학습한다. 모든 모델의 Transformer와 actor, V는 같은 시드에서 동일하게 초기화하고 새로 학습한다. 기존 z64 Teacher의 인코더는 정답 코드 생성에만 사용한다. 평가에는 Teacher가 필요 없다. 과거 z64 Teacher와 Goal-only는 관측 처리와 학습 설정이 달라 참고치로만 본다.
+The common inputs are the current 5×5 view, a marker for cells matching the public goal object, and a 64-dimensional code. The direct model has no separate distribution module on the Transformer output. In the latent models a dedicated head is trained. The Transformer, actor and V of every model are initialized identically from the same seed and trained anew. The encoder of the existing z64 Teacher is used only to generate the answer codes. Evaluation does not need the Teacher. The past z64 Teacher and Goal-only differ in observation processing and training settings and are taken only as reference values.
 
-[이전 실험](xland_posterior.md)과 동일한 81스텝 단위 요약, 에피소드당 최대 3개 토큰, K=20, H=243이다. 훈련 시 에피소드가 끝나면 남은 구간을 건너뛰고 다음 에피소드를 시작한다. 직전 요약과 과거 유효 토큰은 유지하고 20회 후 과제를 바꾼다. 평가에서는 같은 모델로 각 에피소드 시작 시 이력을 초기화한 조건도 실행한다.
+As in the [previous experiment](xland_posterior.md), 81-step summaries, up to 3 tokens per episode, K=20, H=243. In training, when an episode ends the remaining segments are skipped and the next episode starts. The previous summary and past valid tokens are kept, and the task changes after 20 episodes. In evaluation, the same model is also run in a condition where the history is reset at the start of each episode.
 
-## 학습
+## Training
 
 $$
 h_i=F_\psi(x_{\le i}),\quad
@@ -28,31 +28,31 @@ L=L_{PPO}+0.1L_{posterior}+0.1L_{IP},\qquad
 L_{PPO}=L_{clip}+0.5L_V-0.01 H(\pi).
 $$
 
-활성화한 항만 합산한다. IP는 구간 코드, 현재 정면의 물체 종류와 색, 실행 행동을 받아 보상 발생 여부와 다음 관측의 정면 칸 변화 여부를 두 개의 BCE로 학습한다. 칸 변화는 이동과 회전에도 발생할 수 있다.
+Only the enabled terms are summed. IP takes the segment code, the type and color of the object currently in front, and the executed action, and learns with two BCEs whether a reward occurs and whether the front cell of the next observation changes. A cell change can also occur from moving and turning.
 
-각 구간의 표본을 최대 81스텝 유지한다. PPO 재계산 시 정해진 기본 잡음과 관측 기록에서 새 파라미터로 코드를 다시 구한다. 잡음 조건부 행동 확률비를 쓰며 FM의 32회 전체 적분을 미분한다. GMM은 수집 당시의 성분을 고정하고 첫 행동의 확률비에 해당 성분의 선택확률비를 한 번 곱한다. V 타깃과 advantage는 수집 시 고정한다.
+The sample of each segment is held for up to 81 steps. When PPO recomputes, the code is obtained again with the new parameters from the fixed base noise and the observation record. The noise-conditioned action probability ratio is used, and the full 32-step FM integration is differentiated. GMM fixes the component from collection time and multiplies the probability ratio of the first action once by the selection probability ratio of that component. V targets and advantages are fixed at collection.
 
-환경 512개, 한 번에 81스텝 이하, PPO 4 epochs, 미니배치 64개 구간, Adam 0.0003, clip 0.2, gradient norm 0.5, γ=0.99, GAE λ=0.95. 구간 끝에서 같은 과제가 이어지면 reset 뒤에도 V를 bootstrap한다. GAE trace는 구간 경계에서 끊는다. 20번째 에피소드 종료에서만 bootstrap을 0으로 둔다. 실제 유효 전이가 3천만을 넘은 첫 5회 수집 블록에서 중단하므로 모델별 실제 전이와 업데이트 횟수가 소폭 다르다. 최종 모델을 쓴다. 과거 Teacher의 학습 비용은 별도다.
+512 environments, at most 81 steps at a time, 4 PPO epochs, minibatches of 64 segments, Adam 0.0003, clip 0.2, gradient norm 0.5, γ=0.99, GAE λ=0.95. If the same task continues at the end of a segment, V is bootstrapped even after a reset. The GAE trace is cut at segment boundaries. The bootstrap is set to 0 only at the end of the 20th episode. Training stops at the first 5-collection block where actual valid transitions exceed 30M, so the actual transitions and update counts differ slightly between models. The final model is used. The training cost of the past Teacher is separate.
 
-## 결과 파일
+## Result files
 
-학습 시드 42·43·44, 평가 시드 2026121306, 코드 표본 시드 2026121308, ID·OOD 각각 256개 과제. 제약이 없어 비용과 예산 위반율은 NA다. 95% 구간은 학습 시드 평균을 취한 뒤 과제별 쌍을 10,000회 복원추출한다.
+Training seeds 42·43·44, evaluation seed 2026121306, code sample seed 2026121308, 256 tasks each for ID·OOD. There is no constraint, so cost and budget violation rate are NA. The 95% intervals take the mean over training seeds and then resample per-task pairs with replacement 10,000 times.
 
-[시드별 집계](../runs/xland_joint/summary.csv) · [회차별 곡선](../runs/xland_joint/curves.csv) · [원자료](../runs/xland_joint/trials.csv) · [쌍별 비교](../runs/xland_joint/paired.csv)
+[Per-seed summary](../runs/xland_joint/summary.csv) · [per-episode curves](../runs/xland_joint/curves.csv) · [raw data](../runs/xland_joint/trials.csv) · [pairwise comparison](../runs/xland_joint/paired.csv)
 
-## 실행
+## Running
 
-기존 XLand 분할, z64 인코더와 평가 키가 필요하다. 로컬 유휴 V100을 확인하고 작업을 배정한다.
+The existing XLand split, the z64 encoder and the evaluation key are required. Check for an idle local V100 and assign the job.
 
 ```bash
 python tools/queue_xland_joint.py --gpus 2 7 5 6
 ```
 
-## 3시드 결과
+## 3-seed results
 
-[비교 그래프](../runs/xland_joint/curves.html) · [목표 물체 유무별 집계](../runs/xland_joint/by_goal.csv) · [모델별 학습량](../runs/xland_joint/compute.csv)
+[Comparison plot](../runs/xland_joint/curves.html) · [summary by presence of the goal object](../runs/xland_joint/by_goal.csv) · [amount of training per model](../runs/xland_joint/compute.csv)
 
-|분할|모델|Return|성공률|20회 누적 Return|첫 5회 평균|마지막 5회 평균|Cost|위반율|
+|Split|Model|Return|Success rate|Cumulative Return over 20 episodes|Mean of first 5 episodes|Mean of last 5 episodes|Cost|Violation rate|
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 |ID|direct|0.5233|63.23%|10.465|0.5014|0.5309|—|—|
 |ID|fm|0.4914|60.01%|9.828|0.4842|0.4899|—|—|
@@ -79,5 +79,5 @@ python tools/queue_xland_joint.py --gpus 2 7 5 6
 |OOD|gmm_reset|0.2557|37.86%|5.114|0.2551|0.2568|—|—|
 |OOD|direct_ip_reset|0.2995|41.57%|5.989|0.2935|0.3030|—|—|
 
-FM과 직접 모델의 성공률 차이는 ID −3.22%p, OOD −3.14%p였다. ID 목표 물체가 이미 있는 84개 과제에서 차이는 −0.44%p, 만들어야 하는 172개 과제에서는 −4.58%p였다. OOD에서는 FM 기록을 유지하면 초기화 대비 성공률이 2.33%p 낮아졌다. 기존 DarkPoint SCARED는 매 스텝 갱신한 policy history와 8스텝마다 갱신한 코드를 결합한다. XLand의 정책은 history와 생성 코드를 독립적으로 받지 않는다. 둘을 함께 받는 대조군을 아직 평가하지 않아 원인은 미확정이다.
+The success-rate difference between FM and the direct model was −3.22%p in ID and −3.14%p in OOD. In ID, the difference was −0.44%p on the 84 tasks where the goal object already exists and −4.58%p on the 172 tasks where it must be made. In OOD, keeping the FM history lowered the success rate by 2.33%p compared with reset. The existing DarkPoint SCARED combines a policy history updated every step with a code refreshed every 8 steps. The XLand policy does not receive history and the generated code independently. A control that receives both has not been evaluated yet, so the cause is undetermined.
 

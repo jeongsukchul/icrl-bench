@@ -5,10 +5,10 @@ def decide(stats):
     def signed(k,sign):
         t=stats[k]
         return min([t['lo'] if sign==1 else -t['hi'],*(sign*v for v in t['by'])])>0
-    if min(stats[k]['lo'] for k in ('native','action'))<=0:return '보류 · 행동 변화 방향 재현 기준 미충족'
-    if signed('query_minus_history',1) and min(stats[t]['avg'] for t in ('Q1','Q2'))>0:return '질의 위치 우선'
-    if signed('query_minus_history',-1) and min(stats[t]['avg'] for t in ('H1','H2'))>0:return '첫 이력 우선'
-    return '보류 · 질의와 첫 이력 기여 구별 불확실'
+    if min(stats[k]['lo'] for k in ('native','action'))<=0:return 'on hold · threshold for reproducing the direction of action change not met'
+    if signed('query_minus_history',1) and min(stats[t]['avg'] for t in ('Q1','Q2'))>0:return 'query position first'
+    if signed('query_minus_history',-1) and min(stats[t]['avg'] for t in ('H1','H2'))>0:return 'first history first'
+    return 'on hold · distinction between query and first-history contributions uncertain'
 
 def publish():
     verify()
@@ -17,13 +17,13 @@ def publish():
     for t in ES:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
     paired=~(banks['ID']['hit'][:,6]|banks['OOD']['hit'][:,6])
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함], Truth [정답 참조]. 첫 글자가 이력, 마지막이 현재 위치다. ID와 OOD는 두 시도 동일 위치 조건이다.'
-    curves=['# E312 · 전 회차',desc,rules,'시도 지표는 시도자만, 누적은 전체 세계 기준이다.','',
-            '|조건|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|',
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic], Truth [ground-truth reference]. The first letter is the history and the last the current position. ID and OOD are the conditions with the same position in both attempts.'
+    curves=['# E312 · All episodes',desc,rules,'Attempt metrics cover only those attempting; cumulative values are relative to all worlds.','',
+            '|Condition|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|',
             '|---|---|---|---|---|---|---|---|---|---|---|']
-    table=['|조건|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E312 · 대응 차이',rules,desc,'','|조건|대조|단위|평균|95% 구간|52 / 53 / 54|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Condition|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E312 · Paired differences',rules,desc,'','|Condition|Contrast|Unit|Mean|95% interval|52 / 53 / 54|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     methods={}; jobs=[]
     with np.load(src.D/'train.npz') as l:ref=l['y'][:,6];lab=label(l['z'])
     for m in METHODS:
@@ -93,7 +93,7 @@ def publish():
             for j,metric in enumerate(('success_pp','return')):
                 diff=add(t+'/'+m+'-'+n+'/'+metric,methods[m][:,i,:,j]-methods[n][:,i,:,j])
                 pairs.append(f'|{t}|{m}−{n}|{metric}|{diff}|—|—|')
-    diagnostic=['|격차 변화 %p|평균|95% 구간|52 / 53 / 54|','|---|---|---|---|']
+    diagnostic=['|Gap change %p|Mean|95% interval|52 / 53 / 54|','|---|---|---|---|']
     for m,v in [('main',methods['FMMode']-methods['DPT']),*methods.items()]:
         a,b,c,d=np.moveaxis(v[:,:,:,2],1,0)
         q=(b-a+d-c)/2
@@ -105,9 +105,9 @@ def publish():
             if m=='main':diagnostic.append(f'|{k}|{row}|')
     assert entries['Truth/query']['avg']==entries['Truth/history']['avg']==entries['Nearest/query']['avg']==0
     verdict=decide(entries)
-    lines=['# E312 · Push Bar 첫 이력과 현재 위치','',verdict,'',desc,'',rules,
-          '주대조는 FMMode−DPT의 질의 기여에서 첫 이력 기여를 뺀 값이다. [정답 참조] [휴리스틱] 양쪽 첫 실패 '+str(paired.sum())+'건에서 선택 칸을 두 환경 동률로 채점하고 나머지는 0으로 포함했다. [휴리스틱] 교체 순서 동률 평균. native는 실제 OOD−ID 격차 변화, action은 동률 채점 격차 변화다. 고정 시드 3개, 128쌍 대응 재표집 1만 회.',
-          '[전 회차](E312/episodes.md) · [대응 차이](E312/contrasts.md)','',*diagnostic,'',*table,'']
+    lines=['# E312 · Push Bar first history and current position','',verdict,'',desc,'',rules,
+          'The primary contrast is the query contribution minus the first-history contribution for FMMode−DPT. [ground-truth reference] [heuristic] On the cases where both sides failed first, '+str(paired.sum())+' in total, the selected cell was scored with ties across the two environments and the rest were included as 0. [heuristic] Tie-averaged over swap order. native is the actual OOD−ID gap change, action is the tie-scored gap change. 3 fixed seeds, 10,000 paired resamples of 128 pairs.',
+          '[All episodes](E312/episodes.md) · [Paired differences](E312/contrasts.md)','',*diagnostic,'',*table,'']
     for t in COND:
         for m in ('DPT','ASTEROID','Point','GaussianMode'):
             r=entries[t+'/FMMode-'+m+'/success_pp']

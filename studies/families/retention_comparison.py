@@ -12,12 +12,12 @@ from results import curves, LINK
 HEADS=('Point','Gaussian','GMM4','FM')
 DIRECT=('DPTFull','ASTEROIDFull')
 NAMES=('HiddenRoute','DarkPoint','Alchemy','Darkroom10','XLand','Reacher3')
-RULES=('첫 성공의 목표 y를 보존하고 통로는 계속 추정한다.',
-       '첫 성공 위치 xy를 보존하고 위험 위치는 계속 추정한다.',
-       '처음 15점을 받아 확인한 규칙 한 행을 보존한다. OOD는 순서 변경이며 같은 규칙의 32개 제시 순서를 한 묶음으로 재표집한다.',
-       '첫 보상 위치 xy를 보존한다. 동일한 미학습 목표 20개에서 OOD는 시작점을 바꾼다.',
-       '직전 성공의 실행 코드를 다음 회차에서 재사용한다. 연속 성공하면 연장하고 실패하면 다시 추정한다.',
-       '첫 하위 목표에 도달한 손끝 위치만 보존한다. 전체 성공은 세 목표 모두 도달한 경우여서 첫 전체 성공 전에도 개입할 수 있다.')
+RULES=('The goal y of the first success is preserved and the corridor keeps being estimated.',
+       'The xy location of the first success is preserved and the hazard locations keep being estimated.',
+       'One rule row confirmed by first receiving 15 points is preserved. OOD is an order change, and the 32 presentation orders of the same rule are resampled as one bundle.',
+       'The xy location of the first reward is preserved. On the same 20 untrained goals, OOD changes the start point.',
+       'The executed code of the previous success is reused in the next episode. It is extended on consecutive success and re-estimated on failure.',
+       'Only the fingertip position that reached the first subgoal is preserved. Overall success means reaching all three goals, so the intervention can also apply before the first overall success.')
 PATH=REPO/'research/evidence/20261220_retention'
 def table(headers):
     return ['',f'|{headers}|','|'+'---|'*(headers.count('|')+1)]
@@ -34,14 +34,14 @@ def after(d):
 
 def main():
     PATH.mkdir(exist_ok=True,parents=True)
-    lines=['# 첫 성공 정보 유지의 효과 · E130–E135 사후 분석','',datetime.now(ZoneInfo('Asia/Seoul')).strftime('%F %H:%M KST'),
-           '기존 동결 제어기와 같은 추정기에서 Base는 매 회차 공개 이력으로 재추정하고 First는 확인한 정보를 재사용한다. 두 조건 모두 회차 간 공개 이력을 유지한다. 이 분석은 별도 학습 없이 진행했으며 각 실험의 원래 판정을 변경하지 않는다.',
-           'Δ는 First−Base, ΔΔ는 FM의 Δ에서 해당 추정기의 Δ를 뺀 값이다. 과제별로 같은 평가 세계와 학습 시드를 짝지었다. 95% 구간은 학습 시드 평균 후 평가 과제를 4,000회 재표집한 백분위 구간이다. 훈련 시드 불확실성을 포함하지 않으며 다중 비교 보정도 적용하지 않았다. 구간이 0을 포함해도 동등성의 증거는 아니다.',
-           'R은 누적 Return, C는 회차 평균 Cost, V는 회차별 예산 초과율(%)이다. 매회 예산은 독립적으로 적용한다. 안전 지표가 정의되지 않은 과제에는 —를 표시했다. DPT와 ASTEROID는 별도 행동 정책이며 성공 정보 개입의 대조는 같은 추정기 내부에서만 한다.',
-           f'[그림](retention.pdf) · [전 회차](episodes.md) · [시드별](seeds.md) · [로컬 W&B]({LINK})에서 config.experiment_id로 선택하고 config.method로 그룹화한다.']
-    ep=['# 전 회차 적응 곡선','성공률과 위반율은 % 단위다. 누적 위반율은 현재까지 완료한 회차 중 예산을 초과한 비율이다.']
-    seedrows=['# 학습 시드별 결과']
-    overview={sp:table('환경|Point|Gaussian|GMM4|FM') for sp in SPLITS}
+    lines=['# Effect of retaining first-success information · E130–E135 post-hoc analysis','',datetime.now(ZoneInfo('Asia/Seoul')).strftime('%F %H:%M KST'),
+           'With the existing frozen controllers and the same estimators, Base re-estimates from the public history every episode and First reuses the confirmed information. Both conditions keep the public history across episodes. This analysis was done without separate training and does not change the original verdict of each experiment.',
+           'Δ is First−Base, and ΔΔ is the Δ of FM minus the Δ of the given estimator. The same evaluation worlds and training seeds were paired per task. The 95% intervals are percentile intervals from 4,000 resamples of evaluation tasks after averaging over training seeds. They do not include training-seed uncertainty, and no multiple-comparison correction was applied. An interval that contains 0 is not evidence of equivalence.',
+           'R is the cumulative Return, C the per-episode mean Cost, and V the per-episode budget-exceedance rate (%). The budget is applied independently every episode. Tasks without defined safety metrics are marked with —. DPT and ASTEROID are separate action policies, and the contrast of the success-information intervention is made only within the same estimator.',
+           f'[Figure](retention.pdf) · [all episodes](episodes.md) · [per seed](seeds.md) · In [Local W&B]({LINK}), select by config.experiment_id and group by config.method.']
+    ep=['# Adaptation curves over all episodes','Success rate and violation rate are in %. The cumulative violation rate is the share of episodes completed so far that exceeded the budget.']
+    seedrows=['# Results per training seed']
+    overview={sp:table('Environment|Point|Gaussian|GMM4|FM') for sp in SPLITS}
     for i,name in enumerate(NAMES,130):
         fn=raw if i<=131 else result
         reader=safe_measure if i<=131 else measure
@@ -57,17 +57,17 @@ def main():
             data[s,m]=d
         k,n,es=cfg['K'],cfg['trials_per_split'],cfg['eval_seed']
         ready=out(i).with_suffix('.md').exists()
-        title=f'## E{i} {name} · '+('완료 보고서 기반' if ready else '잠정')
-        info=f"학습 {seeds}, 평가 {es}, ID·OOD 각 {n}개, K={k} H={cfg['H']}, 회차 간 이력 유지. {RULES[i-130]}"
-        if len(heads)<4:info+=' 공통 시드 미완료로 제외한 추정기 '+', '.join(h for h in HEADS if h not in heads)
+        title=f'## E{i} {name} · '+('based on complete reports' if ready else 'provisional')
+        info=f"Training {seeds}, evaluation {es}, ID·OOD {n} each, K={k} H={cfg['H']}, history kept across episodes. {RULES[i-130]}"
+        if len(heads)<4:info+=' Estimators excluded because the shared seeds are incomplete: '+', '.join(h for h in HEADS if h not in heads)
         for doc in (lines,ep,seedrows):doc+=['',title,info]
         for sp in SPLITS:
             for doc in (lines,ep,seedrows):doc+=['','### '+sp]
             pooled={m:{a:np.stack([data[s,m][sp][a] for s in seeds]) for a in data[seeds[0],m][sp]} for m in methods}
             fields=('R','cost','violation')
-            lines+=table('방법|R / C / V|평균 성공 %|발견 %|발견 후 성공 %|DPT 대비 ΔR / C / V|ASTEROID 대비 ΔR / C / V')
-            ep+=table('방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|누적 성공 회차 %|발견 %')
-            seedrows+=table('시드|방법|R / C / V|평균 성공 %|발견 %|동일 추정기 Base 대비 ΔR / C / V')
+            lines+=table('Method|R / C / V|Mean success %|Discovery %|Success after discovery %|ΔR / C / V versus DPT|ΔR / C / V versus ASTEROID')
+            ep+=table('Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Cumulative successful episodes %|Discovery %')
+            seedrows+=table('Seed|Method|R / C / V|Mean success %|Discovery %|ΔR / C / V versus Base of the same estimator')
             for m,d in pooled.items():
                 def contrast(a,b):
                     x,y=summary(a),summary(b)
@@ -90,7 +90,7 @@ def main():
                 lo,hi=np.quantile(w@y,[.025,.975])
                 return f'[{lo:+.4f}, {hi:+.4f}]'
             delta={}
-            lines+=table('추정기|ΔR / C / V|ΔR 95%|시드별 ΔR|ΔΔR|ΔΔR 95%|시드별 ΔΔR|첫 성공 이후 회차당 ΔR')
+            lines+=table('Estimator|ΔR / C / V|ΔR 95%|Per-seed ΔR|ΔΔR|ΔΔR 95%|Per-seed ΔΔR|ΔR per episode after the first success')
             for h in heads:
                 b,f=pooled['Base'+h],pooled['First'+h]
                 if i!=135:
@@ -98,7 +98,7 @@ def main():
                     for key in ('return','success','length','cost'):
                         if key in b:np.testing.assert_array_equal(b[key][before],f[key][before])
                 delta[h]=(f['return']-b['return']).sum(-1)
-            overview[sp].append(row(name,*(contrast(pooled['First'+h],pooled['Base'+h]) if h in heads else '미완료' for h in HEADS)))
+            overview[sp].append(row(name,*(contrast(pooled['First'+h],pooled['Base'+h]) if h in heads else 'incomplete' for h in HEADS)))
             for h in heads:
                 b,f=pooled['Base'+h],pooled['First'+h]
                 x=delta[h]; z=delta['FM']-x
@@ -109,15 +109,15 @@ def main():
                 print(i,sp,l)
             if i!=135 and len(heads)==4:
                 shared=np.logical_and.reduce([pooled['Base'+h]['post_opportunities'] for h in heads])
-                lines+=['','사후 진단으로 네 추정기가 같은 시드와 같은 과제에서 모두 한 번 이상 성공한 뒤의 공통 회차만 골랐다. 표본 선택이 달라져 전체 성능의 인과 추정치로 해석할 수 없다.']
-                lines+=table('추정기|전체 첫 성공 후 회차 수|공통 회차 수|공통 Base 회차 R / C / V|공통 First 회차 R / C / V|공통 회차 ΔR')
+                lines+=['','As a post-hoc diagnostic, only the shared episodes after all four estimators had succeeded at least once on the same seed and the same task were selected. Since the sample selection changes, this cannot be interpreted as a causal estimate of overall performance.']
+                lines+=table('Estimator|Episodes after first success, all|Shared episodes|Shared Base episodes R / C / V|Shared First episodes R / C / V|Shared episodes ΔR')
                 for head in heads:
                     b,f=pooled['Base'+head],pooled['First'+head]
                     def mean_row(d):
                         return cell({a:v[shared] for a,v in d.items()},('return','cost','violation')) if shared.any() else '—'
                     gain=signed((f['return']-b['return'])[shared].mean()) if shared.any() else '—'
                     lines.append(row(head,b['post_opportunities'].sum(),shared.sum(),mean_row(b),mean_row(f),gain))
-    intro=['','## 성공 정보 유지에 따른 변화','각 칸은 누적 Return 변화 / 회차 평균 Cost 변화 / 회차 위반율 변화(%p)이다. 독립적인 효과가 아니라 현재 추정기와 제어기를 결합한 상태에서의 차이다.']
+    intro=['','## Changes from retaining success information','Each cell is the change in cumulative Return / change in per-episode mean Cost / change in episode violation rate (%p). These are not independent effects but differences with the current estimator and controller combined.']
     for sp in ('OOD','ID'):
         intro+=['','### '+sp]+overview[sp]
     first=next(j for j,t in enumerate(lines) if t.startswith('## E130 '))

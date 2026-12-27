@@ -6,7 +6,7 @@ PLAN=REPO/'research/protocols/20261222_code_access.md'
 FROM={254:(247,191),255:(243,209)}
 NEW=('Truth','Wrong')
 REF=('FM','DPT','ASTEROID')
-RULE='[정답 참조] Truth는 전 시점에 정답 코드. Wrong [혼합 · 휴리스틱 포함] [휴리스틱] 평가 때 분할 내 다음 세계 코드를 순환 대입. XLand 공개 목표도 달라질 수 있다. 둘 모두 배포 불가.'
+RULE='[ground-truth reference] Truth is the correct code at all times. Wrong [mixed · includes heuristic] [heuristic] cyclically substitutes the code of the next world within the split at evaluation. The XLand public goal can also differ. Neither is deployable.'
 def validate(i):
     if paused(i):raise SystemExit(8)
     c=read(out(i)/'manifest.json')
@@ -43,7 +43,7 @@ def register(i):
           tags=['oracle','paired-eval','code-access'],expected=30,template='verdict, controls, ID/OOD per seed and episode, paired differences, W&B',
           primary='OOD cumulative Return Truth minus FM',threshold=.2 if i==254 else 5.,trigger='access_report.py after 30 arrays')
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as stream:
-        print(f'\n- E{i} {c["comparison_suite"].split()[0]} [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=stream)
+        print(f'\n- E{i} {c["comparison_suite"].split()[0]} [design](protocols/{PLAN.name}) · [registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {RULE}',file=stream)
     return validate(i)
 def worker(i,s):
     c=validate(i)

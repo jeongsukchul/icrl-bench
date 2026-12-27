@@ -132,10 +132,10 @@ def summarize(v,d,j):
     return q
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[]
-    pairs=['|난이도|분할|대조·지표|평균|95% 구간|42 / 43 / 44|','|---|---|---|---|---|---|']
-    summary=['|난이도|분할|방법|own|swap|gain|직진|직진 교환|직진 차이|DPT 대비 칸|ASTEROID 대비 칸|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['|Difficulty|Split|Contrast·metric|Mean|95% interval|42 / 43 / 44|','|---|---|---|---|---|---|']
+    summary=['|Difficulty|Split|Method|own|swap|gain|Straight|Straight swap|Straight difference|Cells versus DPT|Cells versus ASTEROID|','|---|---|---|---|---|---|---|---|---|---|---|']
     for d,case in TASK.items():
         stats[case]={}
         for j,sp in enumerate(SPLITS):
@@ -146,7 +146,7 @@ def finish(results):
             for m in ARMS:
                 vals=[q[m+'/'+name]['mean'] for name in ('own','swap','gain','straight','straight_swap','straight_gain')]
                 vals.extend(vals[0]-q[ref+'/own']['mean'] for ref in ('DPT','ASTEROID'))
-                tag='[혼합 · 휴리스틱 포함]' if m in KINDS else '[휴리스틱]'
+                tag='[mixed · includes heuristic]' if m in KINDS else '[heuristic]'
                 summary.append(f'|{case}|{sp}|{m} {tag}|'+''.join(f'{x:.4f}|' for x in vals))
         for m in ARMS:
             for j,s in enumerate(SEEDS):
@@ -160,10 +160,10 @@ def finish(results):
                 md['config'].update(comparison_suite='room_radius',comparison_variable='remote_geometry',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E371 · DarkRoom 주변 두 칸의 방문 상태를 고정한 원거리 이력 대조','',dec,'',rules,'',
-          '단위는 새로 방문한 칸 수의 기댓값이다. DPT·ASTEROID 대비는 own 기준이다. [정답 참조] Best와 Common은 분석용이며 room은 Best−Common이다.','']
+    head=['# E371 · DarkRoom distant-history contrast with the visit state of the two nearby cells fixed','',dec,'',rules,'',
+          'The unit is the expected number of newly visited cells. Versus DPT·ASTEROID is relative to own. [ground-truth reference] Best and Common are for analysis, and room is Best−Common.','']
     selected=[x for x in pairs if x.split('|')[3] in ('Reach/gain','Reach-Uniform/own','Reach-Open/own','Reach/straight_gain','Reach-Uniform/straight','Reach-Open/straight','FM8-Reach/own','FM8-Reach/straight')]
-    lines=head+pairs[:2]+selected+['',*summary,'','[전체 대응 대조](E371/contrasts.md) · [통계](E371/statistics.json)']
+    lines=head+pairs[:2]+selected+['',*summary,'','[All paired contrasts](E371/contrasts.md) · [statistics](E371/statistics.json)']
     (D/'contrasts.md').write_text('\n'.join(head+pairs)+'\n')
     assert len(jobs)==48 and len(paths())==32
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -193,7 +193,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E371','E371')
-    log('E371 검산과 발행 완료')
+    log('E371 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

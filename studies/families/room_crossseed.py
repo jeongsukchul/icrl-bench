@@ -8,7 +8,7 @@ import room_access as old
 E='E338'
 D=out(338)
 PLAN=REPO/'research/protocols/20261222_room_crossseed.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'crossseed_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_338'
@@ -158,11 +158,11 @@ def effect(vals,ids,boot):
     return dict(mean=float(vals.mean()),ci=np.percentile(draws,[2.5,97.5]).tolist(),
                 seeds=seeds,pairs=int((weights>0).sum()),rows=len(vals))
 def verdict(m):
-    dec='보류'
+    dec='on hold'
     if m['pairs']>=20 and None not in m['seeds']:
-        if m['mean']>=7 and m['ci'][0]>0 and min(m['seeds'])>0:dec='지지'
-        elif m['ci'][1]<7:dec='기각'
-    return dec+' · HardNew OOD DPT 수집에서 같은 경로의 ASTEROID 이전 회차 가림 효과가 평가 시드 42에서 44보다 7%p 이상 크다는 가설'
+        if m['mean']>=7 and m['ci'][0]>0 and min(m['seeds'])>0:dec='supported'
+        elif m['ci'][1]<7:dec='rejected'
+    return dec+' · hypothesis that on HardNew OOD DPT collection, the ASTEROID earlier-episode masking effect on the same paths is at least 7%p larger at evaluation seed 42 than at 44'
 
 def decompose(x):
     policy=((x[0,0]-x[0,2])+(x[2,0]-x[2,2]))/2
@@ -185,13 +185,13 @@ def qualifies(c):
 def fmt(x):
     return f"{x['mean']:+.3f} [{x['ci'][0]:+.3f}, {x['ci'][1]:+.3f}]"
 def numbers(z):
-    return ' / '.join('누락' if v is None else f'{v:+.3f}' for v in z)
+    return ' / '.join('missing' if v is None else f'{v:+.3f}' for v in z)
 
 def finish():
     stats={};counts=[];jobs=[]
-    summary=['|자료|분할|수집|평가 [혼합 · 휴리스틱 포함]|A 평균 [95%]|B 평균 [95%]|A42−A44 [95%]|수집 42·43·44별 A42−A44|쌍|행|','|---|---|---|---|---|---|---|---|---:|---:|']
-    matrix=['|자료|분할|수집|평가 [혼합 · 휴리스틱 포함]|지표|수집42 평가42·43·44|수집43 평가42·43·44|수집44 평가42·43·44|대각차|모델 항|경로 항|','|---|---|---|---|---|---|---|---|---:|---:|---:|']
-    table=['|자료|분할|수집|평가|시드|정지 무보상 %|정지 보상 %|반응 %p|미방문 %|반응 DPTFull 대비 %p|ASTEROIDFull 대비 %p|','|---|---|---|---|---|---:|---:|---:|---:|---:|---:|']
+    summary=['|Data|Split|Collection|Evaluation [mixed · includes heuristic]|A mean [95%]|B mean [95%]|A42−A44 [95%]|A42−A44 per collection 42·43·44|Pairs|Rows|','|---|---|---|---|---|---|---|---|---:|---:|']
+    matrix=['|Data|Split|Collection|Evaluation [mixed · includes heuristic]|Metric|Collection 42 evaluation 42·43·44|Collection 43 evaluation 42·43·44|Collection 44 evaluation 42·43·44|Diagonal difference|Model term|Path term|','|---|---|---|---|---|---|---|---|---:|---:|---:|']
+    table=['|Data|Split|Collection|Evaluation|Seed|Stop without reward %|Stop with reward %|Response %p|Unvisited %|Response versus DPTFull %p|Versus ASTEROIDFull %p|','|---|---|---|---|---|---:|---:|---:|---:|---:|---:|']
     for block,case in TASK.items():
         d=40 if block==40 else 20
         n=d*d//10
@@ -229,7 +229,7 @@ def finish():
                         prefix=f'{sp}/{donor}/'
                         row.update({prefix+k:float(v/100) for k,v in vals.items()})
                         row[prefix+'n']=int(use.sum())
-                        label=m+(' [혼합 · 휴리스틱 포함]' if j%2 else '')
+                        label=m+(' [mixed · includes heuristic]' if j%2 else '')
                         table.append(f'|{case}|{sp}|{donor}|{label}|{s}|'+ '|'.join(f'{v:.5f}' for v in vals.values())+'|')
         for (s,m),row in rows.items():
             md,rr=package(E,'DarkRoom CrossSeed',case+('-ASTEROIDFull' if m=='DPTFull' else '-DPTFull'),case+'-'+m,s,[row],
@@ -240,13 +240,13 @@ def finish():
     m=primary['DPT']['ASTEROID']['A']['M']
     dec=verdict(m)
     eligible=all(qualifies(primary[donor]['ASTEROID']) for donor in DONORS)
-    lines=['# E338 · DarkRoom 수집 경로와 평가 모델 교차','',dec,'',
-           f"주대조 {fmt(m)}%p. 수집 시드별 {numbers(m['seeds'])}%p. 장기 검토 조건 "+('충족' if eligible else '미충족')+'.','',RULES,'',
-           'A와 B는 같은 경로에서 비교한 Policy−Full이다. 목표 쌍별 재표집 95% 구간. 단위 %p. 대각차는 수집과 평가가 모두 42일 때와 모두 44일 때의 차이다.',
-           '',*summary,'',*matrix,'',*table,'','|자료|시드|수집|분할|미발견|회차 말|첫 회차 중간|적격|','|---|---|---|---|---|---|---|---|']
+    lines=['# E338 · DarkRoom crossing collection paths and evaluation models','',dec,'',
+           f"Primary contrast {fmt(m)}%p. Per collection seed {numbers(m['seeds'])}%p. Long-run review condition "+('met' if eligible else 'not met')+'.','',RULES,'',
+           'A and B are Policy−Full compared on the same paths. 95% intervals from resampling goal pairs. Unit %p. The diagonal difference is the difference between collection and evaluation both at 42 and both at 44.',
+           '',*summary,'',*matrix,'',*table,'','|Data|Seed|Collection|Split|Undiscovered|Episode end|Mid first episode|Eligible|','|---|---|---|---|---|---|---|---|']
     for case,s,ex,err in counts:
         for h,sid,miss,end,first,n in ex:lines.append(f'|{case}|{s}|{DONORS[h]}|{SPLITS[sid]}|{miss}|{end}|{first}|{n}|')
-    lines+=['','[통계](E338/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','[Statistics](E338/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==36
     write(D/'statistics.json',verdict=dec,stats=stats,counts=counts,eligible=eligible)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -269,7 +269,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

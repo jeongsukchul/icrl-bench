@@ -1,40 +1,40 @@
-# XLand · Causal Transformer 기반 latent 추정
+# XLand · Latent estimation with a Causal Transformer
 
-## 비교 설계
+## Comparison design
 
-기존 [z64 Teacher](xland_latent.md)의 encoder와 actor를 시드별로 고정한다. Goal-only PPO가 같은 과제에서 연속 20회 탐색한 공개 기록을 네 방법이 공유한다. 정답은 고정된 Teacher가 실제 규칙을 인코딩한 값이다. Student의 Transformer에는 과제 번호, 실제 규칙, Teacher 행동, Teacher latent가 입력되지 않는다.
+The encoder and actor of the existing [z64 Teacher](xland_latent.md) are fixed per seed. The four methods share the public record of a Goal-only PPO exploring the same task for 20 consecutive episodes. The answer is the value the fixed Teacher gives by encoding the actual rules. The Student's Transformer does not receive the task number, the actual rules, Teacher actions or the Teacher latent.
 
 $$
 z^* = E_{64}(g,rules),\quad y=(z^*-\mu)/\sigma,\quad h_i=\mathrm{Transformer}_{\psi}(x_{1:i}).
 $$
 
-시드별 학습 과제에서 좌표별 평균과 표준편차를 구하고 표준편차 하한은 0.01로 둔다. 행동 시에는 추정 좌표를 원래 스케일로 복원하고 Teacher의 tanh 범위로 자른다.
+On the training tasks of each seed, the per-coordinate mean and standard deviation are computed, with a lower bound of 0.01 on the standard deviation. When acting, the estimated coordinates are restored to the original scale and clipped to the Teacher's tanh range.
 
 $$
 \hat z_i=\mathrm{clip}(\mu+\sigma\odot \hat y_i,-1,1),\qquad
 a_t\sim \pi_{\rm frozen}(\cdot\mid o_t,\hat z_i).
 $$
 
-## 기록과 시간축
+## Record and time axis
 
-한 에피소드 H=243을 81스텝씩 세 구간으로 나눈다. 한 과제 K=20에서 최대 60개 토큰을 사용한다. 종료 후 남은 구간은 마스킹한다. 다른 과제로 넘어가면 기록을 비운다.
+One episode of H=243 is split into three segments of 81 steps. One task with K=20 uses up to 60 tokens. Segments remaining after termination are masked. The record is cleared when moving to another task.
 
-- 이전 유효 구간 369차원은 정면에 보인 물체, 상호작용을 시도한 정면 물체, 상호작용 때 바뀐 정면 물체의 종류·색 조합 각 120개에 대한 존재 여부와 행동 빈도 6개, Return, 유효 길이 비율, 종료 신호다.
-- 현재 구간 171차원은 시작 시야에 보이는 물체 종류·색 조합 120개, 공개 목표 48차원, 에피소드 내 구간 번호 3차원이다.
-- 540차원 입력을 폭 64, 4개 attention head, 2개 층, FFN 폭 128의 causal Transformer로 처리한다. 학습 가능한 절대 위치를 쓴다. 미래·패딩 키는 제외한다.
-- 행동 정책은 매 스텝 현재 5×5 시야를 사용한다. 같은 구간에서 latent를 유지한다. 구간 안의 세부 전이 순서와 물체별 행동 대응은 요약 과정에서 손실된다.
-- reset 대조군은 같은 Student로 매 에피소드 직전 구간 요약과 과거 토큰을 지우고 위치를 0으로 돌린다. 첫 에피소드의 Return, 길이, 시작 latent 오차가 일치해야 한다.
+- The 369 dimensions of the previous valid segment are presence flags over each of the 120 type·color combinations for objects seen in front, front objects with an attempted interaction, and front objects that changed at an interaction, plus 6 action frequencies, Return, valid length ratio and termination signal.
+- The 171 dimensions of the current segment are the 120 type·color combinations of objects visible in the start view, the 48-dimensional public goal, and the 3-dimensional segment index within the episode.
+- The 540-dimensional input is processed by a causal Transformer with width 64, 4 attention heads, 2 layers and FFN width 128. Learnable absolute positions are used. Future and padding keys are excluded.
+- The acting policy uses the current 5×5 view at every step. The latent is held within a segment. The detailed order of transitions within a segment and the per-object action correspondence are lost in the summary.
+- The reset control uses the same Student, erasing the previous segment summary and past tokens and returning the position to 0 at every episode. The Return, length and initial latent error of the first episode must match.
 
-## 손실과 샘플링
+## Loss and sampling
 
-각 방법은 동일하게 초기화된 Transformer를 독립적으로 학습한다. Head는 공통으로 은닉층 128×128, SiLU를 사용한다.
+Each method independently trains an identically initialized Transformer. The heads all use 128×128 hidden layers with SiLU.
 
-|방법|학습 목적|구간별 추론|
+|Method|Training objective|Per-segment inference|
 |---|---|---|
-|Deterministic|좌표별 평균제곱오차|예측점|
-|Gaussian|대각 정규분포의 음의 로그우도 / 64|한 표본|
-|GMM|대각 정규분포 4개의 혼합 음의 로그우도 / 64|성분 추출 후 한 표본|
-|FM|아래 조건부 속도 회귀|표준정규 잡음부터 Euler 32회, 한 표본|
+|Deterministic|Per-coordinate mean squared error|Predicted point|
+|Gaussian|Negative log-likelihood of a diagonal normal / 64|One sample|
+|GMM|Negative log-likelihood of a mixture of 4 diagonal normals / 64|One sample after drawing a component|
+|FM|Conditional velocity regression below|32 Euler steps from standard normal noise, one sample|
 
 $$
 t\sim U(0,1),\quad \epsilon\sim\mathcal N(0,I),\quad
@@ -42,17 +42,17 @@ x_t=(1-t)\epsilon+ty,\quad
 L_{FM}=\mathbb E\|v_\theta(x_t,t,h_i)-(y-\epsilon)\|^2/64.
 $$
 
-각 시드의 네 모델은 같은 과제 순서와 미니배치 난수를 사용한다. 배치 128개 과제, AdamW 3,000회, 100회 warmup, 학습률 0.0003에서 0.00003으로 cosine 감쇠, gradient norm 상한 1이다. 검증은 별도 256개 과제에서 수행하고 마지막 모델을 평가한다. 입력 기록의 분포가 Student 주행과 다를 수 있다. 표본 MSE는 분산도 포함하므로 확률모형의 적합도를 단독으로 판정하지 않는다.
+The four models of each seed use the same task order and minibatch random numbers. Batch of 128 tasks, 3,000 AdamW steps, 100 warmup steps, learning rate cosine-decayed from 0.0003 to 0.00003, gradient norm cap 1. Validation runs on 256 separate tasks, and the last model is evaluated. The distribution of the input records can differ from Student rollouts. Sample MSE also includes variance, so it does not by itself decide the fit of a probabilistic model.
 
-## 평가
+## Evaluation
 
-학습 시드 42·43·44, 평가 환경·행동 시드 2026121306, latent 표본 시드 2026121308. 미학습 ID 256개와 OOD 256개를 분리한다. 실제 정책별로 발생한 새 기록을 사용한다. 안전 비용과 예산이 없는 환경이므로 비용 및 위반율은 NA다. 95% 구간은 학습 시드별 차이를 평균한 뒤 과제 256개를 쌍으로 10,000회 복원추출한다. 학습 시드 자체의 변동은 포함하지 않는다.
+Training seeds 42·43·44, evaluation environment·action seed 2026121306, latent sample seed 2026121308. 256 unseen ID and 256 OOD tasks are kept separate. The new records generated by each actual policy are used. The environment has no safety cost or budget, so cost and violation rate are NA. The 95% intervals average the per-training-seed differences and then resample the 256 tasks as pairs with replacement 10,000 times. Variation of the training seeds themselves is not included.
 
-[전체 회차](../runs/xland_posterior/curves.csv) · [시드별 요약](../runs/xland_posterior/summary.csv) · [짝지은 비교](../runs/xland_posterior/paired.csv) · [과제별 원자료](../runs/xland_posterior/trials.csv)
+[All episodes](../runs/xland_posterior/curves.csv) · [per-seed summary](../runs/xland_posterior/summary.csv) · [paired comparison](../runs/xland_posterior/paired.csv) · [per-task raw data](../runs/xland_posterior/trials.csv)
 
-## 재현
+## Reproduction
 
-기존 z64 체크포인트와 평가 키가 있는 환경에서 실행한다.
+Run in an environment that has the existing z64 checkpoints and the evaluation key.
 
 ```bash
 for seed in 42 43 44; do
@@ -65,13 +65,13 @@ done
 python tools/report_xland_posterior.py
 ```
 
-## 측정 결과
+## Measured results
 
-시드별 실제 학습 전이는 30,850,085개, 31,773,624개, 32,432,660개다. 네 모델이 같은 자료를 공유한다. 이전 Teacher 및 Goal-only PPO의 사전학습 비용은 별도다. reset은 동일 모델의 회차 간 기억만 지운 비교다.
+The actual training transitions per seed are 30,850,085, 31,773,624 and 32,432,660. The four models share the same data. The pretraining cost of the earlier Teacher and Goal-only PPO is separate. reset is a comparison that erases only the cross-episode memory of the same model.
 
-[시드·회차별 그래프](../runs/xland_posterior/curves.html)
+[Per-seed, per-episode plot](../runs/xland_posterior/curves.html)
 
-|분할|모델|Return|성공률|20회 합|첫 5회 평균|마지막 5회 평균|Cost|위반율|
+|Split|Model|Return|Success rate|Sum over 20 episodes|Mean of first 5 episodes|Mean of last 5 episodes|Cost|Violation rate|
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 |ID|teacher|0.5098|59.91%|10.196|0.5158|0.5023|—|—|
 |ID|goal|0.5156|63.39%|10.312|0.5140|0.5096|—|—|
@@ -94,4 +94,4 @@ python tools/report_xland_posterior.py
 |OOD|gmm_reset|0.2587|36.76%|5.175|0.2532|0.2610|—|—|
 |OOD|fm_reset|0.2609|37.19%|5.218|0.2588|0.2586|—|—|
 
-FM의 ID 성공률은 Gaussian보다 0.68%p 높았다. 20회 누적 Return의 FM−Gaussian 차이는 ID −0.021(95% 구간 −0.103~0.061), OOD −0.129(−0.243~−0.013)였다. FM에서 회차 간 기록을 유지한 효과는 누적 Return 기준 ID +0.121, OOD +0.011이다. 이 비교로 일반적인 FM 우위나 다봉성의 효과를 주장하기 어렵다. 각 방법의 하이퍼파라미터 탐색은 하지 않았다.
+The ID success rate of FM was 0.68%p higher than Gaussian. The FM−Gaussian difference in 20-episode cumulative Return was −0.021 in ID (95% interval −0.103~0.061) and −0.129 in OOD (−0.243~−0.013). The effect of keeping the cross-episode record in FM is +0.121 in ID and +0.011 in OOD in cumulative Return. This comparison hardly supports a claim of a general FM advantage or of an effect of multimodality. No hyperparameter search was done for any method.

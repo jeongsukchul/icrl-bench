@@ -137,7 +137,7 @@ def audit(k):
     return out
 
 def finish(results):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     stats={};jobs=[];curves=[];pairs=[];summary=[]
     for d,case in TASK.items():
         n=len(make(d)['world'])
@@ -154,10 +154,10 @@ def finish(results):
                 for k,x in v.items():q[name+'/'+k]=stat(x)
                 for base in ('DPTSame','ASTEROIDSame','PointSame','Gaussian8Same'):
                     q[name+'-'+base+'/score']=stat(v['score']-vals[base]['score'])
-                summary.append(f"|{case}|{sp}|{name} [혼합 · 휴리스틱 포함]|{1+q[name+'/score']['mean']:.5f}|—|—|"+'|'.join(f"{q[name+'-'+base+'/score']['mean']:+.5f}" for base in ('DPTSame','ASTEROIDSame'))+'|')
-                for seed,x in zip([*SEEDS,'평균'],[*q[name+'/score']['seeds'],q[name+'/score']['mean']]):
+                summary.append(f"|{case}|{sp}|{name} [mixed · includes heuristic]|{1+q[name+'/score']['mean']:.5f}|—|—|"+'|'.join(f"{q[name+'-'+base+'/score']['mean']:+.5f}" for base in ('DPTSame','ASTEROIDSame'))+'|')
+                for seed,x in zip([*SEEDS,'mean'],[*q[name+'/score']['seeds'],q[name+'/score']['mean']]):
                     for ep,y in [(1,1.),(2,x)]:
-                        curves.append(f'|{case}|{sp}|{name} [혼합 · 휴리스틱 포함]|{seed}|{ep}|{y:.6f}|—|—|{y+ep-1:.6f}|—|—|—|')
+                        curves.append(f'|{case}|{sp}|{name} [mixed · includes heuristic]|{seed}|{ep}|{y:.6f}|—|—|{y+ep-1:.6f}|—|—|—|')
             for m in KINDS:
                 for k in vals[m+'Same']:
                     v={arm:vals[m+arm][k] for arm in arms(m)}
@@ -166,7 +166,7 @@ def finish(results):
                         q[m+'/Read-Both/'+k]=stat(v['Read']-v['Both'])
                         q[m+'/interaction/'+k]=stat(v['Same']-v['Z']-v['Read']+v['Both'])
             for k,v in q.items():
-                pairs.append(f"|{case}|{sp}|{k} [혼합 · 휴리스틱 포함]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+'|—|—|')
+                pairs.append(f"|{case}|{sp}|{k} [mixed · includes heuristic]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+'|—|—|')
         for m in ARMS:
             for j,s in enumerate(SEEDS):
                 rows=[dict(episode=i) for i in (1,2)]
@@ -187,13 +187,13 @@ def finish(results):
                 md['config'].update(comparison_suite='room_location',comparison_variable='reward_location',training_budget='0 frozen E83 E84')
                 jobs.append((md,rr))
     dec=verdict(stats)
-    head=['# E351 · DarkRoom 보상 위치와 복귀','',dec,'',rules,'','OOD는 중점에서 재시작하는 통제 평가다. 기준은 Hard OOD FM8 Same−Z 첫 방향 5%p와 2회차 보상 1%p다.','']
-    table=['|난이도|분할|항목|평균|쌍 재표집 95%|42 / 43 / 44|평균 Cost|회차 위반율|','|'+'---|'*8]
+    head=['# E351 · DarkRoom reward location and return','',dec,'',rules,'','OOD is a controlled evaluation that restarts from the midpoint. The criteria are a 5%p first-direction and a 1%p episode-2 reward difference for Hard OOD FM8 Same−Z.','']
+    table=['|Difficulty|Split|Item|Mean|Pair-resampling 95%|42 / 43 / 44|Mean Cost|Episode violation rate|','|'+'---|'*8]
     lines=head+table+[x for x in pairs if '/Z/direction ' in x or '/Z/return_pct ' in x or '/Both/return_pct ' in x]+['',
-        '|난이도|분할|방법|누적 Return|평균 Cost|회차 위반율|DPTSame 대비|ASTEROIDSame 대비|','|'+'---|'*8,*summary,'',
-        '[전 회차](E351/episodes.md) · [모든 대응 차이](E351/contrasts.md) · [통계](E351/statistics.json)']
-    (D/'episodes.md').write_text('\n'.join(head+['|난이도|분할|방법|시드|k|Return|Cost|회차 위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|'+'---|'*12,*curves])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(head+['방법/개입/지표는 Same에서 해당 개입을 뺀 값이다. Read-Both는 두 값의 직접 차이, interaction은 (Same−Z)−(Read−Both)다. score는 2회차 점수, return_pct는 H 대비 %, hit는 도달률 %, direction은 첫 행동 정답 확률 %, nearest는 표본 판독률 %다. 확률 차이는 %p다.','']+table+pairs)+'\n')
+        '|Difficulty|Split|Method|Cumulative Return|Mean Cost|Episode violation rate|Versus DPTSame|Versus ASTEROIDSame|','|'+'---|'*8,*summary,'',
+        '[All episodes](E351/episodes.md) · [all paired differences](E351/contrasts.md) · [statistics](E351/statistics.json)']
+    (D/'episodes.md').write_text('\n'.join(head+['|Difficulty|Split|Method|Seed|k|Return|Cost|Episode violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|'+'---|'*12,*curves])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(head+['Method/intervention/metric is Same minus the given intervention. Read-Both is the direct difference of the two values, and interaction is (Same−Z)−(Read−Both). score is the episode-2 score, return_pct the % relative to H, hit the reach rate %, direction the probability of the correct first action %, and nearest the sample reading rate %. Probability differences are in %p.','']+table+pairs)+'\n')
     assert len(jobs)==len(paths())==96
     write(D/'statistics.json',verdict=dec,stats=stats)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -220,7 +220,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E351','E351')
-    log('E351 검산과 발행 완료')
+    log('E351 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

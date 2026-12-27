@@ -72,15 +72,15 @@ def collect():
     post,v=enumerate_values()
     write(PATH,post=post,values=v,errors=ERRORS,methods=np.array(METHODS))
     v=verify()
-    lines=['# E43 · 같은 평균·분산의 통제 과제 · 대조 통과','',
-           '숨은 좌표를 한 번 맞힐 확률(%)이다. 마지막 열은 세 조건에서 공통인 음의 제곱오차 기대값이다.',
-           '', '|입력|비트 오류 0%|오류 20%|오류 50%|제곱오차 보상|','|---|---:|---:|---:|---:|']
+    lines=['# E43 · Control task with equal mean and variance · control passed','',
+           'Probability (%) of hitting the hidden coordinate in one try. The last column is the expected negative squared error, common to the three conditions.',
+           '', '|Input|Bit error 0%|Error 20%|Error 50%|Squared-error reward|','|---|---:|---:|---:|---:|']
     for i,m in enumerate(METHODS):
         lines.append('|'+m+'|'+''.join(f'{100*t:.4f}|' for t in v[:,i,0])+'−1.00|')
-    lines += ['', '좌표 −2부터 2까지의 5개 값, 공개 비트 두 경우, 세 오류율과 표본의 짝수 개수를 완전 열거했다. 표본은 공개 비트를 고정한 상태에서 참 목표와 독립이다. Draw는 표본 수별 최적 판독기이며 유한 표본 최빈값과 다르다. 학습·평가 시드 없음. s00은 열거 식별자다. 별도 주행이나 안전 비용은 없다.',
-              '', '오류가 없으면 짝수 조건의 최적 행동은 0, 홀수는 ±1이다. 각 조건의 평균은 0, 분산은 1이다. 두 조건을 구별하지 못하는 모멘트 입력 대비 Full의 이득은 25%p다. 공개 비트를 읽는 Cue도 Full과 같다. 이 과제의 양성 결과가 FM이나 별도 토큰 정책의 필요성을 뜻하지 않는다. 모멘트는 좌표 기준이다. one-hot 평균은 모든 확률을 담는다.',
-              '', 'W&B 가로축 error, 세로축 hit 및 quadratic_reward.']
-    report('E43',lines,'통제 통과',[PATH],jobs43)
+    lines += ['', 'Five coordinate values from −2 to 2, two cases of the public bit, three error rates and the even count of the samples were fully enumerated. Samples are independent of the true goal with the public bit held fixed. Draw is the optimal readout per sample count and differs from the finite-sample mode. No training or evaluation seeds. s00 is the enumeration identifier. No separate rollouts or safety cost.',
+              '', 'With no error, the optimal action is 0 under the even condition and ±1 under the odd one. Each condition has mean 0 and variance 1. The gain of Full over the moment input, which cannot distinguish the two conditions, is 25%p. Cue, which reads the public bit, also equals Full. A positive result on this task does not imply the need for FM or a separate token policy. Moments are in coordinate terms. The one-hot mean carries all probabilities.',
+              '', 'W&B x-axis error, y-axis hit and quadratic_reward.']
+    report('E43',lines,'control passed',[PATH],jobs43)
 
 
 if __name__=='__main__':

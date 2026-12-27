@@ -210,16 +210,16 @@ def diagnostic(z,D,base,m):
             'Z':zp,'O':o,'A-U':a-u,'A-F':a-free,'A-I':a-inv,'A-W':a-wrong,'A-Z':a-zp,'O-U':o-u}
 
 def decision(st):
-    stages=[('소모 비용 예측',['C','J']),('FM 표본 선택',['A-F','A-I','A-W','A-U']),('추정 이력 기여',['A-Z'])]
+    stages=[('consumption-cost prediction',['C','J']),('FM sample selection',['A-F','A-I','A-W','A-U']),('contribution of estimated history',['A-Z'])]
     results=[]
     for name,keys_ in stages:
         rows=[st['OOD']['FM/'+k] for k in keys_]
-        if any(r['hi']<.05 for r in rows):status='미달'
-        elif all(r['mean']>=.05 and min(r['lo'],*r['seeds'],st['ID']['FM/'+k]['mean'])>0 for k,r in zip(keys_,rows)):status='지지'
-        else:status='보류'
+        if any(r['hi']<.05 for r in rows):status='below threshold'
+        elif all(r['mean']>=.05 and min(r['lo'],*r['seeds'],st['ID']['FM/'+k]['mean'])>0 for k,r in zip(keys_,rows)):status='supported'
+        else:status='on hold'
         results.append(name+' '+status)
-        if status!='지지':break
-    if len(results)<3:results.append('후속 검정 미진입')
+        if status!='supported':break
+    if len(results)<3:results.append('follow-up test not entered')
     return ' · '.join(results)
 
 def audit(k,w,D,fn):
@@ -237,7 +237,7 @@ def audit(k,w,D,fn):
         else:
             for name in ('action','reward','uuid'):eq(z[name],ref[name])
         result[m]=diagnostic(z,D,base,m)
-    log(f'{SPLITS[d]} s{s} 관측·표본·확률·가치 검산')
+    log(f'{SPLITS[d]} s{s} observations, samples, probabilities and values verified')
     return result
 
 def publish(raws):
@@ -259,18 +259,18 @@ def publish(raws):
                     if ref!=m and k in vals[ref]:q[m+'-'+ref+'/'+k]=stat(x-vals[ref][k])
             def fmt(k):
                 a=q.get(m+'/'+k)
-                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else '해당 없음'
-            brief.append('|'+sp+'|'+m+' [혼합 · 휴리스틱 포함]|'+'|'.join(map(fmt,['C','J','MAE','U','A','A-F','A-I','A-W','A-U','A-Z','O-U']))+'|')
+                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else 'not applicable'
+            brief.append('|'+sp+'|'+m+' [mixed · includes heuristic]|'+'|'.join(map(fmt,['C','J','MAE','U','A','A-F','A-I','A-W','A-U','A-Z','O-U']))+'|')
         for name,v in q.items():
             pairs.append(f"|{sp}|{name}|{v['mean']:.7f}|[{v['lo']:.7f}, {v['hi']:.7f}]|"+' / '.join(f'{x:.7f}' for x in v['seeds'])+f"|{v['DPT']:.7f}|{v['ASTEROID']:.7f}|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    text='오프라인 진단. C는 짝 대비, J는 재고 단독 대비 소모 비용 평균 절대오차(MAE) 감소. 세 수치는 모든 방법에 공통이다. U 균등, A 관측 계획, F 첫 소모 면제, I 재고 단독, W 짝 반응표, Z 짝 추정, [정답 참조] O 최선. 실제 Q 기대값과 묶음별 대응 95% 구간.'
-    (D/'contrasts.md').write_text('\n'.join(['# E346 · 대응 통계와 수집자별 평균',dec,rules,text,'','|분할|대조|평균|구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|','|---|---|---|---|---|---|---|',*pairs])+'\n')
-    lines=['# E346 · Alchemy 재고 소모 비용과 표본 선택','',dec,'',rules,'',text,
-        'C·J 통과 후 FM A−F·A−I·A−W·A−U, 마지막 A−Z. 각 0.05 기준. [시드·대응 차이](E346/contrasts.md) · [통계](E346/statistics.json)','',
-        '|분할|방법|C|J|MAE|U|A|A−F|A−I|A−W|A−U|A−Z|O−U|','|'+'---|'*13,*brief]
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    text='Offline diagnostic. C is the reduction in mean absolute error (MAE) of consumption cost versus the pair, J versus inventory alone. The three numbers are common to all methods. U uniform, A observation plan, F first consumption waived, I inventory alone, W pair reaction table, Z pair estimate, [ground-truth reference] O best. Actual Q expectations and paired 95% intervals per group.'
+    (D/'contrasts.md').write_text('\n'.join(['# E346 · Paired statistics and per-collector means',dec,rules,text,'','|Split|Contrast|Mean|Interval|52 / 53 / 54|DPT collection|ASTEROID collection|','|---|---|---|---|---|---|---|',*pairs])+'\n')
+    lines=['# E346 · Inventory consumption cost and sample selection in Alchemy','',dec,'',rules,'',text,
+        'After C·J pass, FM A−F·A−I·A−W·A−U, and finally A−Z. Threshold 0.05 each. [Seeds and paired differences](E346/contrasts.md) · [Statistics](E346/statistics.json)','',
+        '|Split|Method|C|J|MAE|U|A|A−F|A−I|A−W|A−U|A−Z|O−U|','|'+'---|'*13,*brief]
     for m in BASE:
         for i,s in enumerate(SS):
             row={sp+'/'+k:v['seeds'][i] for sp in SPLITS for name,v in st[sp].items() for method,k in [name.split('/')] if method==m}
@@ -308,7 +308,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E346','E346')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -170,9 +170,9 @@ for m in METHODS:
     for sp in SPLITS:
         f=dst(SEED,m,sp)
         assert previous[f.name]==digest(f)
-log(f's{SEED} 최초 실행 원 정책 평가 20개 보존 및 해시 확인')
+log(f's{SEED} preserved 20 original-policy evaluations of the first run and checked hashes')
 train=load('train',src.D,True)
 assert torch.count_nonzero(train[0])==0
 models={name:fit(name) for name in FITS}
 for sp in SPLITS:evaluate(sp,models,D,True)
-log(f's{SEED} 전체 평가 완료')
+log(f's{SEED} full evaluation complete')

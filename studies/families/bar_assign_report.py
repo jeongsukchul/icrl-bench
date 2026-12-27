@@ -3,19 +3,19 @@ from shape_publish import package,report
 
 def decision(stats,coverage):
     r=stats['OOD/primary']
-    if coverage<4:return '보류 · 첫 접촉 변동 부족'
+    if coverage<4:return 'on hold · insufficient first-contact variation'
     if r['mean']>=5 and min(r['lo'],stats['ID/primary']['mean'],stats['OOD/fixed']['mean'])>0:
-        return '지지 · DPTMask에서 기하별 첫 접촉 배정 효과'
-    if r['hi']<5:return '기각 · DPTMask에서 기하별 배정의 5%p 이득'
-    return '보류 · 기하별 첫 접촉 배정 기준 미충족'
+        return 'supported · per-geometry first-contact assignment effect in DPTMask'
+    if r['hi']<5:return 'rejected · 5%p gain from per-geometry assignment in DPTMask'
+    return 'on hold · per-geometry first-contact assignment threshold not met'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    curves=['# E319 · 전 회차',desc,'|분할|방법|시드|k|시도 수 또는 기대값|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E319 · 대응 대조',desc,'|분할|대조|평균|95% 구간|84 / 85 / 86 / 87 / 88 / 89|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    contacts=['# E319 · 첫 접촉',desc,'|분할|첫 정책|후속|시드|사용 칸 수|0~12번 횟수|','|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    curves=['# E319 · All episodes',desc,'|Split|Method|Seed|k|Attempts or expected value|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E319 · Paired contrasts',desc,'|Split|Contrast|Mean|95% interval|84 / 85 / 86 / 87 / 88 / 89|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    contacts=['# E319 · First contact',desc,'|Split|First policy|Follow-up|Seed|Cells used|Counts for cells 0~12|','|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     stats={};jobs=[];mats={};summary={};coverage=0
     banks={}
     for t in SPLITS:
@@ -81,7 +81,7 @@ def publish():
                             curves.append(f'|{t}|{m}|{s}|{k+1}|{counts[k]:.3f}|{ok:.3f}|{r:.4f}|{suc:.3f}|{total:.4f}|—|—|')
                 record(m,s,rows,'eval',str(b['name']))
     assert len(summary)==672
-    diag=['|분할|성공률 차이 %p 또는 누적 Return 차이|평균|95% 구간|','|---|---|---|---|']
+    diag=['|Split|Success-rate difference %p or cumulative Return difference|Mean|95% interval|','|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027440319+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(z,minlength=128) for z in ix])/128
@@ -114,10 +114,10 @@ def publish():
         for m in ('DPT','ASTEROID'):
             for c in ('Learn','Own'):add('DPTMaskLearn-'+m+c,mat('DPTMask','Learn')-mat(m,c))
     verdict=decision(stats,coverage)
-    lines=['# E319 · 관측에 따른 첫 접촉 배정','',verdict,'',desc,'',
-        '[전 회차](E319/episodes.md) · [대응 대조](E319/contrasts.md) · [첫 접촉](E319/contacts.md)','',
-        f'primary는 Learn−LearnMatched, fixed는 Learn−Fixed, 모방 정책은 각각 자기 Matched 대비 차이. 후속 DPTMask. OOD 두 칸 이상 사용 시드 {coverage}/6. 고정 시드, 기하 128쌍 대응 재표집 1만 회. _first_pp는 첫 성공률 차이.',
-        *diag,'',*table,'','W&B train loss, eval ID·OOD/조건/cumulative_success 및 cumulative_return.']
+    lines=['# E319 · Observation-dependent first-contact assignment','',verdict,'',desc,'',
+        '[All episodes](E319/episodes.md) · [Paired contrasts](E319/contrasts.md) · [First contact](E319/contacts.md)','',
+        f'primary is Learn−LearnMatched, fixed is Learn−Fixed, and imitation policies are each differenced against their own Matched. Follow-up DPTMask. OOD seeds using at least two cells {coverage}/6. Fixed seeds, 10,000 paired resamples of 128 geometry pairs. _first_pp is the first-attempt success-rate difference.',
+        *diag,'',*table,'','W&B train loss, eval ID·OOD/condition/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     for name,body in [('contacts',contacts),('episodes',curves),('contrasts',pairs)]:

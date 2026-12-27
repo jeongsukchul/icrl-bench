@@ -20,7 +20,7 @@ def get(i, arm, sp):
 
 
 def main(arms):
-    lines = ["|과제|분할|ASTEROIDRe|" + "|".join(arms) + "|", "|---|---|---:|" + "---:|" * len(arms)]
+    lines = ["|Task|Split|ASTEROIDRe|" + "|".join(arms) + "|", "|---|---|---:|" + "---:|" * len(arms)]
     for i, name in TASKS.items():
         for sp in ("ID", "OOD"):
             base = get(i, "ASTEROIDRe", sp)
@@ -28,7 +28,7 @@ def main(arms):
             for arm in arms:
                 v = get(i, arm, sp)
                 if len(v) < 3:
-                    row.append(f"시드 {len(v)}개" if v else "—")
+                    row.append(f"{len(v)} seeds" if v else "—")
                     continue
                 r = np.array([v[s] for s in (42, 43, 44)])
                 d = r - np.array([base[s] for s in (42, 43, 44)])

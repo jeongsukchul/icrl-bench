@@ -12,7 +12,7 @@ def test_null():
         def dummy(seed,a,sp):
             return {m: {k:np.zeros((256,20)) for k in ('return','cost','violation','discovered','prior_hit')} for m in r.ARMS[a]},'test'
         def end(e,lines,verdict,paths,jobs):
-            assert verdict=='기각' and len(paths)==18
+            assert verdict=='rejected' and len(paths)==18
             for a in r.ARMS:
                 for meta,rows in r.eval_jobs(42,a):
                     assert len(rows)==20

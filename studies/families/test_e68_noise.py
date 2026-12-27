@@ -45,15 +45,15 @@ class Coupling(unittest.TestCase):
                                       [[True,False,False,False],[True,True,False,False]])
 
     def test_safety_and_primary_contrasts(self):
-        rows=[dict(method=m,reference=r,split=sp,guardrail='충족',R=.7,R_low=.2,wins=2)
+        rows=[dict(method=m,reference=r,split=sp,guardrail='met',R=.7,R_low=.2,wins=2)
               for m,r in [('FMHold','GaussianHold'),('DID','Base'),('GaussianGate','GaussianHold')]
               for sp in ('ID','OOD')]
-        rows[-1].update(guardrail='초과',R=-1)
-        self.assertEqual(report.verdict(rows),'통과')
+        rows[-1].update(guardrail='exceeded',R=-1)
+        self.assertEqual(report.verdict(rows),'passed')
         rows[1].update(R_low=-.05)
-        self.assertEqual(report.verdict(rows),'미결')
-        rows[0].update(guardrail='초과')
-        self.assertEqual(report.verdict(rows),'기각')
+        self.assertEqual(report.verdict(rows),'inconclusive')
+        rows[0].update(guardrail='exceeded')
+        self.assertEqual(report.verdict(rows),'rejected')
 
     def test_report_offline(self):
         def fake(s,a,kind,sp):

@@ -24,9 +24,9 @@ def contrasts(w):
 def verdict(st):
     q=st['Hard']['OOD']
     g,m=q['G'],q['M']
-    out='보류'
+    out='on hold'
     if (min(q['counts'])>=30 and q['goals']>=20 and g and m
         and g['mean']>=1 and min(g['lo'],*g['seeds'])>0):
-        if min(m['lo'],*m['seeds'])>0:out='지지'
-        elif max(m['hi'],*m['seeds'])<0:out='기각'
-    return out+' · Hard OOD DPT 첫 보상 직후 한 행동이 ASTEROID와 FM8의 32단계 보상 차이 절반 이상을 설명한다는 가설'
+        if min(m['lo'],*m['seeds'])>0:out='supported'
+        elif max(m['hi'],*m['seeds'])<0:out='rejected'
+    return out+' · Hypothesis that one action right after the first reward of Hard OOD DPT explains at least half of the 32-step reward difference between ASTEROID and FM8'

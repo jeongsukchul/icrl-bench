@@ -37,10 +37,10 @@ class Safeguards(unittest.TestCase):
         self.assertEqual(stat['delta'],50)
         self.assertEqual(stat['conditional'][1],(0,None))
         stats={'OOD':dict(delta=6,pair=[2,6,10],bounds=[1,10]),'ID':dict(delta=0)}
-        self.assertIn('지지',fr.decide(stats,True))
-        self.assertEqual('보류',fr.decide(stats,False))
+        self.assertIn('support',fr.decide(stats,True))
+        self.assertEqual('on hold',fr.decide(stats,False))
         stats['OOD']['bounds']=[-2,4.99]
-        self.assertIn('중단',fr.decide(stats,True))
+        self.assertIn('stopped',fr.decide(stats,True))
     def test_block_unregistered(self):
         for args in [(239,'FM','A6000','1'),(242,'FM','A6000','0'),(248,'FM','4500','0')]:
             with self.assertRaises(ValueError):md.launch(*args)

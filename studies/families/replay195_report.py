@@ -35,17 +35,17 @@ def contrasts(compare,val,delta):
         compare(m+'−Fixed'+m,val(m)-val('Fixed'+m))
         if m!='Point':compare(m+'−Point',val(m)-val('Point'))
     fixed=np.mean([val('Fixed'+m) for m in methods(195)[1:]],0)-val('FixedPoint')
-    compare('분포 평균−Point의 이력 변경 전후 차이',delta-fixed)
-    compare('FM−이전 FMReplay',val('FM')-val('FMReplay'))
+    compare('difference of distribution mean−Point before and after the history change',delta-fixed)
+    compare('FM−previous FMReplay',val('FM')-val('FMReplay'))
 
 def explain():
     path=out(195)/'reproduction.json'
     gate=json.loads(path.read_text())
-    return ('네 모델은 시드별로 같은 ASTEROID 방문 이력 70,400전이와 같은 행동 라벨로 처음부터 학습했다. '
-            '평가 때는 각자 행동해 이력을 갱신한다. [E177](E177.md)의 DPT, ASTEROID, DPTAux, Fixed 계열과 FMReplay는 동일 과제의 기존 참조값이다. '
-            'Fixed는 고정 무작위 행동 이력이다. OOD는 bottleneck3이며 성공은 회차 중 +15 돌 한 개 이상 제출이다. '
-            f"FM 재현 검산에서 {gate['episodes']}회차 중 Return 불일치 {gate['changed_returns']}회, 개별 행동 불일치 {gate['changed_actions']}건. "
-            '같은 평가 과제를 재사용하여 독립 재현으로 해석할 수 없다.')
+    return ('The four models were trained from scratch, per seed, on the same 70,400 transitions of ASTEROID visitation history and the same action labels. '
+            'At evaluation each acts on its own and updates the history. The DPT, ASTEROID, DPTAux, Fixed families and FMReplay of [E177](E177.md) are existing reference values on the same tasks. '
+            'Fixed is a fixed random-action history. OOD is bottleneck3, and success is submitting at least one +15 stone during the episode. '
+            f"In the FM reproduction verification, out of {gate['episodes']} episodes, Return mismatched {gate['changed_returns']} times and individual actions mismatched in {gate['changed_actions']} cases. "
+            'Since the same evaluation tasks are reused, this cannot be interpreted as an independent replication.')
 
 if __name__=='__main__':
     from parity_finish import watch

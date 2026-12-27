@@ -10,7 +10,7 @@ for cfg in navigation-episodic darkroom-easy; do for s in 42 43 44; do g=${gpus[
     export CUDA_VISIBLE_DEVICES=$(nvidia-smi -i "$g" --query-gpu=uuid --format=csv,noheader) WANDB_MODE=disabled MPLBACKEND=Agg
     export PYTHONPATH=$work/orig/asteroid TMPDIR=$work/tmp OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
     cd "$work/orig/asteroid"; tic=$(date +%s)
-    "$work/orig/venv/bin/python" -u "$work/orig_latent.py" --config configs/$cfg.yaml --seed "$s" || echo "FAILED pointz $cfg $s"
+    "$work/orig/venv/bin/python" -u "$here/orig_latent.py" --config configs/$cfg.yaml --seed "$s" || echo "FAILED pointz $cfg $s"
     echo "orig pointz $cfg $s done in $(( $(date +%s) - tic )) s"; echo "worker $g done"' _ "$here" "$g" "$cfg" "$s" > "$work/out/logs/orig2_$g.log" 2>&1 < /dev/null &
 done; done
 echo queued

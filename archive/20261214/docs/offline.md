@@ -1,72 +1,72 @@
-# 로컬 실험 기록과 W&B 비교
+# Local experiment records and W&B comparison
 
-[DarkPoint 실시간 run 설정](live_wandb.md)
+[DarkPoint live run setup](live_wandb.md)
 
-## 공식 W&B 화면에서 시드별 결과 비교
+## Comparing per-seed results in the official W&B UI
 
-[DarkPoint 파이프라인 검토 가이드](darkpoint_pipeline_review.md)에서 일반형과 멀티모달의 필터 및 검증 명령을 확인할 수 있다.
+The [DarkPoint pipeline review guide](darkpoint_pipeline_review.md) gives the filters and verification commands for the general and multimodal variants.
 
-서버의 SSH 터미널에서 첫 명령으로 파일 수를 확인하고 두 번째 명령으로 전체 스냅숏을 수동 반영한다. 인증은 [실시간 W&B와 공유하는 로컬 키](live_wandb.md)를 재사용한다. 진행 중인 DarkPoint는 자동 동기화되므로 매번 실행할 필요가 없다.
+In an SSH terminal on the server, the first command checks the file count and the second manually applies the full snapshot. Authentication reuses the [local key shared with live W&B](live_wandb.md). DarkPoint runs in progress are synced automatically, so this does not have to be run every time.
 
 ```bash
 ~/.local/share/icrl-wandb-server/import-runs --check
 ~/.local/share/icrl-wandb-server/import-runs --refresh
 ```
 
-외부 PC에서는 아래 명령으로 터널을 유지하고 [로컬 W&B](http://127.0.0.1:8080)에서 `icrl-bench` 프로젝트를 연다.
+On an external PC, keep the tunnel open with the command below and open the `icrl-bench` project in the [local W&B](http://127.0.0.1:8080).
 
 ```bash
 ssh -N -L 8080:127.0.0.1:8080 -p 7777 user@SERVER_ADDRESS
 ```
 
-1. Runs에서 `snapshot=current`와 `task=DarkPoint` 또는 `task=DarkPoint-Multimodal`을 선택한다. 일반형은 `study=darkpoint_strict`, `seed_role=training`으로, 멀티모달은 `job=evaluation`, `modes=2` 등으로 좁힐 수 있다.
-2. **Group by → Group**을 선택한다. 예를 들어 `DarkPoint · strict · fm_sample · seed 42`와 같은 설정의 다른 학습 시드가 묶인다. 그룹 이름 끝의 식별자는 평가 시드, 후보 수 등 세부 설정을 구분한다. `method=fm_sample` 등으로 방법을 좁힐 수 있다.
-3. 학습량을 맞춰 비교할 때는 `eval_ID`, `eval_OOD`를 총 전이 수 기준으로 따로 본다. `ID`, `OOD` 곡선은 각 실행의 마지막 평가라 체크포인트가 다를 수 있다.
+1. In Runs, select `snapshot=current` and `task=DarkPoint` or `task=DarkPoint-Multimodal`. The general variant can be narrowed with `study=darkpoint_strict`, `seed_role=training`, and the multimodal variant with `job=evaluation`, `modes=2` and so on.
+2. Select **Group by → Group**. For example, other training seeds of a setting like `DarkPoint · strict · fm_sample · seed 42` are grouped together. The identifier at the end of a group name distinguishes detailed settings such as the evaluation seed and the number of candidates. Methods can be narrowed with `method=fm_sample` and so on.
+3. To compare at matched amounts of training, look at `eval_ID` and `eval_OOD` separately by total transition count. The `ID` and `OOD` curves are the last evaluation of each run, so the checkpoints can differ.
 
-`seed_role=estimator`는 추정기 시드, `fixed`는 고정 대조군, `aggregate`는 이미 집계된 결과다. 전체 이름과 그룹은 [run_groups.csv](../outputs/offline/run_groups.csv)에 있다. 가져오기 명령은 현재 index.json의 W&B 파일만 사용한다. 로컬 서버에 동일한 ID가 있으면 이름, 그룹, 작업 유형과 태그만 갱신하고, 이전 스냅숏은 일괄 전송하지 않는다.
+`seed_role=estimator` is an estimator seed, `fixed` is a fixed control, and `aggregate` is an already aggregated result. All names and groups are in [run_groups.csv](../outputs/offline/run_groups.csv). The import command uses only the W&B files in the current index.json. If the local server already has the same ID, only the name, group, job type and tags are updated, and older snapshots are not sent in bulk.
 
-## HTML로 보기
+## Viewing as HTML
 
-1. VS Code Remote SSH에서 `outputs/offline/index.html`을 다운로드해 로컬 브라우저로 연다. JavaScript를 실행할 수 있는 일반 브라우저가 필요하다. 그래프와 수치가 파일에 내장되어 있다.
-2. 실험군 → 데이터 → 시드를 고르고 왼쪽에서 최대 6개를 선택한다. 곡선 위에 마우스를 올리면 각 기록의 가장 가까운 x와 수치가 나온다. 학습량이 다르면 범례와 경고를 확인한다.
-3. 아래 수치 표에서 한 조건을 고르고 파라미터, 원자료 경로, W&B 파일 위치를 확인한다. 선택 데이터 CSV는 현재 선택한 곡선들의 반올림 전 수치를 내보낸다. CSV의 비율은 0~1 범위다.
+1. In VS Code Remote SSH, download `outputs/offline/index.html` and open it in a local browser. An ordinary browser that can run JavaScript is required. The plots and numbers are embedded in the file.
+2. Pick study → data → seed and select up to 6 on the left. Hovering over a curve shows the nearest x and value of each record. If the amounts of training differ, check the legend and the warning.
+3. Pick one condition in the numbers table below and check its parameters, raw data path and W&B file location. Selected data CSV exports the unrounded values of the currently selected curves. Ratios in the CSV are in the 0~1 range.
 
-서버에서 갱신되는 화면을 보려면 프로젝트 루트에서 아래 명령으로 보고서 폴더만 열고 VS Code의 포트 탭에서 8765를 로컬로 전달한다. 로컬 브라우저로 http://127.0.0.1:8765/ 에 접속한다. 작업이 끝나면 Ctrl+C로 닫는다.
+To view a screen that updates on the server, serve only the report folder with the command below from the project root and forward port 8765 locally in the Ports tab of VS Code. Open http://127.0.0.1:8765/ in a local browser. Close it with Ctrl+C when done.
 
 ```bash
 python -m http.server 8765 --bind 127.0.0.1 --directory outputs/offline
 ```
 
-## 갱신
+## Updating
 
-프로젝트 환경에서 실행한다. HTML과 CSV에는 NumPy만 있으면 된다. W&B 기록까지 만들려면 W&B SDK가 필요하다. 새 환경에서는 프로젝트의 logging 추가 의존성을 설치한다. 설치 후에는 모듈 실행 대신 `icrl-offline` 명령을 쓸 수도 있다.
+Run in the project environment. HTML and CSV need only NumPy. Creating the W&B records as well needs the W&B SDK. In a new environment, install the project's logging extra dependencies. After installation, the `icrl-offline` command can be used instead of running the module.
 
 ```bash
-# 현재 데이터를 HTML, CSV, W&B 오프라인 파일로 저장
+# Save the current data as HTML, CSV and W&B offline files
 PYTHONPATH=src python -m icrl_bench.tracking.offline
 
-# W&B 기록 없이 화면과 CSV만 갱신
+# Update only the screen and CSV, without W&B records
 PYTHONPATH=src python -m icrl_bench.tracking.offline --html-only
 
-# 60초마다 파일 갱신. 브라우저에서 새로고침
+# Update the files every 60 seconds. Refresh in the browser
 PYTHONPATH=src python -m icrl_bench.tracking.offline --html-only --watch 60
 
-# 특정 실험군을 별도 폴더로 추출
+# Extract a specific study into a separate folder
 PYTHONPATH=src python -m icrl_bench.tracking.offline --study darkpoint_strict --output outputs/strict
 ```
 
-학습 중인 Python 프로세스에 연결하지 않고 로컬에 저장된 로그를 읽는다. 원격에서 복사되지 않은 정보는 나타나지 않는다. W&B는 offline 모드로만 실행하며 클라우드 업로드는 하지 않는다. 같은 프로젝트에서 내용이 바뀐 기록만 새 스냅숏으로 남긴다. 과거 스냅숏을 포함한 전체 목록은 snapshots.json이다. 현재 비교 대상은 index.json을 기준으로 확인한다. HTML 전용 갱신 후 변경된 조건은 새 W&B 기록을 만들 때까지 wandb 경로가 비어 있을 수 있다.
+It reads locally stored logs without attaching to the Python processes that are training. Information not copied from remote does not appear. W&B runs only in offline mode and nothing is uploaded to the cloud. Within the same project, only records whose content changed are kept as new snapshots. The full list including past snapshots is snapshots.json. Check what is currently compared against index.json. For conditions changed after an HTML-only update, the wandb path may be empty until new W&B records are created.
 
-## 데이터 해석
+## Interpreting the data
 
-|그룹|가로축과 의미|
+|Group|Horizontal axis and meaning|
 |---|---|
-|train|각 학습 로그가 기록한 환경 전이, optimizer 업데이트 또는 epoch|
-|eval_ID, eval_OOD|준비 비용 포함 총 전이별 K개 에피소드의 누적 Return, 평균 Cost, 에피소드 위반율|
-|ID, OOD|각 조건의 가장 최근 평가에서 k=1,…,K의 적응 곡선|
-|ID_reset, OOD_reset|XLand의 에피소드별 이력 초기화 대조군|
+|train|Environment transitions, optimizer updates or epochs recorded by each training log|
+|eval_ID, eval_OOD|Cumulative Return, mean Cost and episode violation rate of K episodes, by total transitions including the preparation cost|
+|ID, OOD|Adaptation curve for k=1,…,K from the most recent evaluation of each condition|
+|ID_reset, OOD_reset|XLand control with history reset every episode|
 
-- metrics.csv는 모든 곡선의 수치다. 과제별 원본은 DarkPoint의 evaluation JSON 안 by_trial, 통제 실험의 curves.csv 옆 trials.csv, XLand의 ID/OOD NPZ에 남는다. XLand Teacher는 각 실험군의 eval-920 폴더에서 평가를 읽는다.
-- 누적 에피소드 위반율은 k까지의 모든 완료 에피소드 중 위반 비율이다. 한 번 이상 위반한 과제 비율은 별도 지표다. XLand의 비용·예산은 해당 없음으로 처리한다.
-- M1, M2, M4는 가능한 목표의 개수다. 같은 추정기를 여러 조건에서 평가할 수 있다. 시드는 학습 또는 추정기 시드이며 fixed는 고정 대조군, aggregate는 CSV에 개별 시드 구분이 없는 결과다. darkpoint_decision은 감사에서 통과한 matched의 전체 geometry 곡선만 사용한다.
-- 현재 변환기는 [records.py](../src/icrl_bench/tracking/records.py)의 DarkPoint, Experiment C, XLand 형식을 지원한다. 이전 F1 로그와 임의의 외부 W&B 파일은 자동으로 가져오지 않는다. [공통 인터페이스](icrl_interfaces.md)
+- metrics.csv holds the numbers of every curve. Per-task originals remain in by_trial inside the DarkPoint evaluation JSON, in trials.csv next to curves.csv for the controlled experiment, and in the ID/OOD NPZ for XLand. The XLand Teacher evaluation is read from the eval-920 folder of each study.
+- The cumulative episode violation rate is the fraction of violations among all complete episodes up to k. The fraction of tasks with at least one violation is a separate metric. XLand cost and budget are treated as not applicable.
+- M1, M2, M4 are the number of possible goals. The same estimator can be evaluated under several conditions. The seed is the training or estimator seed; fixed is a fixed control, and aggregate is a result whose CSV does not distinguish individual seeds. darkpoint_decision uses only the full-geometry curves of matched that passed the audit.
+- The current converter supports the DarkPoint, Experiment C and XLand formats of [records.py](../src/icrl_bench/tracking/records.py). Old F1 logs and arbitrary external W&B files are not imported automatically. [Common interface](icrl_interfaces.md)

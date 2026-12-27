@@ -113,16 +113,16 @@ def pipeline():
             finalize('E260','E260')
             return
         assert json.loads((D/'manifest.json').read_text())==meta()
-        log('CPU 동결 평가 시작. 동결 3시드. E258 평가 난수 재사용, 접촉 대응 채점 대 평균 채점. 추가 훈련 0.')
+        log('Starting CPU frozen evaluation. 3 frozen seeds. E258 evaluation randomness reused, contact-paired scoring versus mean scoring. Additional training 0.')
         with cf.ThreadPoolExecutor(max_workers=9) as pool:
             jobs={pool.submit(launch,j):j for j in JOBS}
             while True:
                 pending=[f for f in jobs if not f.done()]
                 count=len(list(RAW.glob('*.json')))
                 bad=[jobs[f] for f in jobs if f.done() and f.result()!=0]
-                status=f'{count}/2070 시행 저장, 미완료 조합 {len(pending)}, 비정상 종료 {bad}'
+                status=f'{count}/2070 trials saved, incomplete combinations {len(pending)}, abnormal exits {bad}'
                 log(status)
-                (D/'status.md').write_text('# E260 Ambiguous Door\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[설계](registered.md)\n')
+                (D/'status.md').write_text('# E260 Ambiguous Door\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Design](registered.md)\n')
                 if not pending:break
                 cf.wait(pending,timeout=60)
         if halted():raise SystemExit(8)

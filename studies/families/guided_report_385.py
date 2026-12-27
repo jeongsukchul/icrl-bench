@@ -4,12 +4,12 @@ from shape_publish import package,report
 def decision(r):
     x=r['OOD/Guided-Joint']
     base=r['ID/Guided-Joint']
-    if x['hi']<3:return '기각 · OOD 관측 보정 3%p 이득 미달'
+    if x['hi']<3:return 'rejected · OOD observation-correction gain below 3%p'
     if x['mean']>=3 and min(x['lo'],r['OOD/Guided-Reverse']['lo'],r['OOD/Guided-Random']['lo'])>0 and base['mean']>=0 and base['lo']>=-2:
         controls=(*prev.METHODS,'Fixed40','Point','Gaussian','FM','Separate')
         win=all(r['OOD/Guided-'+m]['lo']>0 for m in controls)
-        return '지지 · OOD 관측 보정 효과, 전체 대조 우위 '+('지지' if win else '미확정')
-    return '보류 · OOD 관측 보정 이득 미확정'
+        return 'supported · OOD observation-correction effect, advantage over all controls '+('supported' if win else 'undetermined')
+    return 'on hold · OOD observation-correction gain undetermined'
 
 def verify_samples(b):
     for name,src,direction in [('Guided','Joint',-1),('Reverse','Joint',1),('Separate','FM',-1),('Random','Joint',0)]:
@@ -27,11 +27,11 @@ def pairing(trace):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E385 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|누적 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E385 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact at center 6 in both splits. Per-attempt values are relative to those who attempted, cumulative ones to all worlds.'
+    curves=['# E385 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|Cumulative Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E385 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at 1 %|Success rate within 2 %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={};arrays={};banks={}
     with np.load(INPUT) as datafile:
@@ -95,7 +95,7 @@ def publish():
                 md['config'].update(comparison_suite='push_guided',comparison_variable='gradient_direction',training_budget='frozen E363' if m in METHODS[:8] else '384 worlds 1200x128')
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2042120385+pos).integers(256,size=(10000,256))
         w=np.stack([np.bincount(v,minlength=256) for v in ix])/256
@@ -119,9 +119,9 @@ def publish():
                 add(m+'-'+n+suffix,v[m][:,:,j]-v[n][:,:,j],w,(m,n) in shown)
     verdict=decision(stats)
     assert len(jobs)==126
-    lines=['# E385 · Push Bar 명령 이력과 동역학 보정','',verdict,'',desc,'',rules,
-           '[전 회차](E385/episodes.md) · [대응 대조](E385/contrasts.md)','',
-           '주대조 Guided−Joint. 6시드 고정, 기하 256개 단위 1만 회 재표집. OOD는 기하 변화. Cost·예산·위반율 미정의.',
+    lines=['# E385 · Push Bar command history and dynamics correction','',verdict,'',desc,'',rules,
+           '[All episodes](E385/episodes.md) · [Paired contrasts](E385/contrasts.md)','',
+           'Primary contrast Guided−Joint. 6 seeds fixed, 10,000 resamples over 256 geometry units. OOD is a geometry change. Cost, budget and violation rate undefined.',
            '',*diag,'',*table,'','W&B train update·loss, eval ID·OOD/episode, cumulative_success, cumulative_return.']
     write(D/'counts.json',**counts)
     guard()

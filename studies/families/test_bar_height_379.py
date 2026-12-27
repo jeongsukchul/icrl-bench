@@ -19,14 +19,14 @@ class Height(TestCase):
         self.assertFalse(b.measure(x)['ordered'])
     def test_limits(self):
         t={(s,m):dict(missing=0,start_diff=0,hand_diff=0,cmd_diff=0,ordered=32) for s in b.SPLITS for m in b.METH}
-        self.assertTrue(b.verdict(t).startswith('지지'))
+        self.assertTrue(b.verdict(t).startswith('supported'))
         t['ID','Native']['ordered']=31
-        self.assertTrue(b.verdict(t).startswith('보류'))
+        self.assertTrue(b.verdict(t).startswith('on hold'))
         t['OOD','Fixed']['cmd_diff']=1
-        self.assertTrue(b.verdict(t).startswith('기각'))
+        self.assertTrue(b.verdict(t).startswith('rejected'))
         for key in ['missing','start_diff']:
             t['ID','Native'][key]=1
-            self.assertTrue(b.verdict(t).startswith('보류'))
+            self.assertTrue(b.verdict(t).startswith('on hold'))
             t['ID','Native'][key]=0
     def test_geometry(self):
         zset=set()

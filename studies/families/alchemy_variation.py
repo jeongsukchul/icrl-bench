@@ -222,16 +222,16 @@ def diagnostic(z,D,base,m):
 def decision(st):
     def status(names):
         for k in names:
-            if st['OOD'][k]['hi']<.05:return '미달'
+            if st['OOD'][k]['hi']<.05:return 'below threshold'
         for k in names:
             r=st['OOD'][k]
-            if r['mean']<.05 or min(r['lo'],*r['seeds'],st['ID'][k]['mean'])<=0:return '보류'
-        return '지지'
+            if r['mean']<.05 or min(r['lo'],*r['seeds'],st['ID'][k]['mean'])<=0:return 'on hold'
+        return 'supported'
     first=status(['FM/A-M'])
-    second='후속 검정 미진입'
-    if first=='지지':
-        second='행동 직접 선별 대비 '+status(['FM/A-R','FM-DPT/A-R','FM-ASTEROID/A-R'])
-    return 'FM 변동량 일치 대조 대비 '+first+' · '+second
+    second='follow-up test not entered'
+    if first=='supported':
+        second='versus direct action selection '+status(['FM/A-R','FM-DPT/A-R','FM-ASTEROID/A-R'])
+    return 'versus the FM variation-matched control '+first+' · '+second
 
 def audit(k,w,D,fn):
     guard(True)
@@ -248,7 +248,7 @@ def audit(k,w,D,fn):
         else:
             for name in ('action','reward','uuid'):eq(z[name],ref[name])
         result[m]=diagnostic(z,D,base,m)
-    log(f'{SPLITS[d]} s{s} 관측·표본·확률·가치 검산')
+    log(f'{SPLITS[d]} s{s} observations, samples, probabilities and values verified')
     return result
 
 def publish(raws):
@@ -270,20 +270,20 @@ def publish(raws):
                     if ref!=m and k in vals[ref]:q[m+'-'+ref+'/'+k]=stat(x-vals[ref][k])
             def fmt(k):
                 a=q.get(m+'/'+k)
-                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else '해당 없음'
-            brief.append('|'+sp+'|'+m+' [혼합 · 휴리스틱 포함]|'+'|'.join(map(fmt,['U','A','M','R','alpha','A-M','A-R','A-U','M-U','R-U']))+'|')
+                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else 'not applicable'
+            brief.append('|'+sp+'|'+m+' [mixed · includes heuristic]|'+'|'.join(map(fmt,['U','A','M','R','alpha','A-M','A-R','A-U','M-U','R-U']))+'|')
         for ref in ('DPT','ASTEROID'):
             q['FM-'+ref+'/A-R']=stat(vals['FM']['A']-vals[ref]['R'])
         for name,v in q.items():
             pairs.append(f"|{sp}|{name}|{v['mean']:.7f}|[{v['lo']:.7f}, {v['hi']:.7f}]|"+' / '.join(f'{x:.7f}' for x in v['seeds'])+f"|{v['DPT']:.7f}|{v['ASTEROID']:.7f}|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    text='오프라인 진단. U 균등, A 원후보, M 변동량 일치, R 행동 직접 선별. alpha는 혼합 비율. [정답 참조] 실제 Q 기대값과 묶음별 대응 95% 구간.'
-    (D/'contrasts.md').write_text('\n'.join(['# E347 · 대응 통계와 수집자별 평균',dec,rules,text,'','|분할|대조|평균|구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|','|---|---|---|---|---|---|---|',*pairs])+'\n')
-    lines=['# E347 · Alchemy 후보 구조와 행동 변동','',dec,'',rules,'',text,
-        'FM A−M 통과 후 FM A와 FM·DPT·ASTEROID R 대조. 각 0.05 기준. [시드·대응 차이](E347/contrasts.md) · [통계](E347/statistics.json)','',
-        '|분할|방법|U|A|M|R|alpha|A−M|A−R|A−U|M−U|R−U|','|'+'---|'*12,*brief]
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    text='Offline diagnostic. U uniform, A original candidates, M variation-matched, R direct action selection. alpha is the mixing ratio. [ground-truth reference] Actual Q expectations and paired 95% intervals per group.'
+    (D/'contrasts.md').write_text('\n'.join(['# E347 · Paired statistics and per-collector means',dec,rules,text,'','|Split|Contrast|Mean|Interval|52 / 53 / 54|DPT collection|ASTEROID collection|','|---|---|---|---|---|---|---|',*pairs])+'\n')
+    lines=['# E347 · Candidate structure and action variation in Alchemy','',dec,'',rules,'',text,
+        'After FM A−M passes, FM A versus the R of FM·DPT·ASTEROID. Threshold 0.05 each. [Seeds and paired differences](E347/contrasts.md) · [Statistics](E347/statistics.json)','',
+        '|Split|Method|U|A|M|R|alpha|A−M|A−R|A−U|M−U|R−U|','|'+'---|'*12,*brief]
     for m in BASE:
         for i,s in enumerate(SS):
             row={sp+'/'+k:v['seeds'][i] for sp in SPLITS for name,v in st[sp].items() for method,k in [name.split('/')] if method==m}
@@ -321,7 +321,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E347','E347')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

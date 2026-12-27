@@ -123,11 +123,11 @@ def stream(e):
 
 
 def decide(d,lo,hi,wins,di,safe,upper):
-    if not safe:return '안전 보류'
-    if di<-.2 or hi<.2:return '실용 우위 기각'
+    if not safe:return 'safety on hold'
+    if di<-.2 or hi<.2:return 'practical advantage rejected'
     if d>=.2 and lo>0 and wins>=2:
-        return '통과' if upper else '안전 구간 보류'
-    return '미결'
+        return 'passed' if upper else 'safety interval on hold'
+    return 'inconclusive'
 
 
 def summarize(e):
@@ -136,20 +136,20 @@ def summarize(e):
     def ci(arr):
         by_task=arr.mean(0)
         return np.quantile(by_task[idx].mean(-1),[.0125,.9875])
-    history=('최근 81개 전이와 완료 회차별 첫 최대 보상 전이 유지. 매 행동마다 64차원 코드 한 개. '
-             '규칙 1–2개 ID, 3개 OOD. 비용·위반 미정의.' if e!='E66' else
-             '회차 간 전체 공개 이력 유지. 매 회차 시작에 32차원 코드 한 개. 고정 시작, 회차마다 원래 예산 복원, 비용이 예산을 넘으면 위반.')
-    lines=[f'# {e} · {TITLE[e]} Teacher 정책 이전','',
-           f'학습 시드 42·43·44, 평가 {es(PARENT[e])}, ID/OOD 분할별 256과제, K20 H{H[e]}. '+history,
-           'Frozen은 Teacher 복사 그대로, Adapt는 복사 후, Random은 동일 구조 무작위 초기화 후 행동 분포 KL을 최소화했다. '
-           '4000회 × 64, 동결 추정기. 학습과 평가에 실제 숨은 정보는 행동 입력으로 제공하지 않는다. 정답은 지도와 진단에만 사용한다.',
-           f'[전 회차]({e}/episodes.md) · [시드별]({e}/seeds.csv) · [검증 오차]({e}/validation.csv) · [설계 검토](../checks/E65-66-design.md)']
+    history=('Keeps the latest 81 transitions and the first max-reward transition of each complete episode. One 64-dim code per action. '
+             'ID 1–2 rules, OOD 3. Cost and violation undefined.' if e!='E66' else
+             'Full public history retained across episodes. One 32-dim code at the start of every episode. Fixed start, original budget restored every episode, violation when cost exceeds the budget.')
+    lines=[f'# {e} · {TITLE[e]} Teacher policy transfer','',
+           f'Training seeds 42·43·44, evaluation {es(PARENT[e])}, 256 tasks per ID/OOD split, K20 H{H[e]}. '+history,
+           'Frozen is the Teacher copy as is; Adapt minimized the action-distribution KL after copying, Random after random initialization of the same architecture. '
+           '4000 updates × 64, frozen estimator. Actual hidden information is not given as action input in training or evaluation. The ground truth is used only for supervision and diagnostics.',
+           f'[All episodes]({e}/episodes.md) · [Per seed]({e}/seeds.csv) · [Validation error]({e}/validation.csv) · [Design review](../checks/E65-66-design.md)']
     if e=='E67':
         lines[-1]=lines[-1].replace('E65-66-design','E67-design')
-        lines.extend(['','2층 causal Transformer + 2층 cross-attention decoder, 폭 64, 4 heads, 152064 파라미터. '
-                      '추정기 2000 × 64. FM은 매 Euler 단계마다 시간과 코드로 이력을 조회한다. Gaussian은 학습한 질의로 읽는다. '
-                      '행동마다 단일 표본, E65와 동일한 공간 점수 및 MLP 정책. '
-                      '[E65 원본](E65.md) · [추정기 검증 곡선](E67/estimators.csv)'])
+        lines.extend(['','2-layer causal Transformer + 2-layer cross-attention decoder, width 64, 4 heads, 152064 parameters. '
+                      'Estimator 2000 × 64. FM queries the history with time and code at every Euler step. Gaussian reads with a learned query. '
+                      'A single sample per action, the same spatial score and MLP policy as E65. '
+                      '[E65 original](E65.md) · [Estimator validation curves](E67/estimators.csv)'])
         records=[dict(seed=cfg['config']['seed'],method=cfg['config']['method'],**r)
                  for cfg,rows in transformer_entries(False) for r in rows]
         csvout(dest/'estimators.csv',records)
@@ -157,9 +157,9 @@ def summarize(e):
     paths=[]
     seeds=[]
     val=[]
-    episodes=[f'# {e} · 회차별 및 누적 결과','위반율 단위는 %. discovered는 최초 성공을 경험한 과제 비율이다.']
+    episodes=[f'# {e} · Per-episode and cumulative results','Violation rate is in %. discovered is the share of tasks that experienced a first success.']
     for sp in SPLITS:
-        lines+=['','## '+sp,'','|방법|누적 Return|평균 Cost|회차 위반율|발견율|코드 MSE|42 / 43 / 44 Return|',
+        lines+=['','## '+sp,'','|Method|Cumulative Return|Mean Cost|Episode violation rate|Discovery rate|Code MSE|42 / 43 / 44 Return|',
                 '|---|---:|---:|---:|---:|---:|---|']
         data[sp]={}
         ref=None
@@ -194,7 +194,7 @@ def summarize(e):
             costs=f"{d['cost'].mean():.3f}|{d['violation'].mean():.2f}%" if 'cost' in d else '—|—'
             seedr=' / '.join(f'{u:.3f}' for u in d['return'].sum(-1).mean(1))
             lines.append(f"|{label}|{c['cumulative_return'][-1]:.3f}|{costs}|{c['discovered'][-1]:.2%}|{d['z_mse'].mean():.5f}|{seedr}|")
-    lines+=['','## 대응 비교','','|대조|ID ΔR / ΔC / Δ위반%p|OOD ΔR / ΔC / Δ위반%p|OOD ΔR 97.5% 구간|개선 시드|판정|',
+    lines+=['','## Paired comparisons','','|Contrast|ID ΔR / ΔC / ΔViolation %p|OOD ΔR / ΔC / ΔViolation %p|OOD ΔR 97.5% interval|Improved seeds|Verdict|',
             '|---|---|---|---|---|---|']
     effects=[('FMAdapt','FMFrozen'),('FMAdapt','FMRandom'),('FMAdapt','GaussianAdapt'),
              ('GaussianAdapt','GaussianFrozen'),('GaussianAdapt','GaussianRandom'),
@@ -225,23 +225,23 @@ def summarize(e):
             vals.append(col)
         lo,hi=ci(total)
         wins=int((total.mean(1)>0).sum())
-        title=labels[0]+'−'+labels[1] if len(labels)==2 else 'FM−Gaussian 초기화 이득 차이'
+        title=labels[0]+'−'+labels[1] if len(labels)==2 else 'FM−Gaussian initialization gain difference'
         if e=='E67' and len(labels)==4:
-            title='FM−Gaussian 구조 변경 이득 차이'
-        result='보조'
+            title='FM−Gaussian architecture-change gain difference'
+        result='auxiliary'
         if i<(2 if e=='E67' else 3) and gate:
             result=decide(total.mean(),lo,hi,wins,di,safe,upper)
-            if e=='E67' and result=='통과' and wins<3:
-                result='미결'
+            if e=='E67' and result=='passed' and wins<3:
+                result='inconclusive'
             verdict.append(title+' '+result)
-            gate=result=='통과'
+            gate=result=='passed'
         lines.append(f'|{title}|{vals[0]}|{vals[1]}|[{lo:+.3f}, {hi:+.3f}]|{wins}/3|{result}|')
     lines.insert(2,'**'+' · '.join(verdict)+'**')
-    lines+=['','세 시드 평균 후 같은 과제 5000회 대응 재표집. 학습 시드 불확실성은 포함하지 않는다. '
-            '이전 개발 분할을 재사용했다. 초기화, 추가 적응, FM 자체의 기여를 구분한다. '
-            '오프라인 이력과 정책 주행 이력이 다르며, 추정 오차와 행동 간 인과성은 입증하지 않는다.',
-            'W&B에서 config.method로 그룹화하고 eval의 ID/episode와 OOD/episode에 대해 cumulative_return을 본다. '
-            'DarkPoint는 mean_cost와 cumulative_violation을 함께 확인한다. train은 train/updates 대비 train/kl과 validation/action_error를 본다.']
+    lines+=['','Mean over three seeds, then 5000 paired resamples of the same tasks. Training-seed uncertainty is not included. '
+            'An earlier development split was reused. Separates the contributions of initialization, additional adaptation and FM itself. '
+            'Offline history and policy-run history differ, and causality between estimation error and action is not established.',
+            'In W&B, group by config.method and look at cumulative_return over ID/episode and OOD/episode of eval. '
+            'For DarkPoint, also check mean_cost and cumulative_violation. For train, look at train/kl and validation/action_error against train/updates.']
     assert len(paths)==36 and len(seeds)==(960 if e=='E67' else 720)
     csvout(dest/'seeds.csv',seeds)
     csvout(dest/'validation.csv',[{k:row.get(k,'') for k in sorted(set().union(*val))} for row in val])
@@ -253,8 +253,8 @@ def watch(e):
     while not all(raw(e,s,m,p).exists() for s,m,p in product(SEEDS,METHODS,SPLITS)):
         time.sleep(10)
     summarize(e)
-    prompt='Korean, no tools. Independently verify the registered verdict, caveats. 100 words.\n'
-    prompt+=protocol(e).read_text()+'\n'+(outdir(e)/'draft.md').read_text().split('[로컬 W&B]')[0]
+    prompt='English, no tools. Independently verify the registered verdict, caveats. 100 words.\n'
+    prompt+=protocol(e).read_text()+'\n'+(outdir(e)/'draft.md').read_text().split('[Local W&B]')[0]
     try:
         rev=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools','','--no-session-persistence'],
                            input=prompt,text=True,capture_output=True,timeout=130)

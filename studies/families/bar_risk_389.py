@@ -111,15 +111,15 @@ def summarize(x,ix):
 def decision(t):
     o=t['OOD'];i=t['ID'];keys=['GainConstant','GainPerm']
     vals=[q[k] for k in keys for q in (i,o)]+[o['Native']]
-    if any('mean' not in v for v in vals):return '보류'
-    if any(o[k]['hi']<3 or i[k]['hi']< -1 for k in keys) or o['Native']['hi']<50:return '실용 기준 미달'
-    if all(o[k]['mean']>=3 and o[k]['lo']>0 and min(o[k]['blocks'])>0 and i[k]['mean']>=-1 for k in keys) and o['Native']['lo']>50 and min(o['GainBin']['n'])>=50 and o['GainBin'].get('lo',-1)>0:return '선별 지지'
-    return '보류'
+    if any('mean' not in v for v in vals):return 'on hold'
+    if any(o[k]['hi']<3 or i[k]['hi']< -1 for k in keys) or o['Native']['hi']<50:return 'below practical threshold'
+    if all(o[k]['mean']>=3 and o[k]['lo']>0 and min(o[k]['blocks'])>0 and i[k]['mean']>=-1 for k in keys) and o['Native']['lo']>50 and min(o['GainBin']['n'])>=50 and o['GainBin'].get('lo',-1)>0:return 'selection supported'
+    return 'on hold'
 def publish(data):
     stats={};curves={};jobs=[]
-    rows=['|분할|항목|일치율 또는 차이|기하 대응 95% 구간|적격 기하 수 (블록 순)|블록 평균|','|---|---|---|---|---|---|']
-    details=['# E389 · 시드별 순위 일치율과 적격 비율','', '|분할|시드|항목|E386 / E387 / E388 일치율 %|적격 비율 %|','|---|---|---|---|---|']
-    def fmt(xs):return ' / '.join(f'{x:.3f}' if np.isfinite(x) else '[미확인]' for x in xs)
+    rows=['|Split|Item|Concordance or difference|Geometry-paired 95% interval|Eligible geometries (in block order)|Block means|','|---|---|---|---|---|---|']
+    details=['# E389 · Per-seed rank concordance and eligible fraction','', '|Split|Seed|Item|E386 / E387 / E388 concordance %|Eligible fraction %|','|---|---|---|---|---|']
+    def fmt(xs):return ' / '.join(f'{x:.3f}' if np.isfinite(x) else '[unverified]' for x in xs)
     for j,sp in enumerate(SPLITS):
         ix=np.random.default_rng([2042450389,j]).integers(256,size=(3,10000,256))
         x={k:np.array([[data[s][f'{sp}_{b}_{k}'] for s in SEEDS] for b in BLOCKS]) for k in (*METHODS,'Matched')}
@@ -128,25 +128,25 @@ def publish(data):
         stats[sp]={}
         for m,y in x.items():
             t=stats[sp][m]=summarize(y,ix)
-            value=f"{t['mean']:.3f}|[{t['lo']:.3f}, {t['hi']:.3f}]" if 'mean' in t else '[미확인]|[미확인]'
-            rows.append(f"|{sp}|[휴리스틱] {m}|{value}|{t['n']}|{fmt(t.get('blocks',[]))}|")
+            value=f"{t['mean']:.3f}|[{t['lo']:.3f}, {t['hi']:.3f}]" if 'mean' in t else '[unverified]|[unverified]'
+            rows.append(f"|{sp}|[heuristic] {m}|{value}|{t['n']}|{fmt(t.get('blocks',[]))}|")
             for l,s in enumerate(SEEDS):
                 yy=y[:,l]
                 v=average(yy,1)
-                details.append(f'|{sp}|{s}|[휴리스틱] {m}|{fmt(v)}|{fmt(100*np.isfinite(yy).mean(1))}|')
+                details.append(f'|{sp}|{s}|[heuristic] {m}|{fmt(v)}|{fmt(100*np.isfinite(yy).mean(1))}|')
                 if m in METHODS:
                     for k in range(3):
                         point=curves.setdefault((m,s,k),dict(block=BLOCKS[k]))
                         point[sp+'/eligible_fraction']=float(np.isfinite(yy[k]).mean())
                         if np.isfinite(v[k]):point[sp+'/concordance']=float(v[k])
                         if m=='SameBin' and np.isfinite(v[k]):point[sp+'/matched_native']=float(average(x['Matched'][k,l],0))
-    rule=PLAN.read_text().split('## 자료와 고정 방법')[1].split('등록은 E389')[0].strip()
+    rule=PLAN.read_text().split('## Data and fixed method')[1].split('Registered as E389')[0].strip()
     for m,s in itertools.product(METHODS,SEEDS):
         md,series=package('E389','Push risk','Constant',m,s,[curves[m,s,k] for k in range(3)],eval_seed=ES,K=2,H=500,history='retained',rules=rule)
         md['config'].update(comparison_suite='push_risk',comparison_variable='sigma_assignment')
         jobs.append((md,series))
-    verdict='같은 기하 안에서 분산으로 접촉 실패를 구별하는 신호 '+decision(stats)
-    lines=['# E389 · Push Bar 실패 순위 · 탐색적 오프라인 진단','',verdict,'',rule,'','[휴리스틱] GainConstant·GainPerm은 Native에서 해당 대조를 뺀 %p다. [휴리스틱] GainBin은 같은 칸 안에서 Matched 원점수에서 SameBin 교환 기준을 뺀 %p다. 다른 행의 단위는 %다. [시드와 적격률](E389/details.md) · [기하별 집계](E389/statistics.json)','',*rows,'','W&B block, ID·OOD concordance, eligible_fraction.']
+    verdict='signal that distinguishes contact failure by variance within the same geometry '+decision(stats)
+    lines=['# E389 · Push Bar failure ranking · exploratory offline diagnostic','',verdict,'',rule,'','[heuristic] GainConstant·GainPerm are Native minus the respective control, in %p. [heuristic] GainBin is the Matched raw score minus the SameBin swap baseline within the same cell, in %p. Other rows are in %. [Seeds and eligibility rates](E389/details.md) · [Per-geometry aggregates](E389/statistics.json)','',*rows,'','W&B block, ID·OOD concordance, eligible_fraction.']
     (D/'details.md').write_text('\n'.join(details[:2]+[rule,'']+details[2:])+'\n')
     write(D/'statistics.json',**stats)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -165,7 +165,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E389','E389')
-    log('E389 발행 완료')
+    log('E389 publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

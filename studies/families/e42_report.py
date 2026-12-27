@@ -110,7 +110,7 @@ def analyze():
     passing=good and np.all(diff()>=.02) and np.all(ci[0,:2]>0) and np.all(diff('alt')>0)
     passing=passing and all(np.all(diff(key=key)>0) for key in ('Outer','Inner','GMM16','FM+'))
     passing=passing and records['All']['hit2'][4]>records['All']['hit2'][3]
-    verdict='C 설계 검토' if passing else ('현 과제 확대 기각' if good and np.any(ci[1,:2]<.02) else '미결 · 보류')
+    verdict='C design review' if passing else ('expansion of current task rejected' if good and np.any(ci[1,:2]<.02) else 'inconclusive · on hold')
     return records,ci,checks,rep,pairs,max(err),zeros,verdict
 
 
@@ -135,26 +135,26 @@ def generate():
     def row(k,v):
         return f'|{k}|'+''.join(f'{100*a:.3f}|' for a in v)
     v=rec['All']['hit2']
-    lines=[f'# E42 · 분포 모양의 결정 가치 · {verdict}','','기존 2D 탐색에서 성공 전 이력을 고정한 두 번의 탐색 적중률(%). 적중 후에는 같은 행동을 반복한다. 첫 시도 전(k=0)은 주 지표에서 제외했다.',
-           '', '|조건|'+'|'.join(METHODS)+'|','|---|'+ '---:|'*5]
+    lines=[f'# E42 · Decision value of the distribution shape · {verdict}','','Hit rate (%) of two searches with the pre-success history held fixed, in the existing 2D search. After a hit the same action is repeated. Before the first attempt (k=0) is excluded from the primary metric.',
+           '', '|Condition|'+'|'.join(METHODS)+'|','|---|'+ '---:|'*5]
     lines.extend(row(k,r['hit2']) for k,r in rec.items())
     lines += [row(k,rec['All'][k]) for k in ('hit1','expected','alt','repeat')]
-    lines += ['',f"모든 조건에서 k≥2 이력 {rec['All']['count']:,}개. 평가 101–108 × 128세계, 세계별 ID·바깥 +.06/+.12·안쪽 −.06/−.12. 행동원은 학습 시드 42의 FM+ 및 GMM16 set이다. 방향 후보 2/4/8과 행동원 2개 조합을 균등 가중했다. 기존 K=40, H=1에서 첫 8회까지 이력 유지. 새 정책 학습·주행과 안전 비용은 없다.",
-              '', 'hit1은 첫 선택 적중, expected는 수치 사후 기대 적중, alt는 보조 격자, repeat는 독립 적분이다. Draw는 같은 분포에서 뽑은 표본의 원판 빈도를 사용한다. 표본 좌표 평균을 사용하지 않는다.',
-              '', '## 동일 세계 차이와 95% 구간 (%p)','']
+    lines += ['',f"{rec['All']['count']:,} histories with k≥2 across all conditions. Evaluation 101–108 × 128 worlds, per world ID · outer +.06/+.12 · inner −.06/−.12. The behavior sources are the FM+ and GMM16 set of training seed 42. Combinations of 2/4/8 direction candidates and the 2 behavior sources are weighted equally. History kept up to the first 8 episodes at the existing K=40, H=1. No new policy training or rollouts, and no safety cost.",
+              '', 'hit1 is the first-choice hit, expected is the numerical posterior expected hit, alt is an auxiliary grid, and repeat is an independent integration. Draw uses the disc frequencies of samples drawn from the same distribution. The mean of sample coordinates is not used.',
+              '', '## Same-world differences and 95% intervals (%p)','']
     for i,(a,b) in enumerate(((0,1),(0,2),(4,3))):
         lines.append(f'- {METHODS[a]} − {METHODS[b]} {100*(v[a]-v[b]):+.3f} [{100*ci[0,i]:+.3f}, {100*ci[1,i]:+.3f}]')
-    lines+=['',f'수치 적분 반복의 주 격차 변화 {100*rep[0]:.3f}, {100*rep[1]:.3f}%p. 빈 지지집합 {zeros}개. Gaussian 적분 48·96점 간 검사 표본 최대 절대 차이 {err:.3g}.',
-            '', f'모멘트 최근접 거리 하위 10%({pairs[0]}건, 표준화 거리 ≤{pairs[1]:.5f}, 동률 포함)에서 이웃의 첫 행동을 쓸 때 기대 손실이 양수인 비율 {100*pairs[2]:.3f}%, 평균 손실 {100*pairs[3]:.4f}%p.',
-            '', '## 구조 검산','',f"통제 DarkPoint 지도 ID·OOD 각 160장(2026121791–95), 15개 부분집합씩. 방향 확률 복원 최대 오차 {c['dark_error'].max():.3g}, 부호 KNN16 방향 후회 {100*c['dark_regret'].mean():.5f}%p. 목표 좌표만의 검사다.",
-            '',f"Alchemy 48규칙, 2,425개 균등 믿음. 1차, 2차 포함, 즉시 보상까지 포함한 특징 랭크 {c['alc_ranks'].tolist()}.",
-            '', '|입력|구별한 그룹|1회 기대 보상|2회 합산 기대 보상|','|---|---:|---:|---:|']
+    lines+=['',f'Change in the primary gap across numerical-integration repeats {100*rep[0]:.3f}, {100*rep[1]:.3f}%p. {zeros} empty support sets. Maximum absolute difference on check samples between 48- and 96-point Gaussian integration {err:.3g}.',
+            '', f'In the bottom 10% of nearest moment distances ({pairs[0]} cases, standardized distance ≤{pairs[1]:.5f}, ties included), the fraction with positive expected loss when using the first action of the neighbor is {100*pairs[2]:.3f}%, mean loss {100*pairs[3]:.4f}%p.',
+            '', '## Structural check','',f"Controlled DarkPoint maps, 160 each for ID and OOD (2026121791–95), 15 subsets each. Maximum direction-probability reconstruction error {c['dark_error'].max():.3g}, sign KNN16 direction regret {100*c['dark_regret'].mean():.5f}%p. This checks goal coordinates only.",
+            '',f"Alchemy 48 rules, 2,425 uniform beliefs. Feature ranks with first order, including second order, and including immediate reward {c['alc_ranks'].tolist()}.",
+            '', '|Input|Groups distinguished|1-step expected reward|2-step summed expected reward|','|---|---:|---:|---:|']
     counts=[2425]+[len(np.unique(g)) for g in c['alc_groups']]
-    for label,n,vals in zip(('Full','1차','1+2차'),counts,c['alc_values']):
+    for label,n,vals in zip(('Full','1st order','1st+2nd order'),counts,c['alc_values']):
         lines.append(f'|{label}|{n}|{vals[:,0].mean():.6f}|{vals[:,1].mean():.6f}|')
-    lines+=['',f"원 이력의 서로 다른 믿음 수 ID·순서 OOD 각각 {[len(np.unique(v)) for v in c['alc_seen']]}. 평가 2026121665, 32개 순서 × 48규칙, K=10, H=2, 회차 간 이력 유지. 위 표는 원 정책 Return과 별개인 균등 열거다. 다음 돌 축을 양측에 공개했다.",
-            '', '## 해석 범위','', '2D의 25개 원판으로 한정된다. KNN은 모멘트만으로 참 원판 질량을 회귀한 비교군이다. 훈련 절반의 수치 적분 정답이 필요하다. 2,000회 세계 부트스트랩은 고정한 판독기와 행동원에 조건부이며 판독기 재학습과 학습 시드 변동은 포함하지 않는다. Full은 혼합 사전의 최적 선택이다. 이동별 최적이나 실제 목표를 아는 선택은 아니다. 공개 이력만 읽는 모델, 학습한 FM의 우열은 판정하지 않는다.',
-            '', 'W&B 가로축 prefix, 세로축 hit2, hit1, expected. All, ID, Outer, Inner의 같은 이름 지표는 집계 상수다. [모든 분해표](E42/breakdown.csv) · [검산 배열](../raw/E42-42.npz)']
+    lines+=['',f"Number of distinct beliefs in the original histories for ID and order OOD respectively {[len(np.unique(v)) for v in c['alc_seen']]}. Evaluation 2026121665, 32 orders × 48 rules, K=10, H=2, history kept across episodes. The table above is a uniform enumeration separate from the original policy Return. The next stone axis was disclosed to both sides.",
+            '', '## Scope of interpretation','', 'Limited to the 25 discs in 2D. KNN is a comparison that regresses the true disc mass from moments alone. It needs numerical-integration labels for the training half. The 2,000-draw world bootstrap is conditional on the fixed readout and behavior sources and does not include readout retraining or training-seed variation. Full is the optimal choice under the mixture prior. It is not the per-move optimum or a choice that knows the actual goal. No verdict is given on models that read only the public history or on the ranking of the trained FM.',
+            '', 'W&B x-axis prefix, y-axis hit2, hit1, expected. Metrics with the same name under All, ID, Outer, Inner are aggregate constants. [All breakdown tables](E42/breakdown.csv) · [Check arrays](../raw/E42-42.npz)']
     with (ROOT/'reports/E42/breakdown.csv').open('w') as f:
         w=csv.writer(f)
         w.writerow(['group','n','worlds','method','hit1','hit2','expected','alt','repeat'])

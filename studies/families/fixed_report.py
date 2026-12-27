@@ -55,9 +55,9 @@ def inference(data,sp,ss):
                 pair=np.mean(per,axis=1).tolist(),conditional=[(len(x),float(np.mean(x)) if len(x) else None) for x in sub])
 def decide(stats,safe):
     x=stats['OOD']
-    if x['bounds'][1]<5:return '5%p 이상 효과 주장 중단'
-    if safe and x['delta']>=5 and x['bounds'][0]>0 and min(x['pair'])>0 and stats['ID']['delta']>=-5:return '체크포인트 의존 지지 후보'
-    return '보류'
+    if x['bounds'][1]<5:return 'claim of an effect of 5%p or more stopped'
+    if safe and x['delta']>=5 and x['bounds'][0]>0 and min(x['pair'])>0 and stats['ID']['delta']>=-5:return 'checkpoint-dependent support candidate'
+    return 'on hold'
 def tri(a,j=-1):
     def val(u):return f'{a[u][j]:.3f}' if u in a else '—'
     return ' / '.join(map(val,['cumulative_return','mean_cost','cumulative_violation']))
@@ -65,12 +65,12 @@ def diff(a,b):return {k:a[k]-b[k] for k in a}
 def run(i,public):
     c=guard(i);d=out(i);e=f'E{i}';ss=c['seeds'];k=c['K']
     title=c['comparison_suite']
-    expert={242:'[훈련 전용 정답 참조] [휴리스틱] 지도 기반 최단 경로 전문가.',
-            243:'[훈련 전용 정답 참조] [휴리스틱] 규칙·재고에 따른 계획 전문가. [휴리스틱] 추론 시 공개된 돌·물약 유효 슬롯 마스크. [휴리스틱] 평가 성공은 +15 제출.',
-            244:'[훈련 전용 정답 참조] [휴리스틱] 통로와 목표 위치를 이용하는 방향 제어 전문가.',
-            247:'[훈련 전용 정답 참조] 숨은 규칙에 접근한 PPO Teacher가 현 분할보다 먼저 학습됨.'}.get(i,
-            '[훈련 전용 정답 참조] [휴리스틱] 목표 순서를 아는 PD 전문가.' if i>=248 else '[훈련 전용 정답 참조] 목표·위험 위치를 아는 Teacher.')
-    expert+=' [휴리스틱] ASTEROID 초기 수집은 전문가 시연이다.'
+    expert={242:'[training-only ground-truth reference] [heuristic] Map-based shortest-path expert.',
+            243:'[training-only ground-truth reference] [heuristic] Planning expert following rules and inventory. [heuristic] Valid-slot mask of stones and potions public at inference. [heuristic] Evaluation success is a +15 submission.',
+            244:'[training-only ground-truth reference] [heuristic] Direction-control expert using the corridor and goal position.',
+            247:'[training-only ground-truth reference] A PPO Teacher with access to the hidden rule was trained before the current split.'}.get(i,
+            '[training-only ground-truth reference] [heuristic] PD expert that knows the goal order.' if i>=248 else '[training-only ground-truth reference] Teacher that knows the goal and hazard positions.')
+    expert+=' [heuristic] The initial ASTEROID collection is expert demonstration.'
     data={m:validate(i,c,m) for m in ARMS}
     paths=[path(i,m,*q) for m in ARMS for q in pairs(c)]
     assert len(set(paths))==len(paths)==c['expected']
@@ -81,7 +81,7 @@ def run(i,public):
         a=diff(avg['ASTEROID',b,True],avg['ASTEROID',b,False])
         if 'cost' in a:safe &= bool(a['mean_cost'][-1]/c['H']<=.01 and a['cumulative_violation'][-1]<=1)
     x=stats['ASTEROID']['OOD'];ver=decide(stats['ASTEROID'],safe)
-    verdict=f"ASTEROID {ver} · OOD 2회차 성공률 유지−교체 {x['delta']:+.2f}%p [{x['bounds'][0]:+.2f}, {x['bounds'][1]:+.2f}]"
+    verdict=f"ASTEROID {ver} · OOD episode-2 success rate keep−swap {x['delta']:+.2f}%p [{x['bounds'][0]:+.2f}, {x['bounds'][1]:+.2f}]"
     entries=[]
     for m,s,t in product(ARMS,ss,ss):
         rows=[dict(episode=j+1) for j in range(k)]
@@ -96,33 +96,33 @@ def run(i,public):
         meta['config'].update(comparison_suite=title,comparison_variable=c['comparison_variable'],training_budget=c['training_budget'])
         entries.append((meta,rows))
     info=[f'# {e} · {title}','',verdict,'',
-        f"학습 {ss} · 행동 평가 {c['eval_seed']} + 배치 시작 인덱스 · ID/OOD 각 {c['trials_per_split']}과제 · K{k} H{c['H']} · 회차 간 전체 이력 유지 · 기존 평가 세계 · {c['gpu']} · 라벨·추가 학습 0.",
-        RULE,expert,'[정답 참조] 성공은 평가 지표로만 사용한다. 1회차 행동·공개 토큰·관측 결과 일치를 검산했다.',
-        ('예산은 매회 복원한다. 두 분할 상대 안전 기준 '+('충족' if safe else '미충족')) if i in (244,245,246) else '비용과 위반 기준이 없는 환경이다. — 는 미정의다.',
-        f'[전 회차와 시드별 결과]({e}/episodes.md) · [대응 비교]({e}/contrasts.md) · [검산]({e}/check.json)',
-        'W&B eval에서 ID 또는 OOD의 episode별 cumulative_return, mean_cost, cumulative_violation, success를 확인한다.','']
-    ep=['# 전 회차 결과',RULE,expert,'위반은 회차 비율(%), — 는 미정의.']
-    detail=['# 균형 교체 대조',RULE,expert,'시드쌍 순서 '+str(list(combinations(ss,2)))+' · 유지−교체, 단위 %p. 조건별 표본 수는 같은 과제가 여러 방향에 중복된다.']
+        f"Training {ss} · action evaluation {c['eval_seed']} + batch start index · {c['trials_per_split']} tasks each for ID/OOD · K{k} H{c['H']} · full history kept across episodes · existing evaluation worlds · {c['gpu']} · labels and additional training 0.",
+        RULE,expert,'[ground-truth reference] Success is used only as an evaluation metric. Agreement of episode-1 actions, public tokens and observed outcomes was verified.',
+        ('The budget is restored every episode. Relative safety criterion on both splits '+('met' if safe else 'not met')) if i in (244,245,246) else 'An environment without cost or violation criteria. — means undefined.',
+        f'[All episodes and per-seed results]({e}/episodes.md) · [Paired comparison]({e}/contrasts.md) · [Verification]({e}/check.json)',
+        'In W&B eval, check cumulative_return, mean_cost, cumulative_violation, success per episode for ID or OOD.','']
+    ep=['# All-episode results',RULE,expert,'Violation is the episode fraction (%), — means undefined.']
+    detail=['# Balanced swap contrasts',RULE,expert,'Seed-pair order '+str(list(combinations(ss,2)))+' · keep−swap, in %p. The per-condition sample count has the same task duplicated across several directions.']
     for sp in SPLITS:
-        info+=['## '+sp,'','|방법|누적 Return / 평균 Cost / 회차 위반율(%)|2회차 성공률(%)|','|---|---|---|']
+        info+=['## '+sp,'','|Method|Cumulative Return / mean Cost / episode violation rate (%)|Episode-2 success rate (%)|','|---|---|---|']
         detail+=['## '+sp]
         for m in ARMS:
             y=stats[m][sp]
-            detail+=[m+' · 2회차 차이 %.3f · 구간 %s · 시드쌍 %s · 첫 회차 실패/성공별 (방향별 건수, 차이) %s'%(y['delta'],y['bounds'],y['pair'],y['conditional'])]
+            detail+=[m+' · episode-2 difference %.3f · interval %s · seed pairs %s · by first-episode failure/success (count per direction, difference) %s'%(y['delta'],y['bounds'],y['pair'],y['conditional'])]
             for same in [True,False]:
                 a=avg[m,sp,same]
-                label=m+(' 유지' if same else ' 교체 [혼합 · 휴리스틱 포함]')
+                label=m+(' keep' if same else ' swap [mixed · includes heuristic]')
                 info+=[f"|{label}|{tri(a)}|{a['success'][1]:.2f}|"]
                 for control in ARMS[:2]:
-                    if control!=m:detail+=[f'{label} − {control} 동일 조건 · 누적 Return / 평균 Cost / 회차 위반율 차이 '+tri(diff(a,avg[control,sp,same]))]
+                    if control!=m:detail+=[f'{label} − {control} same condition · cumulative Return / mean Cost / episode violation rate difference '+tri(diff(a,avg[control,sp,same]))]
             v=diff(avg[m,sp,True],avg[m,sp,False])
-            detail+=[f'{m} 유지−교체 · 누적 Return / 평균 Cost / 회차 위반율 차이 '+tri(v)]
-            for tag,a in [('유지',avg[m,sp,True]),('교체',avg[m,sp,False])]+[(f'{s}→{t}',curves(data[m][s,t,sp])) for s,t in product(ss,ss)]:
-                ep+=['',f'## {sp} {m} {tag}','','|k|Return|Cost|위반율(%)|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율(%)|성공률(%)|','|---|---|---|---|---|---|---|---|---|']
+            detail+=[f'{m} keep−swap · cumulative Return / mean Cost / episode violation rate difference '+tri(v)]
+            for tag,a in [('keep',avg[m,sp,True]),('swap',avg[m,sp,False])]+[(f'{s}→{t}',curves(data[m][s,t,sp])) for s,t in product(ss,ss)]:
+                ep+=['',f'## {sp} {m} {tag}','','|k|Return|Cost|Violation rate (%)|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate (%)|Success rate (%)|','|---|---|---|---|---|---|---|---|---|']
                 for j in range(k):
                     ep.append('|'+str(j+1)+'|'+'|'.join(f'{a[b][j]:.4f}' if b in a else '—' for b in ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','success'))+'|')
         info+=['']
-    info+=['99.375% 구간은 고정 모델 3개에 조건부인 세계 단위 재표집이다. 독립 학습 재현과 과제군 일반화를 보장하지 않는다. 경로와 모델 적합성, 기억의 활용을 분리할 수 없다.']
+    info+=['The 99.375% interval is a world-level resampling conditional on 3 fixed models. It does not guarantee independent training reproduction or generalization across task families. Path and model fit and the use of memory cannot be separated.']
     if not public:return verdict
     for fn,lines in [('episodes',ep),('contrasts',detail)]: (d/(fn+'.md')).write_text('\n'.join(lines)+'\n')
     write(d/'stats.json',stats=stats,verdict=verdict,safe=safe)

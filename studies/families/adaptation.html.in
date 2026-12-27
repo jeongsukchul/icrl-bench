@@ -1,23 +1,23 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>ICRL · 회차별 적응</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1"><title>ICRL · Adaptation by episode</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#153046;background:#f4f6f7;font:15px/1.6 system-ui,sans-serif}main{width:min(1180px,96%);margin:32px auto}header{border-top:4px solid #137366;padding-top:16px}h1{font-size:30px;margin:0 0 6px;letter-spacing:-1px}
 b,a{color:#11695e}a{text-decoration:none}a:hover{text-decoration:underline}p{color:#4f6273;margin:8px 0}section,details{background:white;border:1px solid #dae2e7;border-radius:12px;margin:18px 0;padding:20px}select{background:white;font:inherit;color:inherit;padding:7px;max-width:100%;border-radius:6px;border:1px solid #cbd8df}
 #nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0}#ex{flex:1 1 400px}#tags{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}label{background:#f4f6f7;border:1px solid #dce6ea;border-radius:7px;padding:4px 8px;cursor:pointer;font-size:13px}
 svg{display:block;width:100%;min-width:540px}table{width:100%;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;border-collapse:collapse}td,th{text-align:right;padding:6px 10px;border-bottom:1px solid #e8edef}td:first-child,th:first-child{text-align:left}th{background:#eef3f6;position:sticky;top:0}tr:hover{background:#f3f8f7}.scroll{overflow:auto;max-height:520px}h2{font-size:18px;margin:0 0 8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.8 system-ui}summary{cursor:pointer}#memo{white-space:pre-line}input[type=range]{width:min(75%,760px);vertical-align:middle;accent-color:#147a69}small{color:#637584}
-</style><main><header><b>ICRL BENCH　/　2026.12.20</b><h1>회차가 쌓이면 정책은 얼마나 나아지는가</h1>
-<p>같은 과제와 평가 조건 안에서 비교하세요. 누적 Return과 회차별 Return을 번갈아 보면 반복 기회 증가와 적응을 구분할 수 있습니다.</p>
-<div id=nav><select aria-label="실험" id=ex></select><select aria-label="분할" id=sp></select><select aria-label="지표" id=metric></select></div></header>
-<section id=box><div id=tags></div><div class=scroll><svg id=svg viewBox="0 0 1000 306" role=img aria-label="회차별 성능"></svg></div>
+</style><main><header><b>ICRL BENCH　/　2026.12.20</b><h1>How much does the policy improve as episodes accumulate?</h1>
+<p>Compare within the same task and evaluation conditions. Alternating between cumulative Return and per-episode Return separates more repeated opportunities from adaptation.</p>
+<div id=nav><select aria-label="Experiment" id=ex></select><select aria-label="Split" id=sp></select><select aria-label="Metric" id=metric></select></div></header>
+<section id=box><div id=tags></div><div class=scroll><svg id=svg viewBox="0 0 1000 306" role=img aria-label="Performance by episode"></svg></div>
 <p><input type=range id=slider min=1 step=1>　<b id=pos></b></p>
-<div class=scroll><table id=table></table></div><small>표는 선택 회차까지의 값입니다. — 는 해당 지표가 없음을 뜻합니다. 위반율은 각 회차 예산을 넘은 회차의 비율입니다.</small></section>
-<section><h2>원래 판정과 실험 조건</h2><p id=memo></p><a id=source>원문 보고서 ↗</a>　<a href="INDEX.md">전체 색인</a>　<a href="README.md">종합 분석</a>　<a href="CLIP.md">다봉성 검산</a>　<a href="http://127.0.0.1:8080/sukchul/icrl-bench">로컬 W&B</a></section>
-<details id=detail><summary>원문 발췌와 오프라인 진단</summary><pre id=txt></pre></details>
-<details id=all><summary>선택한 방법의 전 회차 수치</summary><div class=scroll><table id=every></table></div></details>
-<p>표본의 봉우리 수, 행동 차이 에너지, 실제 성공 횟수는 각각 다른 지표입니다. E07·08은 E05 재분석입니다. E70은 별도 연구입니다.</p></main>
+<div class=scroll><table id=table></table></div><small>The table shows values up to the selected episode. — means the metric is not available. The violation rate is the fraction of episodes that exceeded the per-episode budget.</small></section>
+<section><h2>Original verdict and experiment conditions</h2><p id=memo></p><a id=source>Original report ↗</a>　<a href="INDEX.md">Full index</a>　<a href="README.md">Overall analysis</a>　<a href="CLIP.md">Multimodality verification</a>　<a href="http://127.0.0.1:8080/sukchul/icrl-bench">Local W&B</a></section>
+<details id=detail><summary>Original excerpt and offline diagnostics</summary><pre id=txt></pre></details>
+<details id=all><summary>All-episode values for the selected method</summary><div class=scroll><table id=every></table></div></details>
+<p>The number of sample modes, the action-difference energy and the actual success count are separate metrics. E07·08 are re-analyses of E05. E70 is a separate study.</p></main>
 <script>
 const book=/*DATA*/
 const $=id=>document.getElementById(id), ex=$('ex'),sp=$('sp'),metric=$('metric'),sl=$('slider')
-const names=['회차','Return','Cost','위반 %','누적 Return','누적 Cost','평균 Cost','누적 위반 %']
+const names=['Episode','Return','Cost','Violation %','Cumulative Return','Cumulative Cost','Mean Cost','Cumulative violation %']
 const colors=['#067968','#cc521e','#395fd3','#8b41ae','#9c7300','#aa2956','#405363','#4491ae']
 function opts(node,items){node.replaceChildren(...items.map(([k,v])=>new Option(v,k)))}
 opts(ex,Object.entries(book).map(([k,b])=>[k,b.title]));ex.value='E69'
@@ -50,7 +50,7 @@ function render(){
  for(let i=0;i<=4;i++){let v=lo+(hi-lo)*i/4,y=Y(v);out+='<path stroke="#dce4eb" d="M80 '+y+' H965"/><text x="73" y="'+(y+5)+'" text-anchor="end" fill="#64798b">'+val(v)+'</text>'}
  for(let t=1;t<=K;t++)if(t===1||t===K||t%Math.ceil(K/10)===0)out+='<text x="'+X(t)+'" y="284" text-anchor="middle" fill="#64798b">'+t+'</text>'
  out+='<path stroke="#567083" stroke-dasharray="4,4" d="M'+X(k)+' 26 V260"/>'
- let head='<thead><tr><th>방법</th>'+names.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>',tab=head,full=head
+ let head='<thead><tr><th>Method</th>'+names.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>',tab=head,full=head
  picked.forEach((m,i)=>{const a=data[m],col=colors[i%8]
  out+='<polyline fill="none" stroke="'+col+'" stroke-width="2.7" points="'+a.map(v=>X(v[0])+','+Y(v[j])).join(' ')+'"/>'
  for(const v of a){let row='<tr><td style="color:'+col+'">'+m+'</td><td>'+v.map(val).join('</td><td>')+'</td></tr>';full+=row

@@ -79,7 +79,7 @@ def worker(k):
             assert digest(tmp)==sha and not f.exists()
             tmp.replace(f)
     log(f'E339 {TASK[d]} s{s} 4 arms complete')
-RULES=PLAN.read_text().split('## 조건')[1].split('## 사전 기준')[0].strip()
+RULES=PLAN.read_text().split('## Conditions')[1].split('## Pre-registered criteria')[0].strip()
 eq=np.testing.assert_array_equal
 def boundaries(first,restore):
     t=np.arange(8000)
@@ -124,10 +124,10 @@ def decompose(diff,first):
 def judge(stats,bad):
     a=stats['OOD']['ASTEROIDRestore']
     b=stats['ID']['ASTEROIDRestore']
-    if bad:return '보류 · 첫 보상까지 행동 또는 무개입 경로 불일치'
+    if bad:return 'on hold · action or no-intervention path mismatch up to the first reward'
     yes=a['mean']>=1 and a['ci'][0]>0 and min(a['models'])>0 and min(a['banks'])>0 and b['mean']>=0
     no=a['ci'][1]<1 or b['ci'][1]<0
-    return ('지지' if yes else '기각' if no else '보류')+' · Hard OOD ASTEROID에서 첫 발견 회차의 이전 이력 가림으로 누적 Return 1%p 이상 개선 및 ID 평균 보존'
+    return ('supported' if yes else 'rejected' if no else 'on hold')+' · on Hard OOD ASTEROID, masking the earlier history at the first discovery episode improves cumulative Return by at least 1%p while preserving the ID mean'
 
 def estimate(delta,ix):
     # Evaluation seed x model seed x target, on common worlds.
@@ -139,20 +139,20 @@ def estimate(delta,ix):
         per_cell=delta.mean(-1).tolist())
 
 def label(m):
-    return m+(' [혼합 · 휴리스틱 포함]' if m.endswith('Restore') else '')
+    return m+(' [mixed · includes heuristic]' if m.endswith('Restore') else '')
 
 def signed(arr):
     return ' / '.join(f'{v:+.3f}' for v in arr)
 
 def finish():
     jobs=[];stats={};audits={};totals={}
-    pre=[RULES,'','정규화 차이는 8000 행동 대비 %p다. 최초 보상 미발견은 8001 행동으로 센다. 두 평가 시드와 세 모델 시드를 목표별로 평균해 동일 목표 단위로 95% 구간을 구했다.','']
-    curves=['# E339 · Hard 전 회차와 동일 목표 대응 차이','',*pre,
-        '|평가 시드|모델 시드|분할|방법|대조|회차|Return|누적 Return|평균 Cost|누적 Cost|회차 위반율|누적 회차 위반율|',
+    pre=[RULES,'','The normalized difference is in %p relative to 8000 actions. An undiscovered first reward counts as 8001 actions. The two evaluation seeds and three model seeds were averaged per goal, and 95% intervals were computed in units of the same goal.','']
+    curves=['# E339 · Hard all episodes and same-goal paired differences','',*pre,
+        '|Evaluation seed|Model seed|Split|Method|Contrast|Episode|Return|Cumulative Return|Mean Cost|Cumulative Cost|Episode violation rate|Cumulative episode violation rate|',
         '|---|---|---|---|---|---:|---:|---:|---|---|---|---|']
-    table=['|분할|방법|누적 Return|DPTFull 대비|ASTEROIDFull 대비|최초 보상까지 행동 수|평균 Cost|회차 위반율|','|---|---|---:|---:|---:|---:|---|---|']
-    paired=['|분할|같은 모델 Full 대비|누적 Return 차이|정규화 차이 %p [95%]|모델 42·43·44 %p|평가 시드별 %p|평균 Cost|회차 위반율|','|---|---|---:|---:|---|---|---|---|']
-    phase=['|분할|Full 대비|발견 회차 ΔReturn|다음 회차 ΔReturn|발견 이후 모든 회차 ΔReturn|가림 가능 경로|전체|평균 Cost|회차 위반율|','|---|---|---:|---:|---:|---:|---:|---|---|']
+    table=['|Split|Method|Cumulative Return|Versus DPTFull|Versus ASTEROIDFull|Actions until first reward|Mean Cost|Episode violation rate|','|---|---|---:|---:|---:|---:|---|---|']
+    paired=['|Split|Versus Full of the same model|Cumulative Return difference|Normalized difference %p [95%]|Models 42·43·44 %p|Per evaluation seed %p|Mean Cost|Episode violation rate|','|---|---|---:|---:|---|---|---|---|']
+    phase=['|Split|Versus Full|Discovery-episode ΔReturn|Next-episode ΔReturn|ΔReturn over all episodes after discovery|Maskable paths|All|Mean Cost|Episode violation rate|','|---|---|---:|---:|---:|---:|---:|---|---|']
     reward=np.zeros((4,2,3,2,80,40),dtype=int)
     first=np.zeros(reward.shape[:-1],dtype=int)
     for d,s in keys:
@@ -170,8 +170,8 @@ def finish():
                 for ref in (None,0,1):
                     v=r[h] if ref is None else r[h]-reward[ref,d,i,h]
                     for t,(a,c) in enumerate(zip(v.mean(0),v.cumsum(1).mean(0))):
-                        baseline='원값' if ref is None else ARMS[ref]+' 대비'
-                        curves.append(f'|{ES[d]}|{s}|{sp}|{label(m)}|{baseline}|{t+1}|{a:.5f}|{c:.5f}|해당 없음|해당 없음|해당 없음|해당 없음|')
+                        baseline='raw value' if ref is None else ARMS[ref]+' as baseline'
+                        curves.append(f'|{ES[d]}|{s}|{sp}|{label(m)}|{baseline}|{t+1}|{a:.5f}|{c:.5f}|not applicable|not applicable|not applicable|not applicable|')
                         if ref is None:
                             rows[t].update({sp+'/reward':float(a),sp+'/cumulative_return':float(c)})
                         else:rows[t][sp+'/delta_vs_'+ARMS[ref]]=float(c)
@@ -188,7 +188,7 @@ def finish():
         v=reward[:,:,:,h].sum(-1)
         for j,m in enumerate(ARMS):
             totals[sp][m]=dict(ret=float(v[j].mean()),dpt=estimate(v[j]-v[0],ix),asteroid=estimate(v[j]-v[1],ix),first=float(first[j,:,:,h].mean()))
-            table.append(f'|{sp}|{label(m)}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|{first[j,:,:,h].mean():.3f}|해당 없음|해당 없음|')
+            table.append(f'|{sp}|{label(m)}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|{first[j,:,:,h].mean():.3f}|not applicable|not applicable|')
             if j<2:continue
             f=first[j-2,:,:,h]
             diff=reward[j,:,:,h]-reward[j-2,:,:,h]
@@ -200,12 +200,12 @@ def finish():
             obs['phase']={k:estimate(vv,ix) for k,vv in gains.items()}
             obs['active']=int(((f>200)&(f<8000)&(f%200!=0)).sum())
             lo,hi=obs['ci']
-            paired.append(f"|{sp}|{label(m)}|{obs['delta']:+.4f}|{obs['mean']:+.4f} [{lo:+.4f}, {hi:+.4f}]|{signed(obs['models'])}|{signed(obs['banks'])}|해당 없음|해당 없음|")
-            phase.append(f"|{sp}|{label(m)}|{gains['discovery'].mean():+.4f}|{gains['next'].mean():+.4f}|{gains['later'].mean():+.4f}|{obs['active']}|480|해당 없음|해당 없음|")
+            paired.append(f"|{sp}|{label(m)}|{obs['delta']:+.4f}|{obs['mean']:+.4f} [{lo:+.4f}, {hi:+.4f}]|{signed(obs['models'])}|{signed(obs['banks'])}|not applicable|not applicable|")
+            phase.append(f"|{sp}|{label(m)}|{gains['discovery'].mean():+.4f}|{gains['next'].mean():+.4f}|{gains['later'].mean():+.4f}|{obs['active']}|480|not applicable|not applicable|")
     dec=judge(stats,bad)
-    lines=['# E339 · DarkRoom Hard 발견 회차 이력 가림과 복원','',dec,'',*pre,
-        f'첫 보상 이전 또는 무개입 경로의 행동 불일치 {bad}건. 발견 이후 모든 회차에는 바로 다음 회차도 포함한다. 미발견은 각 기여를 0으로 센다.',
-        '',*paired,'',*table,'',*phase,'','[전 회차 및 대응 차이](E339/episodes.md) · [통계](E339/statistics.json) · Fable 한도 [미확인]']
+    lines=['# E339 · DarkRoom Hard discovery-episode history masking and restoration','',dec,'',*pre,
+        f'{bad} action mismatches before the first reward or on the no-intervention path. All episodes after discovery also include the immediately following episode. Undiscovered counts each contribution as 0.',
+        '',*paired,'',*table,'',*phase,'','[All episodes and paired differences](E339/episodes.md) · [statistics](E339/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==len(paths())==24
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -229,7 +229,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E339','E339')
-    log('E339 검산과 발행 완료')
+    log('E339 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

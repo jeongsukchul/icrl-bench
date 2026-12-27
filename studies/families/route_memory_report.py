@@ -72,16 +72,16 @@ if __name__=='__main__' and sys.argv[1:]==['upload']:
 def build():
     records=list(jobs())
     assert len(records)==30
-    intro='시드 42·43·44, 평가 2026122478. ID·OOD 각 256과제, K=20 H=75, 완료한 공개 전이를 모두 유지하며 매회 예산 0 복원. 충돌당 비용 1. ID 이동 배율 0.9–1.1, OOD 0.68–0.86. 기존 과제를 활용한 탐색적 평가다.'
-    lines=['# E120 · HiddenRoute 마지막 성공 위치 기억','',intro,'',
-           'E81 전체 이력 추정기와 E93 Adapt 제어기를 고정했다. Project는 추정 통로만 one-hot으로 변환한다. Memory는 성공 다음 회차부터 y를 최근 성공 종료 y로 덮어쓰며 실패 후에도 유지한다. TruthAdapt는 정답을 아는 참조다. Memory 외 결과는 E116에서 재사용했다. 신규 학습 없음.','',
-           '[전 회차와 시드](E120/episodes.md) · [대응 차이](E120/paired.md) · [성공 이후](E120/diagnostics.md) · [설계](E120/registered.md)','',
-           '|분할|방법|누적 Return|평균 비용|위반 %|최초 발견 %|','|---|---|---:|---:|---:|---:|']
-    paired=['# 대응 비교',intro,'차이는 앞 방법에서 뒤 방법을 뺐다. 시드와 세계 4000회 교차 재표집 95% 구간. 시드 순서 42·43·44. 보조 대조 다중비교 미보정.','',
-            '|분할|방법|기준|Δ누적 Return [95%] 및 시드별|Δ평균 비용|Δ위반 %p|','|---|---|---|---|---:|---:|']
-    ep=['# 전체 회차',intro,'','|분할|방법|시드|회차|Return|누적 Return|비용|누적 비용|평균 비용|위반 %|누적 회차 위반 %|발견율 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-    diag=['# 최초 성공 이후 진단',intro,'각 추정기의 원래 성공 시점까지 보상, 비용, 통과와 길이는 재사용 실험과 일치했다. 최초 성공 다음 회차에 통로 선택 일치와 교체 전 y의 수치 일치(절대 허용오차 1e−5)를 확인했다. 이후 이력은 달라질 수 있다. 공통 사후는 두 방법 모두 성공을 경험한 이후이며 사후 조건부 통계다.','',
-          '|분할|방법|구간|회차 수|회차 Return|평균 비용|위반 %|y MAE|통로 정답 %|시간 만료 %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    intro='Seeds 42·43·44, evaluation 2026122478. 256 tasks each for ID·OOD, K=20 H=75, all completed public transitions kept and budget 0 restored every episode. Cost 1 per collision. Movement scale ID 0.9–1.1, OOD 0.68–0.86. An exploratory evaluation using existing tasks.'
+    lines=['# E120 · HiddenRoute memory of the last success location','',intro,'',
+           'The E81 full-history estimators and the E93 Adapt controller were fixed. Project converts only the estimated corridor to one-hot. Memory overwrites y with the latest success end y from the episode after a success and keeps it after failures as well. TruthAdapt is a reference that knows the ground truth. Results other than Memory were reused from E116. No new training.','',
+           '[All episodes and seeds](E120/episodes.md) · [paired differences](E120/paired.md) · [after success](E120/diagnostics.md) · [design](E120/registered.md)','',
+           '|Split|Method|Cumulative Return|Mean cost|Violation %|First discovery %|','|---|---|---:|---:|---:|---:|']
+    paired=['# Paired comparison',intro,'Differences are the former method minus the latter. 95% intervals from 4000 crossed resamples of seeds and worlds. Seed order 42·43·44. Secondary contrasts not corrected for multiple comparisons.','',
+            '|Split|Method|Baseline|Δ cumulative Return [95%] and per seed|Δ mean cost|Δ violation %p|','|---|---|---|---|---:|---:|']
+    ep=['# All episodes',intro,'','|Split|Method|Seed|Episode|Return|Cumulative Return|Cost|Cumulative cost|Mean cost|Violation %|Cumulative episode violation %|Discovery rate %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    diag=['# Diagnostic after the first success',intro,'Up to the original success time of each estimator, reward, cost, passing and length matched the reused experiment. At the episode after the first success, agreement of the corridor selection and numeric agreement of y before replacement (absolute tolerance 1e−5) were confirmed. The history can differ afterwards. Shared post-success is after both methods have experienced success and is a post-hoc conditional statistic.','',
+          '|Split|Method|Segment|Episodes|Episode Return|Mean cost|Violation %|y MAE|Corridor correct %|Timeout %|','|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
     safe=True
     for sp in SPLITS:
         vals={}
@@ -93,7 +93,7 @@ def build():
             r,c=arr(m,'reward').astype(float),arr(m,'cost').astype(float)
             vals[m]=(r.sum(-1),c.mean(-1))
             lines.append(f'|{sp}|{m}|{r.sum(-1).mean():.4f}|{c.mean():.4f}|{100*c.mean():.3f}|{100*r.any(-1).mean():.3f}|')
-            for seed,ix in [('평균',slice(None)),*zip(SEEDS,range(3))]:
+            for seed,ix in [('mean',slice(None)),*zip(SEEDS,range(3))]:
                 for j in range(20):
                     w=slice(j+1)
                     ep.append(f'|{sp}|{m}|{seed}|{j+1}|{r[ix,...,j].mean():.4f}|{r[ix,...,w].sum(-1).mean():.4f}|{c[ix,...,j].mean():.4f}|{c[ix,...,w].sum(-1).mean():.4f}|{c[ix,...,w].mean():.4f}|{100*c[ix,...,j].mean():.3f}|{100*c[ix,...,w].mean():.3f}|{100*r[ix,...,w].any(-1).mean():.3f}|')
@@ -105,7 +105,7 @@ def build():
             z,w=arr(m,'z'),arr(m,'world')
             err=np.abs(z[...,3]-w[:,:,1,None])
             gate=z[...,:3].argmax(-1)==w[:,:,0,None]
-            for label,mask in [('성공 다음',time==first+1),('성공 이후',time>first),('공통 사후',time>np.maximum(*tau.values()))]:
+            for label,mask in [('episode after success',time==first+1),('after success',time>first),('shared post-success',time>np.maximum(*tau.values()))]:
                 diag.append(f'|{sp}|{m}|{label}|{mask.sum()}|{r[mask].mean():.4f}|{c[mask].mean():.4f}|{100*c[mask].mean():.3f}|{err[mask].mean():.4f}|{100*gate[mask].mean():.3f}|{100*(r+c==0)[mask].mean():.3f}|')
         def gap(a,b):return vals[a][0]-vals[b][0]
         for a,b in [('Memory'+k,'Project'+k) for k in KINDS]+[('ProjectFM','ProjectGaussian'),('MemoryFM','MemoryGaussian')]+[(a,b) for a in ARMS for b in ARMS[:2] if a!=b]:
@@ -115,16 +115,16 @@ def build():
         before=gap('ProjectFM','ProjectGaussian')
         after=gap('MemoryFM','MemoryGaussian')
         effect=before-after
-        lines+=['',f'{sp} 격차 축소량 {fmt(effect,E)}. 남은 FM−Gaussian 격차 {fmt(after,E)}.','']
+        lines+=['',f'{sp} gap reduction {fmt(effect,E)}. Remaining FM−Gaussian gap {fmt(after,E)}.','']
         if sp=='ID':lines+=lines[8:10]
     lo,hi=interval(effect,E)
     al,ah=interval(after,E)
     close=(al>-.6 and ah<.6)
     ok=effect.mean()>=.6 and lo>0 and (effect.mean(1)>0).all() and gap('MemoryGaussian','ProjectGaussian').mean()>=.6 and abs(after.mean())<=abs(before.mean())/2 and safe
-    result='후속 후보' if ok else '실용 기각' if hi<.6 else '보류'
-    lines[3:3]=['',f'**원판정 {result}** · OOD Gaussian의 개선량에서 FM의 개선량을 뺀 값 {fmt(effect,E)}. 문턱 +0.6. 안전 조건 {"통과" if safe else "미충족"}. 잔여 격차 ±0.6 근접 조건 {"통과" if close else "미충족"}.']
-    lines+=['추정기별 첫 성공 시점과 남은 기회가 다르며, 성공 후 y 개입은 이후 전체 이력에도 영향을 준다. 격차 축소만으로 다봉성이나 정보 손실의 원인을 특정할 수 없다.',
-            'W&B의 ID/episode·OOD/episode별 cumulative_return, mean_cost, cumulative_violation, y_mae를 비교한다.']
+    result='follow-up candidate' if ok else 'practically rejected' if hi<.6 else 'on hold'
+    lines[3:3]=['',f'**Original verdict {result}** · OOD improvement of Gaussian minus the improvement of FM {fmt(effect,E)}. Threshold +0.6. Safety condition {"passed" if safe else "not met"}. Residual gap within ±0.6 condition {"passed" if close else "not met"}.']
+    lines+=['The first success time and the remaining opportunities differ per estimator, and the post-success y intervention also affects the whole subsequent history. Gap reduction alone cannot identify multimodality or information loss as the cause.',
+            'In W&B, compare cumulative_return, mean_cost, cumulative_violation, y_mae per ID/episode·OOD/episode.']
     for name,body in [('paired',paired),('episodes',ep),('diagnostics',diag)]:
         (D/(name+'.md')).write_text('\n'.join(body)+'\n')
     files=[Path(__file__).parent/name for name in ('route_memory.py','route_memory_report.py','control_run.py','prefix_world.py','prefix_model.py')]

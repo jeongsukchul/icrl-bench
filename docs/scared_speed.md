@@ -1,21 +1,21 @@
-# DarkPoint SCARED 실행 옵션
+# DarkPoint SCARED execution options
 
-`tools/run_crax_fm_scared_tilt.py`와 `tools/run_paired_darkpoint.py`가 같은 학습기를 사용한다. 두 프로그램 모두 옵션 생략 시 기존 경로를 사용한다. 아래 예시는 [README의 실행 환경](../README.md)에서 GPU 한 장을 선택한 후 새 출력 폴더에 적용한다.
+`tools/run_crax_fm_scared_tilt.py` and `tools/run_paired_darkpoint.py` use the same learner. Both programs use the existing path when the options are omitted. The examples below apply to a new output folder after selecting one GPU in the [run environment of the README](../README.md).
 
-| 설정 | 연산 | 비교 조건 |
+| Setting | Computation | Comparison condition |
 |---|---|---|
-| `--execution reference` | CPU replay, 기존 minibatch 코드 | 기본 설정 |
-| `--execution scan` | GPU replay, 한 번에 최대 64회 순차 업데이트 | 기존 microbatch 단위 유지 |
-| `--execution shared` | GPU replay, FP32 full batch, TD와 online 사이에 인코딩 공유 | microbatch 32로 고정 |
-| `--execution blackwell` | 공유 인코딩, cuDNN BF16 attention 및 TF32 | Blackwell 전용. 별도 정밀도 비교 필요 |
-| `--preserve-microbatch-rng` | 기존 microbatch 단위로 dropout, 행동 잡음, TD head 난수 생성 | shared 전용. 배치 크기가 microbatch 크기의 배수여야 함 |
-| `--pack` | 짧은 이력과 유효 critic 입력만 계산 | shared 또는 blackwell, 배치 32 |
-| `--async-replay` | 수집 결과를 GPU에 직접 넣고 저장을 학습과 겹침 | GPU replay 필요. 저장 완료 후에만 체크포인트 기록 |
-| `--no-event-summary` | 정책의 입력에서 보상·비용 사건 요약 8개 제거 | 새 초기화 필요. 동결 추정기의 입력은 유지 |
+| `--execution reference` | CPU replay, existing minibatch code | Default |
+| `--execution scan` | GPU replay, up to 64 sequential updates at once | Keeps the existing microbatch unit |
+| `--execution shared` | GPU replay, FP32 full batch, encoding shared between TD and online | Fixed to microbatch 32 |
+| `--execution blackwell` | Shared encoding, cuDNN BF16 attention and TF32 | Blackwell only. Needs a separate precision comparison |
+| `--preserve-microbatch-rng` | Generates dropout, action noise and TD head random numbers in the existing microbatch unit | shared only. Batch size must be a multiple of the microbatch size |
+| `--pack` | Computes only short histories and valid critic inputs | shared or blackwell, batch 32 |
+| `--async-replay` | Puts collection results directly on the GPU and overlaps storing with training | Needs GPU replay. Checkpoints are written only after storing completes |
+| `--no-event-summary` | Removes the 8 reward/cost event summaries from the policy input | Needs a fresh initialization. The frozen estimator's input is kept |
 
-## 실행 예
+## Example runs
 
-일반 SCARED를 논문 네트워크 폭으로 학습한다. 추가 사건 요약을 제외한 비교를 하려면 양쪽에 `--no-event-summary`를 추가한다. 기존 Phase 3D 정책은 사건 요약을 사용했다.
+Train plain SCARED with the paper's network width. For a comparison without the extra event summaries, add `--no-event-summary` to both sides. The existing Phase 3D policy used the event summaries.
 
 ```bash
 python tools/run_crax_fm_scared_tilt.py --arm scared --output runs/darkpoint_speed_v1/seed_42 \
@@ -28,43 +28,43 @@ python tools/run_paired_darkpoint.py train --source "$SOURCE" \
   --execution shared --pack --async-replay
 ```
 
-비교군은 같은 실행 옵션을 쓴다. 메모리 사용량은 긴 이력이 많은 배치를 처리할 때 필요한 최대치로 잡는다. 실행 프로필과 평가 조건은 각 실행의 config.json에 보존한다. 장기 학습에 적용하기 전에 같은 기기에서 작은 실행과 기존 경로의 정밀도를 비교한다.
+The arms use the same execution options. Budget memory for the maximum needed when processing a batch with many long histories. The execution profile and evaluation conditions are kept in each run's config.json. Before applying this to long training, compare a small run against the precision of the existing path on the same device.
 
-## 길이와 난수
+## Lengths and random numbers
 
-* 동일한 NumPy RNG로 32개를 먼저 추출한다. 각 행의 valid는 처음부터 연속이어야 한다. 24개 이상이 768 전이 이하이고 합계가 20,480 이하이면 짧은 24개는 769 frame, 긴 8개는 1,501 frame으로 처리한다. 그 외에는 전체를 계산한다. 담기지 않는 행을 재추출하지 않는다.
-* 입력 통계, 임베딩 dropout과 위치 인코딩은 원본 순서를 사용한다. 길이별 처리는 그 이후에 수행한다. 에피소드 경계에서 attention을 끊지 않는다. 마지막 전이의 다음 관측을 보존하고 Transformer 출력의 행 순서를 복구한다.
-* 행동 잡음과 TD head 추출은 원래 크기에서 생성한다. critic이 받는 시점은 replay와 actor에 대해 t, TD에 대해 t+1이다. 각 입력을 정렬한 뒤 같은 valid 위치를 사용한다. 7개 discount와 critic별 reward와 cost를 유지한다. 32개 전체에서 PopArt, dual, gradient clipping, Adam 및 target을 한 번씩 갱신한다.
-* `--execution shared`의 기본 난수 분할 단위는 전체 배치다. 기존 8행 분할과 맞추려면 microbatch 설정 8을 유지하고 `--preserve-microbatch-rng`를 추가한다. 실제 연산과 난수 분할 단위는 각각 `effective_microbatch`와 `rng_microbatch`에 기록한다. 부동소수점 합산 순서가 바뀌므로 학습 결과가 비트 수준에서 같다는 보장은 없다.
-* Phase 3E처럼 이미 구성된 public 입력을 사용하는 정책에는 학습할 이력 Transformer가 없다. 이때 `--pack`은 유효 전이 합계가 35,840 이하인 배치에서 critic의 입력만 압축한다. 초과 시 전체 배치를 처리한다.
-* `--fm-refresh single`은 FM Sample의 같은 범주형 인덱스를 먼저 뽑아 선택한 잡음만 적분한다. `--fm-refresh compact`는 FM Mean의 갱신 대상만 8·16·32·64개 단위로 모은다. 두 옵션은 훈련 전용이다. FM Sample에 소규모 환경 묶기를 적용하지 않는다. 평가와 tilt, 후보 통계를 쓰는 실험은 전체 후보를 유지한다.
+* 32 rows are first drawn with the same NumPy RNG. The valid flags of each row must be contiguous from the start. If 24 or more have at most 768 transitions and the total is at most 20,480, the 24 short ones are processed as 769 frames and the 8 long ones as 1,501 frames. Otherwise everything is computed. Rows that do not fit are not redrawn.
+* Input statistics, embedding dropout and positional encoding use the original order. Length-based processing happens after that. Attention is not cut at episode boundaries. The next observation of the last transition is preserved and the row order of the Transformer output is restored.
+* Action noise and TD head sampling are generated at the original size. The time step the critic receives is t for replay and actor and t+1 for TD. After aligning each input, the same valid positions are used. The 7 discounts and the per-critic reward and cost are kept. PopArt, dual, gradient clipping, Adam and target are each updated once over all 32.
+* The default RNG split unit of `--execution shared` is the whole batch. To match the existing 8-row split, keep the microbatch setting at 8 and add `--preserve-microbatch-rng`. The actual computation unit and RNG split unit are recorded in `effective_microbatch` and `rng_microbatch` respectively. Because the floating-point summation order changes, training results are not guaranteed to be bit-identical.
+* A policy that uses already-built public inputs, like Phase 3E, has no history Transformer to train. In that case `--pack` compresses only the critic's input in batches whose total valid transitions are at most 35,840. Beyond that, the whole batch is processed.
+* `--fm-refresh single` first draws the same categorical index for FM Sample and integrates only the selected noise. `--fm-refresh compact` gathers only the refresh targets of FM Mean in units of 8, 16, 32 or 64. Both options are training-only. Small environment batching is not applied to FM Sample. Evaluation, tilt and experiments that use candidate statistics keep all candidates.
 
-## 학습량과 지표
+## Training amount and metrics
 
-[논문 표 2](https://arxiv.org/pdf/2509.25582#page=16)의 Transformer 64차원, 4층, 8 heads, 배치 32와 K=20, H=75를 사용한다. [공개 설정](https://github.com/moeiniamir/SCARED/blob/4d6ac5bdff7e97d55274e8727e4b13b29acebcfa/crl2_mujoco_config.yaml)에 명시된 1,000회 업데이트와 유효 UTD 64는 서로 다른 학습 예산이다. UTD는 누적 사용한 유효 replay 전이를 실제 Student 수집량으로 나눈 값이다. 한 배치 경계의 초과분을 다음 라운드에 반영한다.
+The Transformer of [paper Table 2](https://arxiv.org/pdf/2509.25582#page=16) with 64 dimensions, 4 layers, 8 heads, batch 32 and K=20, H=75 is used. The 1,000 updates stated in the [public config](https://github.com/moeiniamir/SCARED/blob/4d6ac5bdff7e97d55274e8727e4b13b29acebcfa/crl2_mujoco_config.yaml) and an effective UTD of 64 are different training budgets. UTD is the cumulative number of valid replay transitions used divided by the actual Student collection amount. The excess at one batch boundary is carried into the next round.
 
-고정 업데이트 횟수의 별도 대조군을 만들 때에는 일반 SCARED 명령에서 `--utd 64`를 빼고 `--updates-per-round 1000 --worlds 20 --round-steps 30000 --eval-every 90000`을 사용한다. 평가 및 최종 학습 경계는 라운드를 잘라 해당 라운드에도 1,000회를 적용하므로 전체 예산과 평가 주기를 30,000의 배수로 둔다. 이 대조군은 공개 학습 일정의 근사다. CRAX의 전이 집계와 replay 4,096개는 공개 설정과 차이가 있다.
+To build a separate control with a fixed update count, drop `--utd 64` from the plain SCARED command and use `--updates-per-round 1000 --worlds 20 --round-steps 30000 --eval-every 90000`. Evaluation and final training boundaries cut the round and still apply 1,000 updates to that round, so set the total budget and evaluation period to multiples of 30,000. This control is an approximation of the public training schedule. CRAX's transition accounting and the 4,096-trial replay differ from the public config.
 
-`metrics.jsonl`의 `collection_seconds`에는 장치 replay 삽입 요청과 동기화가 포함된다. `learner_seconds`에는 첫 컴파일과 대기 중인 GPU 작업도 포함될 수 있다. `replay_wait_seconds`는 업데이트 후 저장 대기 시간이다. `packed_updates / learner_updates`를 함께 확인한다. 긴 이력으로 채워진 학습 초기에는 이 비율이 작다.
+`collection_seconds` in `metrics.jsonl` includes device replay insertion requests and synchronization. `learner_seconds` can also include the first compilation and pending GPU work. `replay_wait_seconds` is the time waiting for storage after updates. Check `packed_updates / learner_updates` as well. Early in training, when replay is filled with long histories, this ratio is small.
 
-## 선택 기준
+## Selection criteria
 
-2026-12-15 V100에서 같은 FP32 공유 인코딩을 사용하고 가속 옵션을 켜고 끈 결과다. seed 42, 후반 replay, 컴파일 이후 기준이다.
+These are results on a V100 on 2026-12-15 using the same FP32 shared encoding with the acceleration options on and off. Seed 42, late replay, measured after compilation.
 
-| 구간 | 전체 계산 | 가속 | 사용한 배치 |
+| Section | Full computation | Accelerated | Batches used |
 |---|---:|---:|---|
-| 일반 SCARED 학습기 | 33.55초 | 17.01초 | 131회 중 125회 길이 제한 통과 |
-| FM Mean + SCARED 수집부터 replay 저장 및 학습까지 | 16.41초 | 9.63초 | 8,192 전이, 50회 모두 길이 제한 통과 |
+| Plain SCARED learner | 33.55 s | 17.01 s | 125 of 131 passed the length limit |
+| FM Mean + SCARED from collection through replay storage and training | 16.41 s | 9.63 s | 8,192 transitions, all 50 passed the length limit |
 
-1. 신규 A/B 비교에서는 양쪽 모두 `--execution shared --pack --async-replay`를 사용한다. 기존 실행과 같은 microbatch 연산 및 난수 분할이 필요하면 `--execution scan`으로 시작한다. 길이 제한을 넘는 배치에서 전체 계산이 필요하므로 최대 메모리도 확인한다.
-2. FM은 기본값 `--fm-refresh dense`를 유지한다. 선추출과 부분 갱신의 시간 절감은 이 조건에서 각각 0.6%, 0.8%였다.
-3. 같은 가속 경로를 131회씩 3번 반복했을 때 최종 파라미터가 일치했다. 전체 계산과 가속 사이에서는 연산 순서 차이가 누적될 수 있다. 두 방식의 정책 성능과 장기 학습 시간은 별도 비교가 필요하다.
+1. In new A/B comparisons, use `--execution shared --pack --async-replay` on both sides. If the same microbatch computation and RNG split as existing runs are needed, start with `--execution scan`. Batches beyond the length limit need the full computation, so check peak memory as well.
+2. FM keeps the default `--fm-refresh dense`. The time savings of pre-drawing and partial refresh were 0.6% and 0.8% respectively under this condition.
+3. When the same accelerated path was repeated 3 times with 131 updates each, the final parameters matched. Between the full computation and the accelerated one, differences in operation order can accumulate. The policy performance and long-training time of the two approaches need a separate comparison.
 
-## NHN B200 동시 실행
+## Concurrent runs on NHN B200
 
-동시에 준비된 독립 작업이 두 개 이상이면 [B200 실행기](../tools/run_gpu_batch.py)가 한 장에 최대 네 개씩 묶어 전용 CUDA MPS 서버에서 실행한다. 학습과 짧은 평가처럼 길이가 크게 다른 작업은 별도 묶음에 넣는다. 혼자 남은 작업은 MPS 없이 실행한다. 각 묶음이 모두 끝난 뒤 다음 묶음을 시작한다.
+When two or more independent jobs are ready at the same time, the [B200 runner](../tools/run_gpu_batch.py) bundles up to four per card and runs them on a dedicated CUDA MPS server. Jobs of very different length, such as training and short evaluation, go into separate bundles. A job left alone runs without MPS. The next bundle starts after every job in the current one has finished.
 
-작업의 Python 인자와 완료를 확인할 JSON 파일을 지정한다. 시드별 출력 폴더를 분리한다. 각 JSON 파일의 최상위 `completed` 값이 `true`인 작업은 건너뛴다. 아래는 Phase 3F의 두 평가를 실행하는 예다.
+Specify the job's Python arguments and the JSON file that confirms completion. Use separate output folders per seed. Jobs whose JSON file has a top-level `completed` value of `true` are skipped. Below is an example that runs two evaluations of Phase 3F.
 
 ```json
 [
@@ -73,17 +73,17 @@ python tools/run_paired_darkpoint.py train --source "$SOURCE" \
 ]
 ```
 
-작업 디렉터리에서 실험 환경을 불러오고 `CUDA_VISIBLE_DEVICES`에 배정된 GPU 1의 전체 UUID를 지정한다. `--plan`은 배정 계획만 출력한다.
+Load the experiment environment in the working directory and set `CUDA_VISIBLE_DEVICES` to the full UUID of the assigned GPU 1. `--plan` only prints the assignment plan.
 
 ```bash
 python ../../tools/run_gpu_batch.py jobs.json --status logs/group.json --plan
 python ../../tools/run_gpu_batch.py jobs.json --status logs/group.json
 ```
 
-공유 GPU 잠금 획득 후 소유권과 유휴 상태를 확인한다. GPU가 이미 사용 중이면 새 작업을 올리지 않는다. 실행기는 XLA 메모리 선할당을 해제하고 전용 서버의 클라이언트 PID를 확인한다. 각 작업 로그는 상태 파일과 같은 디렉터리의 `<name>.log`에 남긴다. `unverified`는 완료 파일이 있으나 MPS 연결을 확인하지 못한 경우다. `--require`는 선행 완료 파일을 확인하고 `--before`는 기존 대기열이 지정 파일을 이미 만들었으면 실행을 양보한다.
+After acquiring the shared GPU lock, ownership and idle state are checked. If the GPU is already in use, no new job is launched. The runner disables XLA memory preallocation and checks the client PIDs of the dedicated server. Each job's log is written to `<name>.log` in the same directory as the status file. `unverified` means the completion file exists but the MPS connection could not be confirmed. `--require` checks for a prerequisite completion file, and `--before` yields execution if the existing queue has already produced the specified file.
 
-2026-12-16 DarkPoint 단기 실측에서 FM + SCARED의 기본 단독 대비 합산 처리량은 MPS 두 개 1.53배, 네 개 2.62배였다. 한 작업당 유효 전이 12,288개와 업데이트 26회 기준이다. 네 개는 측정한 최대 개수다. 긴 학습의 실제 완료 시간은 시드별 데이터 수집과 평가 시간에 따라 달라진다.
+In a short DarkPoint measurement on 2026-12-16, the combined throughput of FM + SCARED relative to the default single run was 1.53x with two MPS jobs and 2.62x with four. This is based on 12,288 valid transitions and 26 updates per job. Four is the largest count measured. The actual completion time of long training depends on per-seed data collection and evaluation time.
 
 ## RTX PRO 4500 Blackwell
 
-사용 가능한 장치에 한 작업씩 먼저 배정한다. DarkPoint MJX 수집 또는 Teacher PPO 작업이 더 있으면 같은 실행기에 `--blackwell-root`로 기존 `gpu-<번호>.lock` 파일과 최신 `resource_controls/gpu_holds.json`이 있는 프로젝트 경로를 지정한다. 0–3번 중 배정된 UUID 한 개만 사용하며 동시 실행은 최대 두 개다. MPS 두 개의 합산 처리량은 단독 대비 MJX 수집 1.69배, Teacher PPO 1.74배였다. 두 값 모두 해당 구간만 측정했다. FM 지도학습은 1.04배여서 기본적으로 한 작업씩 실행한다.
+First assign one job to each available device. If there are more DarkPoint MJX collection or Teacher PPO jobs, pass the same runner `--blackwell-root` with the project path that holds the existing `gpu-<index>.lock` files and the latest `resource_controls/gpu_holds.json`. Only one assigned UUID among 0–3 is used, and at most two run concurrently. The combined throughput of two MPS jobs relative to a single run was 1.69x for MJX collection and 1.74x for Teacher PPO. Both values measure only that section. FM supervised training was 1.04x, so by default it runs one job at a time.

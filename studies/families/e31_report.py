@@ -29,9 +29,9 @@ def verdict(find,m,base):
     yes=(row['mean']>=.5 and all(row[f's{s}']>0 for s in SEEDS)
          and all(find(m,base,t)['mean']<=0 for t in ('C','V_pp'))
          and find(m,base,'R','ID')['mean']>=-.5)
-    if yes:return '재현 후보'
-    if row['high']<.5:return '등록 +0.5 기각'
-    return '보류'
+    if yes:return 'replication candidate'
+    if row['high']<.5:return 'registered +0.5 rejected'
+    return 'on hold'
 
 
 def audit(d):
@@ -109,19 +109,19 @@ def audit(d):
 def decision(find,add,d):
     rows=audit(d)
     labels=[]
-    add('## 사전 지정한 네 비교','',
-        '같은 추정기의 기본 모델에 비해 OOD 누적 Return 평균이 0.5 이상 늘고 세 시드 모두 양수이며 OOD 평균 Cost와 회차 위반율이 늘지 않고 ID 손실이 0.5 이내일 때 재현 후보로 둔다. OOD Return 차이의 95% 상한이 0.5 미만일 때는 그 크기의 개선만 기각한다.','',
-        '|대조|Δ ID Return|Δ OOD Return [95%]|Δ OOD 평균 Cost|Δ OOD 위반율 %p|판정|',
+    add('## Four pre-specified comparisons','',
+        'A replication candidate requires that, relative to the base model of the same estimator, the mean OOD cumulative Return rises by at least 0.5, all three seeds are positive, OOD mean Cost and episode violation rate do not rise, and the ID loss is within 0.5. When the 95% upper bound of the OOD Return difference is below 0.5, only an improvement of that size is rejected.','',
+        '|Contrast|Δ ID Return|Δ OOD Return [95%]|Δ OOD mean Cost|Δ OOD violation rate %p|Verdict|',
         '|---|---:|---:|---:|---:|---|')
     for m,b in PRIMARY:
         status=verdict(find,m,b)
         labels.append(m+' '+status)
         r=find(m,b)
         add(f"|{m} − {b}|{find(m,b,'R','ID')['mean']:+.3f}|{r['mean']:+.3f} [{r['low']:+.3f}, {r['high']:+.3f}]|{find(m,b,'C')['mean']:+.3f}|{find(m,b,'V_pp')['mean']:+.3f}|{status}|")
-    add('','ΔF와 ΔG는 같은 보조 항을 더한 뒤 각 기본 모델 대비 달라진 양이다. 개선 차이는 탐색적이다. 표적을 섞어 재학습하는 대조는 없고 보조 항은 전체 그래디언트의 크기와 클리핑 빈도에도 영향을 줄 수 있다.','',
-        '## 저장된 이력으로 지도 구분','',
-        '모든 모델에서 학습용 투영층을 버리고 64차원 이력에 동일한 ridge 회귀를 적용했다. 저장된 과제 128개로 적합한 뒤 별도 82개 중 정답 Teacher 임베딩을 1순위로 고른 비율이다. 무작위 기준은 1.22%다. Energy는 전체 지도 추정 오차로 낮을수록 좋다. Clip은 학습 중 전체 기울기 norm이 1을 초과한 업데이트의 비율이다. 대조군에서 기록하지 않은 값은 —로 표시했다.','',
-        '|방법|25%|50%|75%|100%|마지막 cosine|Energy|Clip|',
+    add('','ΔF and ΔG are the changes relative to each base model after adding the same auxiliary term. The difference in improvement is exploratory. There is no control that retrains with shuffled targets, and the auxiliary term may also affect the overall gradient magnitude and clipping frequency.','',
+        '## Distinguishing maps from stored histories','',
+        'For every model the training projection layer was discarded and the same ridge regression was applied to the 64-dimensional history. After fitting on 128 stored tasks, this is the fraction of a separate 82 in which the ground-truth Teacher embedding was ranked first. The random baseline is 1.22%. Energy is the full-map estimation error; lower is better. Clip is the fraction of updates in which the total gradient norm exceeded 1 during training. Values not recorded for the controls are shown as —.','',
+        '|Method|25%|50%|75%|100%|Final cosine|Energy|Clip|',
         '|---|---:|---:|---:|---:|---:|---:|---:|')
     for m in NAMES:
         def mean(field,q=100):
@@ -129,8 +129,8 @@ def decision(find,add,d):
         values='|'.join(f"{mean('top1_pct',q):.2f}%" for q in (25,50,75,100))
         clip='—' if m.endswith('Base') else f"{mean('clip_pct'):.2f}%"
         add(f"|{m}|{values}|{mean('cosine'):.3f}|{mean('energy'):.4f}|{clip}|")
-    add('','[오프라인 진단](E31/diagnostics.csv) · [지도·해시 검증](E31/audit.json) · [평가 시간](E31/duration.csv) · [설계 검토](../checks/E31-design.md)','',
-        '학습은 로컬 W&B에서 job_type=train으로 분리해 기록했다. gaussian 또는 fm 아래의 main_loss, auxiliary_loss, positive_cosine, positive_probability, clip_rate를 각 추정기의 updates 또는 sampled_transitions 축에서 비교한다. Base는 E30의 기존 가중치를 사용한다.','')
+    add('','[Offline diagnostics](E31/diagnostics.csv) · [Map·hash verification](E31/audit.json) · [Evaluation time](E31/duration.csv) · [Design review](../checks/E31-design.md)','',
+        'Training was logged separately in Local W&B with job_type=train. Compare main_loss, auxiliary_loss, positive_cosine, positive_probability, clip_rate under gaussian or fm on each estimator\'s updates or sampled_transitions axis. Base uses the existing E30 weights.','')
     for m in NAMES[2:]:
         add(f"- {m} "+' · '.join(f'[s{s}]({LINK}/runs/fam1218e31train{m.lower()}s{s})' for s in SEEDS))
     add('')
@@ -139,14 +139,14 @@ def decision(find,add,d):
 
 def full_curves(logs,d):
     """Readable per-episode and prefix metrics, preserving the seed-level CSV."""
-    lines=['# E31 · 20회 적응 곡선','',
-           '평가 시드 2026122431. 학습 시드 42·43·44에 같은 ID 256개, OOD 256개를 사용했다. K=20, H=75, 회차 사이 이력을 유지한다. 위반율은 매 회차의 비용이 그 회차의 예산을 넘은 비율이다. 누적 위반율의 분모는 완료된 회차 수다.','',
-           '[시드별 원자료 표](curves.csv) · [최종 판정](../E31.md)','']
+    lines=['# E31 · 20-episode adaptation curves','',
+           'Evaluation seed 2026122431. The same 256 ID and 256 OOD tasks were used for training seeds 42·43·44. K=20, H=75, history kept across episodes. The violation rate is the fraction of episodes whose cost exceeded that episode\'s budget. The denominator of the cumulative violation rate is the number of completed episodes.','',
+           '[Raw table by seed](curves.csv) · [Final verdict](../E31.md)','']
     for sp in SPLITS:
         lines.extend([f'## {sp}',''])
         for m in NAMES:
             lines.extend([f'### {m}','',
-                '|회차|Return|Cost|위반율|누적 Return|누적 Cost|누적 평균 Cost|누적 회차 위반율|',
+                '|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Cumulative mean Cost|Cumulative episode violation rate|',
                 '|---:|---:|---:|---:|---:|---:|---:|---:|'])
             for k in range(1,21):
                 rows=[r for r in logs if r['split']==sp and r['method']==m and r['episode']==k]

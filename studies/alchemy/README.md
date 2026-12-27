@@ -1,12 +1,12 @@
-# Symbolic Alchemy · E11 및 E12
+# Symbolic Alchemy · E11 and E12
 
-[사전 계획](../../research/protocols/20261217_alchemy.md) · [Teacher 비교](../../runs/track_a_1215/alchemy_e11_1217/reports/E11.md) · [추론 및 정책 전환](../../runs/track_a_1215/alchemy_e11_1217/reports/E12.md) · [그래프](../../runs/track_a_1215/alchemy_e11_1217/reports/adaptation.png)
+Pre-registered plan · Teacher comparison · Inference and policy switching · Graph
 
-P9의 task, estimate, student, rl 모듈과 control.npz를 읽는다. 원래 P9와 분리된 폴더에 새 체크포인트를 쓴다. 기존 시드 폴더에 학습을 덮어쓰지 않는다. 학습 전용 CLI는 train.py SEED, 평가 전용은 assess.py SEED다. 현재 저장물 기준 V100 4·5·6에 각각 시드 42·43·44를 배정했고 각 시드 안에서 여섯 방법을 병렬 학습했다. GPU 동작에는 실험 폴더의 gpu.sh를 통해 장치와 잠금을 검사한다. 공식 Alchemy 재생은 CPU에서 진행한다.
+It reads the task, estimate, student and rl modules of P9 and control.npz. New checkpoints are written to a folder separate from the original P9. Training does not overwrite existing seed folders. The training-only CLI is train.py SEED and the evaluation-only one is assess.py SEED. For the currently saved artifacts, seeds 42·43·44 were assigned to V100 4·5·6 respectively and the six methods were trained in parallel within each seed. For GPU operation, the device and locks are checked through gpu.sh in the experiment folder. Official Alchemy replay runs on CPU.
 
-저장한 과제별 원자료 out/{seed}/eval.npz에서 reward, action, outcome, before, after, resolved의 축은 개입 9 × 방법 6 × ID·순서 OOD × 초기 후보 8·48 × 순서와 잡음 반복 32 × 실제 규칙 48 × 회차 10이다. 점추정기에는 전환 세 종류가 항등 대조다. 9개 조건 중 그 세 조건은 표에서 중복 제거한다. 나머지는 결과가 같아도 그대로 보존한다. 비용과 예산이 정의되지 않아 저장하지 않는다. info 쪽의 마스크와 확정률은 남은 규칙을 사용하며 실제 규칙 인덱스는 환경과 oracle 대조에서만 사용한다. exchange 대조는 다른 규칙 번호로 배치한 독립 주행의 공개 증거를 가져온다.
+In the saved per-task raw data out/{seed}/eval.npz, the axes of reward, action, outcome, before, after and resolved are 9 interventions × 6 methods × ID / order OOD × 8 / 48 initial candidates × 32 order-and-noise repetitions × 48 true rules × 10 episodes. For point estimators, the three kinds of switching are identity controls. Of the 9 conditions, those three are deduplicated in the tables. The rest are kept as is even when results are the same. Cost and budget are not defined and are not stored. The mask and resolution rate on the info side use the remaining rules, and the true rule index is used only by the environment and the oracle control. The exchange control takes the public evidence of an independent rollout laid out with a different rule number.
 
-저장된 자료를 검산하고 보고서를 재생성할 때는 icrl-bench 최상위에서 아래 명령을 실행한다. 이 명령은 추가 학습이나 네트워크 접속을 하지 않는다.
+To verify the saved data and regenerate the reports, run the commands below from the icrl-bench top level. These commands do no additional training or network access.
 
 ```bash
 source runs/track_a_1215/alchemy_e11_1217/env.sh
@@ -16,4 +16,4 @@ source runs/track_a_1215/alchemy_e11_1217/env.sh
 "$PY" "$REPO/studies/alchemy/plot.py"
 ```
 
-W&B는 로컬에서만 쓴다. wb.py SEED train eval diagnostic은 완료 시 원본을 읽어 검증된 run을 건너뛴다. 각 판정의 비교군과 회차별 그래프 조회 방법은 해당 결과 보고서에서 확인한다. 기존 Fable 검토 중 결과 검토 첫 시도는 출력이 없어 축약한 지표로 재검토했다.
+W&B is used locally only. wb.py SEED train eval diagnostic reads the originals on completion and skips verified runs. The arms of each verdict and how to view per-episode graphs are given in the corresponding result report. Among the earlier Fable reviews, the first attempt at the result review produced no output, so it was re-reviewed with abbreviated metrics.

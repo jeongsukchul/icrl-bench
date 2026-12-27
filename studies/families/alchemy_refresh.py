@@ -154,20 +154,20 @@ def audit(k,w):
         for arm in arms(m):
             out[m+'_'+arm]=np.concatenate([z['reward'].reshape(2,B,9,20).sum(-1),z[arm+'_reward'].sum(-1,keepdims=True)],axis=-1).reshape(2,G,N,10)
         for key,v in metrics(z,m).items():out[m+'/'+key]=v.reshape(2,G,N)
-    log(f'{SPLITS[d]} s{s} 전이·첫 행동·반응·확률 검산')
+    log(f'{SPLITS[d]} s{s} transitions, first action, reactions and probabilities verified')
     return out
 
 def decision(st):
     v=st['OOD']['FM_F-FM_U']
-    if v['hi']<.5:effect='미달'
-    elif v['mean']>=.5 and min(v['lo'],*v['seeds'],st['ID']['FM_F-FM_U']['mean'])>0:effect='지지'
-    else:effect='보류'
+    if v['hi']<.5:effect='below threshold'
+    elif v['mean']>=.5 and min(v['lo'],*v['seeds'],st['ID']['FM_F-FM_U']['mean'])>0:effect='supported'
+    else:effect='on hold'
     bound=st['OOD']['FM/bound']
-    scope='상한 기준 미달' if bound['hi']<.5 else '상한만으로 배제 불가'
-    return 'FM 회차 내 갱신 '+effect+' · '+scope
+    scope='upper bound below threshold' if bound['hi']<.5 else 'cannot be excluded by the upper bound alone'
+    return 'FM within-episode update '+effect+' · '+scope
 
 def publish(raws):
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
     idx=np.random.default_rng(BS).integers(G,size=(10000,G))
     def stat(x):
         y=x.mean((0,1,3))
@@ -183,32 +183,32 @@ def publish(raws):
             eq(v[...,:9],vals['DPT_U'][...,:9])
             q[name]=stat(v[...,9])
             y=curves[sp,name]=v.mean((1,2,3))
-            summary.append(f'|{sp}|{name} [혼합 · 휴리스틱 포함]|{y[:,9].mean():.5f}|{y.sum(1).mean():.5f}|—|—|')
-            for seed,curve in zip([*SS,'평균'],[*y,y.mean(0)]):
+            summary.append(f'|{sp}|{name} [mixed · includes heuristic]|{y[:,9].mean():.5f}|{y.sum(1).mean():.5f}|—|—|')
+            for seed,curve in zip([*SS,'mean'],[*y,y.mean(0)]):
                 for h,x in enumerate(curve):
-                    episodes.append(f'|{sp}|{name} [혼합 · 휴리스틱 포함]|{seed}|{h+1}|{x:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
+                    episodes.append(f'|{sp}|{name} [mixed · includes heuristic]|{seed}|{h+1}|{x:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
             for ref,t in vals.items():
                 if ref!=name:q[name+'-'+ref]=stat(v[...,9]-t[...,9])
         for key in raws[d,SS[0]]:
             if '/' in key:q[key]=stat(np.stack([raws[d,s][key] for s in SS]))
         for name,v in q.items():
             if '/' in name:continue
-            pairs.append(f"|{sp}|{name} [혼합 · 휴리스틱 포함]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+f"|{v['DPT']:.6f}|{v['ASTEROID']:.6f}|—|—|")
+            pairs.append(f"|{sp}|{name} [mixed · includes heuristic]|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|"+' / '.join(f'{x:.6f}' for x in v['seeds'])+f"|{v['DPT']:.6f}|{v['ASTEROID']:.6f}|—|—|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    header='|분할|조건 또는 대응 차이|10회차 평균|95% 구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|평균 Cost|회차 위반율|'
-    (D/'episodes.md').write_text('\n'.join(['# E349 · 전 회차','',rules,'','|분할|정책|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|'+'---|'*11,*episodes])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(['# E349 · 10회차 평균과 누적 Return 대응 차이',dec,rules,'',header,'|'+'---|'*9,*pairs])+'\n')
-    diag=['# E349 · 고정 경로의 민감도',dec,rules,'','|분할|지표|평균|95% 구간|시드 52/53/54|DPT 수집|ASTEROID 수집|','|'+'---|'*7]
+    header='|Split|Condition or paired difference|Episode-10 mean|95% interval|52 / 53 / 54|DPT collection|ASTEROID collection|Mean Cost|Episode violation rate|'
+    (D/'episodes.md').write_text('\n'.join(['# E349 · All episodes','',rules,'','|Split|Policy|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|'+'---|'*11,*episodes])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(['# E349 · Paired differences in episode-10 mean and cumulative Return',dec,rules,'',header,'|'+'---|'*9,*pairs])+'\n')
+    diag=['# E349 · Sensitivity of the fixed path',dec,rules,'','|Split|Metric|Mean|95% interval|Seeds 52/53/54|DPT collection|ASTEROID collection|','|'+'---|'*7]
     for sp,v in st.items():
         for k,t in v.items():
             if '/' in k:
-                diag.append(f"|{sp}|{k} [혼합 · 휴리스틱 포함]|{t['mean']:.8f}|[{t['lo']:.8f},{t['hi']:.8f}]|"+' / '.join(f'{x:.8f}' for x in t['seeds'])+f"|{t['DPT']:.8f}|{t['ASTEROID']:.8f}|")
+                diag.append(f"|{sp}|{k} [mixed · includes heuristic]|{t['mean']:.8f}|[{t['lo']:.8f},{t['hi']:.8f}]|"+' / '.join(f'{x:.8f}' for x in t['seeds'])+f"|{t['DPT']:.8f}|{t['ASTEROID']:.8f}|")
     (D/'sensitivity.md').write_text('\n'.join(diag)+'\n')
-    lines=['# E349 · Alchemy 회차 내 가설 갱신','',dec,'','검산 수정 · V100의 동일 입력 확률 차이에 한해 절대 허용치 32×float32 eps 적용. 직접 정책 ID의 미세한 TV는 수치 오차로 본다. 첫 행동 일치, 원자료와 사전 판정 기준 유지.',rules,'',
-        '주대조는 OOD FM F−U 0.5점이다. [경로 민감도](E349/sensitivity.md) 동일한 앞 9회차를 포함하므로 누적 차이는 마지막 회차 차이와 같다.',
-        '[전 회차](E349/episodes.md) · [전체 대응 차이](E349/contrasts.md) · [통계](E349/statistics.json)','',
-        '|분할|방법|10회차 Return|누적 Return|평균 Cost|회차 위반율|','|'+'---|'*6,*summary,'',header,'|'+'---|'*9,
+    lines=['# E349 · Within-episode hypothesis update in Alchemy','',dec,'','Verification correction · an absolute tolerance of 32×float32 eps is applied only to same-input probability differences on the V100. The tiny TV of the direct-policy ID is treated as numerical error. First actions match; the raw data and pre-registered verdict thresholds are unchanged.',rules,'',
+        'The primary contrast is OOD FM F−U at 0.5 points. [Path sensitivity](E349/sensitivity.md) Since the same first 9 episodes are included, the cumulative difference equals the last-episode difference.',
+        '[All episodes](E349/episodes.md) · [All paired differences](E349/contrasts.md) · [Statistics](E349/statistics.json)','',
+        '|Split|Method|Episode-10 Return|Cumulative Return|Mean Cost|Episode violation rate|','|'+'---|'*6,*summary,'',header,'|'+'---|'*9,
         *[v for v in pairs if '|FM_F-' in v or '|Gaussian_F-Gaussian_U ' in v]]
     for name in names:
         m,arm=name.split('_')
@@ -257,7 +257,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E349','E349')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

@@ -101,7 +101,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E301','E301')
-    log('결과 발행')
+    log('results published')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         assert not (D/'manifest.json').exists() and not any(f.exists() for f in paths())

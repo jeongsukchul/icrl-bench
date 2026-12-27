@@ -8,11 +8,11 @@ class Transfer(unittest.TestCase):
         ix=np.tile(np.arange(80),(10,1))
         q=r.analyze(x,ix)
         self.assertEqual(q['M']['mean'],0)
-        self.assertTrue(r.judge(q).startswith('지지'))
+        self.assertTrue(r.judge(q).startswith('supported'))
         x[:,~np.eye(3,dtype=bool)]=4
-        self.assertTrue(r.judge(r.analyze(x,ix)).startswith('기각'))
+        self.assertTrue(r.judge(r.analyze(x,ix)).startswith('rejected'))
         x[:,np.eye(3,dtype=bool)]=0
-        self.assertTrue(r.judge(r.analyze(x,ix)).startswith('보류'))
+        self.assertTrue(r.judge(r.analyze(x,ix)).startswith('on hold'))
     def test_boundary(self):
         for d in range(2):
             a=r.bank(d,42)

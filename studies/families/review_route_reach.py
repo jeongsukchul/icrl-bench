@@ -72,11 +72,11 @@ if __name__=='__main__':
     save('reach10_prefix',[r for sp in SPLITS for r in reach(sp)])
 
 def detailed():
-    text=['# HiddenRoute · E116 사후 분해','',
-          '시드 42·43·44, 평가 2026122478. ID와 OOD 각 256과제, K=20 H=75. 공개 이력을 유지하며 회차 예산은 0으로 복원한다. 충돌은 비용 1. 각 회차 Return은 성공 1 또는 실패 0이다.',
-          '동일한 Adapt 제어기에 통로만 one-hot으로 투영한 단일 표본을 한 회차 동안 입력했다. 이동 배율은 ID 0.9–1.1, OOD 0.68–0.86이다.',
-          '[원판정과 대조군](../E116.md) · [전 회차와 시드](../E116/episodes.md) · [조건별 수치](route.csv) · [로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
-          '양쪽 모두 처음 성공한 회차 중 늦은 쪽의 다음 회차부터 공통 사후 구간이다. 같은 시드·과제·회차여도 정책별 관측 이력은 다르다. 두 정책의 성과로 구간을 골랐기에 조건부 통계에 인과적 의미를 부여하지 않는다.']
+    text=['# HiddenRoute · E116 post-hoc decomposition','',
+          'Seeds 42·43·44, evaluation 2026122478. 256 tasks each for ID and OOD, K=20 H=75. The public history is kept and the episode budget is restored to 0. A collision costs 1. Each episode Return is 1 for success or 0 for failure.',
+          'A single sample with only the corridor projected to one-hot was fed to the same Adapt controller for one episode. The movement scale is ID 0.9–1.1, OOD 0.68–0.86.',
+          '[Original verdict and controls](../E116.md) · [all episodes and seeds](../E116/episodes.md) · [values per condition](route.csv) · [Local W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
+          'The shared post-success segment starts at the episode after the later of the two first-success episodes. Even for the same seed·task·episode the observed history differs per policy. Since the segment was chosen by the outcomes of the two policies, no causal meaning is given to the conditional statistics.']
     for sp in SPLITS:
         a,b=[stack(116,'Project'+k,sp) for k in ('FM','Gaussian')]
         time=np.arange(20)
@@ -84,16 +84,16 @@ def detailed():
         later=time>np.maximum(t,u)[...,None]
         before=time<=np.minimum(t,u)[...,None]
         common=a['passed']&b['passed']
-        text+=['',f'## {sp}','','|구간|방법|회차 수|회차 Return|평균 비용|위반 %|통로 일치 %|목표 y MAE|y 오차 <.115 %|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
-        groups=[('둘 다 이전 성공 없음',before),('공통 사후',later),('같은 회차 첫 성공 직후',later&(t==u)[...,None]&(time==t[...,None]+1)),('동시 첫 성공 이후 전체',later&(t==u)[...,None]),('공통 사후 및 양쪽 통과',later&common)]
+        text+=['',f'## {sp}','','|Segment|Method|Episodes|Episode Return|Mean cost|Violation %|Corridor match %|Goal y MAE|y error <.115 %|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
+        groups=[('neither succeeded before',before),('shared post-success',later),('right after first success in the same episode',later&(t==u)[...,None]&(time==t[...,None]+1)),('all after simultaneous first success',later&(t==u)[...,None]),('shared post-success and both passed',later&common)]
         for name,mask in groups:
             for label,d in [('FM',a),('Gaussian',b)]:
                 val=stats(d,mask)
                 gate=(d['z'][...,:3].argmax(-1)==d['world'][:,:,0,None])[mask].mean()
                 text.append(f"|{name}|{label}|{mask.sum()}|{val['success']:.4f}|{val['cost']:.4f}|{100*val['violation']:.2f}|{100*gate:.2f}|{val['mae']:.4f}|{100*val['close']:.2f}|")
-        text+=['','### 직전 성공 위치를 기억하는 비교','',
-            '같은 공통 사후 회차에서 각 정책이 마지막으로 성공했을 때의 공개 종료 y를 그대로 다음 목표 높이로 간주했다. 과거의 끝점을 다시 읽은 오차 비교이며 이 위치로 주행한 결과는 없다.','',
-            '|방법|자체 y MAE|마지막 성공 종료 y MAE|자체 추정과 마지막 성공 y 간 거리|','|---|---:|---:|---:|']
+        text+=['','### Comparison that remembers the previous success location','',
+            'In the same shared post-success episodes, the public end y of the last success of each policy was taken as the next goal height as is. This is an error comparison that rereads past endpoints, and there are no results of driving to that location.','',
+            '|Method|Own y MAE|Last-success end y MAE|Distance between own estimate and last-success y|','|---|---:|---:|---:|']
         for label,d in [('FM',a),('Gaussian',b)]:
             prev=np.maximum.accumulate(np.where(d['success'],time,-1),axis=2)
             prev=np.roll(prev,1,axis=2)
@@ -103,13 +103,13 @@ def detailed():
             err=np.abs(y-d['world'][:,:,1,None])[later]
             assert err.max()<.11501
             text.append(f"|{label}|{stats(d,later)['mae']:.4f}|{err.mean():.4f}|{np.abs(y-d['z'][...,3])[later].mean():.4f}|")
-        text+=['','전체 누적 Return 차이를 회차 집합별로 분해했다. ΔReturn은 시드×과제 768개로, Δ평균 비용과 Δ위반율은 전체 15,360회차로 나눴다.','','|구간|ΔReturn|Δ평균 비용|Δ위반 %p|','|---|---:|---:|---:|']
-        for label,mask in [('둘 다 이전 성공 없음',before),('한쪽만 이전 성공',~(before|later)),('공통 사후',later),('합계',np.ones_like(before))]:
+        text+=['','The overall cumulative Return difference was decomposed by episode set. ΔReturn is divided by the 768 seed×task pairs, and Δ mean cost and Δ violation rate by all 15,360 episodes.','','|Segment|ΔReturn|Δ mean cost|Δ violation %p|','|---|---:|---:|---:|']
+        for label,mask in [('neither succeeded before',before),('only one succeeded before',~(before|later)),('shared post-success',later),('total',np.ones_like(before))]:
             dr=((a['reward']-b['reward'])*mask).sum(-1).mean()
             dc=((a['cost']-b['cost'])*mask).mean()
             text.append(f'|{label}|{dr:+.4f}|{dc:+.4f}|{100*dc:+.3f}|')
-        text+=['','공통 사후에서 각 시드와 과제별로 y 오차 제곱 평균을 시간 평균 오차의 제곱과 회차 간 변동으로 분해했다. 회차 수 가중치 적용. 이 변동에는 이력 갱신과 난수 변화가 모두 섞인다.','','|시드|방법|회차 수|회차 Return|평균 비용|위반 %|y MSE|시간 평균 오차²|회차 간 분산|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
-        for seed,ix in [('전체',slice(None)),*zip(SEEDS,range(3))]:
+        text+=['','In the shared post-success segment, for each seed and task the mean squared y error was decomposed into the square of the time-mean error and the across-episode variation. Weighted by number of episodes. This variation mixes both history updates and noise changes.','','|Seed|Method|Episodes|Episode Return|Mean cost|Violation %|y MSE|Time-mean error²|Across-episode variance|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
+        for seed,ix in [('all',slice(None)),*zip(SEEDS,range(3))]:
             mask=np.zeros_like(later)
             mask[ix]=later[ix]
             for label,d in [('FM',a),('Gaussian',b)]:
@@ -121,6 +121,6 @@ def detailed():
                 mse=(err[mask]**2).mean()
                 np.testing.assert_allclose(bias+var,mse)
                 text.append(f"|{seed}|{label}|{mask.sum()}|{v['success']:.4f}|{v['cost']:.4f}|{100*v['violation']:.2f}|{mse:.5f}|{bias:.5f}|{var:.5f}|")
-    text+=['','통로 일치는 제안된 코드와 실제 통로의 일치다. y 오차 기준은 성공 반경이며, 성공은 실제 끝점의 2차원 거리로 판정한다. 통과 조건에서는 구조상 비용이 0이다. 사후 표본의 회차 수는 독립 실험 수가 아니다.']
+    text+=['','Corridor match is the agreement between the proposed code and the actual corridor. The y-error criterion is the success radius, and success is judged by the 2-D distance of the actual endpoint. Under the pass condition the cost is 0 by construction. The number of episodes in the post-hoc sample is not the number of independent experiments.']
     (D/'analysis.md').write_text('\n'.join(text)+'\n')
 if __name__=='__main__':detailed()

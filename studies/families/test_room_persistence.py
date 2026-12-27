@@ -25,11 +25,11 @@ class PersistenceTest(unittest.TestCase):
             q[k+'goals']=22
             for t in ['window','streak']:q[k+'ASTEROID-FM8/'+t]=dict(lo=1,mean=5,hi=9,seeds=[1,5,9])
         st={'Hard':{'OOD':q}}
-        self.assertTrue(p.verdict(st).startswith('지지'))
+        self.assertTrue(p.verdict(st).startswith('supported'))
         q['FASTEROID-FM8/window'].update(hi=3,mean=2,seeds=[1,2,3])
-        self.assertTrue(p.verdict(st).startswith('기각'))
+        self.assertTrue(p.verdict(st).startswith('rejected'))
         q['Fcounts'][0]=29
-        self.assertTrue(p.verdict(st).startswith('보류'))
+        self.assertTrue(p.verdict(st).startswith('on hold'))
         self.assertEqual(len(set(p.paths())),60)
     def test_shapes(self):
         import jax

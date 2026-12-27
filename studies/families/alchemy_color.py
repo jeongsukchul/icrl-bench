@@ -166,27 +166,27 @@ def aggregate(rows):
 def decide(t):
     def call(key):
         o=t['OOD'][key]
-        if t['OOD']['strict' if key=='gain' else 'strict_blocked']['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD']['strict' if key=='gain' else 'strict_blocked']['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return 'supported'
+        return 'on hold'
     x=call('gain')
-    y=call('blocked') if x=='지지' else '검정 미진입'
-    return f'일시 색 회피 대비 즉시 가설 갱신 {x} · 공통 색 제한 아래 갱신 효과 {y}'
+    y=call('blocked') if x=='supported' else 'test not entered'
+    return f'immediate hypothesis update versus temporary color avoidance {x} · update effect under the common color restriction {y}'
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E375 · Alchemy 첫 무변화 뒤 색 회피와 가설 갱신 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 8,192개 대응 재표집 1만 회. [전체 추출](E375/cells.md). 방법별 제한 점수와 차이. gain은 Full−Avoid, blocked는 FullAvoid−Avoid, early는 Full−Late, ban은 Avoid−Late, reuse_value는 Full−FullAvoid, interaction은 early−blocked다. null은 첫 무변화, spare는 무변화와 여분 동시 발생, strict와 strict_blocked는 주·후속 대조의 둘째 최적 집합이 분리된 첫 행동 질량이다. strict_contribution과 blocked_contribution은 그때의 전체 기여다. late_reuse와 full_reuse는 무변화 뒤 두 번째에 같은 색을 사용한 전체 질량이다. loss는 Full이 Avoid보다 낮은 추출 비율이다.','',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E375 · Alchemy color avoidance and hypothesis update after the first no-change · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 8,192 per split. [All draws](E375/cells.md). Restricted scores and differences per method. gain is Full−Avoid, blocked is FullAvoid−Avoid, early is Full−Late, ban is Avoid−Late, reuse_value is Full−FullAvoid, interaction is early−blocked. null is the first no-change, spare is no-change co-occurring with a spare, strict and strict_blocked are the first-action mass where the second optimal sets of the primary and follow-up contrasts are disjoint. strict_contribution and blocked_contribution are the total contributions in those cases. late_reuse and full_reuse are the total mass using the same color at the second step after a no-change. loss is the fraction of draws where Full is lower than Avoid.','',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
-            lines.append(f"|{sp}|[휴리스틱] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E375 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+            lines.append(f"|{sp}|[heuristic] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
+    cells=['# E375 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -213,7 +213,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E375-*.npz'))==set(dst(*j) for j in JOBS)
@@ -222,11 +222,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E375','E375')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

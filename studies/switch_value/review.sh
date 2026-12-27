@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 o=runs/track_a_1215/switch_value_1217
 {
 cat <<'EOF'
-독립 검토. 도구 접근 금지. 한국어 250단어 이내. 다음 사전 계획과 실행 코드, 결과를 대조. 실제 구현 오류/평가 누출, 당장 수정할 점, 가장 강한 반례와 다음 판별 1개. 과제별로 OOD과 ID 주 비교, 즉시 효과 및 이후 효과의 해석을 점검. E13 자료 없으면 E14 E15만 다루세요. E13은 첫 시도 A/A 불일치로 vmap으로 두 모델을 같은 연산 경로로 바꿨습니다.
+Independent review. No tool access. Within 250 words, in English. Compare the following pre-registered plan with the run code and results. Actual implementation errors/evaluation leakage, points to fix right away, the strongest counterexample and 1 next discriminating test. Per task, check the OOD and ID main comparisons and the interpretation of the immediate and subsequent effects. If there is no E13 data, cover only E14 and E15. For E13, because of an A/A mismatch in the first attempt, the two models were switched to the same computation path with vmap.
 EOF
 cat research/protocols/20261217_switch_value.md studies/switch_value/score.py
 for e in "$@"; do

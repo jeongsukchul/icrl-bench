@@ -37,5 +37,5 @@ def register():
               template='verdict, matched contrasts, split metrics, adaptation, seeds, review, W&B')
         for s in SEEDS:modeldir(i,s).mkdir(parents=True,exist_ok=True)
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} {task} {var} · [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {es} · 42–44\n')
+            f.write(f'\n- E{i} {task} {var} · [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {es} · 42–44\n')
 if __name__=='__main__':register()

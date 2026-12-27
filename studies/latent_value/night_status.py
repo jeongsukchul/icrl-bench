@@ -20,16 +20,16 @@ def tick():
     e10=read(ROOT/'status.json')
     ready=read(ROOT/'ready.json')
     completed=e18['stage']=='completed' and e10['E10']=='completed'
-    lines=['# 12월 18일 야간 실험', '',now.strftime('%Y-%m-%d %H:%M KST'), '',
-           f"- E04 검산 {e04['verified']}/{e04['target']} · [훈련 진행률과 예상 시각](../transfer_interventions_1217/reports/status.md) · [검산 보고서](../transfer_interventions_1217/synthesis/reports/E04.md)",
-           f"- E10 {e10['E10']} · [대기열](status.json)",
-           f"- E18 {e18['stage']} · [시드별 상태](E18-status.json)",
-           '', '[로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench) · [전 회차 보고서 목록](REPORTS.md)', '']
+    lines=['# December 18 overnight experiments', '',now.strftime('%Y-%m-%d %H:%M KST'), '',
+           f"- E04 verification {e04['verified']}/{e04['target']} · [Training progress and expected time](../transfer_interventions_1217/reports/status.md) · [Verification report](../transfer_interventions_1217/synthesis/reports/E04.md)",
+           f"- E10 {e10['E10']} · [Queue](status.json)",
+           f"- E18 {e18['stage']} · [Per-seed status](E18-status.json)",
+           '', '[Local W&B](http://127.0.0.1:8080/sukchul/icrl-bench) · [List of all-episode reports](REPORTS.md)', '']
     for key in ('E18','E10'):
         if key in ready:
-            lines.append(f"- [{key} 완료 보고서]({ready[key]['file']}) · {ready[key]['completed']}")
+            lines.append(f"- [{key} completion report]({ready[key]['file']}) · {ready[key]['completed']}")
     lines+=['']+[r for r in (I/'reports/status.md').read_text().splitlines()
-                 if r.startswith(('|대상|Student','|---|---:|---:|---:|','|goal_s44|','|raw_s44|'))]
+                 if r.startswith(('|Target|Student','|---|---:|---:|---:|','|goal_s44|','|raw_s44|'))]
     temp=ROOT/'night.tmp'
     temp.write_text('\n'.join(lines)+'\n')
     temp.replace(ROOT/'night.md')

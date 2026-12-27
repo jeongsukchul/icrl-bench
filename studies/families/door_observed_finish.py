@@ -25,13 +25,13 @@ def paired(d):
     ix=np.random.default_rng(ES).integers(0,6,(10000,6))
     lo,hi=np.quantile(sums[ix].sum(1)/den[ix].sum(1),[.025,.975])
     passed=d.mean()>=.05 and lo>0 and d.mean(1).min()>0
-    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], 시드별 '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
+    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], by seed '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
     return passed,hi<.05,result
 def decide(rep,main):
-    if rep[1]:return '첫 표본 대비 5%p 개선 주장 중단'
-    if rep[0] and main[1]:return '점군 대용치의 5%p 추가 이득 주장 중단'
-    if rep[0] and main[0]:return '점군 대용치 채점 기여 후보'
-    return '보류'
+    if rep[1]:return 'stop the claim of a 5%p improvement over the first sample'
+    if rep[0] and main[1]:return 'stop the claim of an extra 5%p gain from the point-cloud proxy'
+    if rep[0] and main[0]:return 'candidate scoring contribution of the point-cloud proxy'
+    return 'on hold'
 def finish():
     assert not halted() and json.loads((D/'manifest.json').read_text())==meta()
     assert len(list(RAW.glob('*.json')))==3450
@@ -59,29 +59,29 @@ def finish():
         return np.stack([arrays[s,m,sp][k] for s in SEEDS])
     rep,main=[paired((stat('FMVerify')-stat(m))[:,:,-1]) for m in ('FM','FMZero')]
     verdict=decide(rep,main)
-    notes=['[설계와 전체 수기 규칙](E256/registered.md)', '[혼합 · 휴리스틱 포함] 전군. [휴리스틱] 추론 시 1200점 좌표 통계, 푸리에 특징, 과거 행동과 변위 통계. [정답 참조] 실행기에서 대상 링크 분할. [휴리스틱] 추론에서 직전 점군 각 점과 접촉 후 첫 관측 점군의 최근접점 차이를 요약해 생성기와 채점에 공통 공급한다. 관절 기반 흐름은 정책에 전달하지 않는다.',
-      '[휴리스틱] 실행 시 표면 최근접점 보정, 대상 점이 없을 때 전체 표면 사용. [휴리스틱] 매번 그리퍼를 초기화하고 0.2m에서 접근해 흡착, 정규화 방향으로 속도 0.4로 100틱 당긴다.',
-      '[휴리스틱] FM은 4개 중 첫 표본. [휴리스틱] FMVerify는 과거 접촉의 점군 변위 대용치와 예측 간 평균제곱오차 최소, FMZero는 채점에만 관측 대신 0을 넣어 예측 변위 제곱 평균 최소. [휴리스틱] 동률은 첫 최솟값. 빈 이력에서는 동일 첫 행동을 검산했다. 생성기에는 점군 피드백 유지. 분기 뒤 서로 다른 경로가 가능하다.',
-      '[휴리스틱 · 학습 전용] E235 최대 변위점 전문가 시연, 첫 순회 최대 7개 라벨. [정답 참조] 관절 변환 지도. DPT는 전문가 이력, ASTEROID는 Student 재수집 두 차례, FM은 ASTEROID 자료로 학습했다. 이번에는 전부 동결했다.',
-      '학습 시드 42·43·44, 평가 2026125240–2026125469. ID 12개×5, OOD 34개×5. K1 H20. 접촉 이력은 시행 안에서 유지하고 시행 간 초기화한다. 90% 초과 개방 성공, 접촉 실패도 시도 수에 포함한다. Return·Cost·예산·위반율은 미정의.',
-      '원본 6개 물체 단위 10000회 짝 재표집 95% 구간. 같은 물체·체크포인트를 재사용했고 훈련 시드 불확실성은 구간에 미반영. 물체 외삽이나 FM 고유 효과는 미확인.']
-    lines=['# E256 · Ambiguous Door 점군 변위 채점','',f'**{verdict}**','',f'OOD 주대조 FMVerify − FMZero {main[2]}',f'OOD 선행 FMVerify − FM {rep[2]}','[전체 시도 및 시드별 대조](E256/episodes.md) · [시행별 데이터](../raw/E256-trials.json)','',*notes]
-    details=['# E256 · 시도별 누적 성공률','',*notes]
+    notes=['[Design and full hand-written rules](E256/registered.md)', '[mixed · includes heuristic] all arms. [heuristic] At inference: 1200-point coordinate statistics, Fourier features, past action and displacement statistics. [ground-truth reference] Target link segmentation in the executor. [heuristic] At inference, the difference between each point of the previous point cloud and its nearest point in the first point cloud observed after contact is summarized and fed to both the generator and the scoring. Joint-based flow is not passed to the policy.',
+      '[heuristic] Nearest-surface-point correction at execution, using the whole surface when there are no target points. [heuristic] Every time the gripper is reset, approaches from 0.2m, attaches by suction, then pulls along the normalized direction at speed 0.4 for 100 ticks.',
+      '[heuristic] FM is the first of 4 samples. [heuristic] FMVerify takes the minimum mean squared error between the point-cloud displacement proxy of past contacts and the prediction, and FMZero feeds 0 instead of the observation to the scoring only and takes the minimum mean squared predicted displacement. [heuristic] Ties go to the first minimum. With an empty history the same first action was checked. The generator keeps the point-cloud feedback. Different paths are possible after branching.',
+      '[heuristic · training only] E235 maximum-displacement-point expert demonstrations, at most 7 labels on the first pass. [ground-truth reference] Joint transform maps. DPT was trained on the expert history, ASTEROID on two rounds of Student re-collection, and FM on the ASTEROID data. Everything was frozen this time.',
+      'Training seeds 42·43·44, evaluation 2026125240–2026125469. ID 12×5, OOD 34×5. K1 H20. Contact history is kept within a trial and reset between trials. Success means more than 90% opening, and contact failures also count as attempts. Return·Cost·budget·violation rate are undefined.',
+      '95% interval from 10000 paired resamples over the 6 source objects. The same objects and checkpoints were reused and training-seed uncertainty is not reflected in the interval. Object extrapolation and an FM-specific effect are unverified.']
+    lines=['# E256 · Ambiguous Door point-cloud displacement scoring','',f'**{verdict}**','',f'OOD primary contrast FMVerify − FMZero {main[2]}',f'OOD preceding FMVerify − FM {rep[2]}','[All attempts and contrasts by seed](E256/episodes.md) · [Per-trial data](../raw/E256-trials.json)','',*notes]
+    details=['# E256 · Cumulative success rate by attempt','',*notes]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법|성공률|평균 시도|최종 개방 비율|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        details+=['',f'## {sp}','','|방법|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method|Success rate|Mean attempts|Final opening ratio|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        details+=['',f'## {sp}','','|Method|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in NAMES:
             h=stat(m,sp)
             dpt,ast=[(h-stat(b,sp))[:,:,-1].mean(1)*100 for b in NAMES[:2]]
-            lines.append(f'|{m} [혼합 · 휴리스틱 포함]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
+            lines.append(f'|{m} [mixed · includes heuristic]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
             for j,s in enumerate(SEEDS):
-                details.append(f'|{m} [혼합 · 휴리스틱 포함]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
-    lines+=['','W&B에서 attempt를 가로축으로 ID/success_by_attempt, OOD/success_by_attempt를 비교한다.']
+                details.append(f'|{m} [mixed · includes heuristic]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
+    lines+=['','In W&B, compare ID/success_by_attempt and OOD/success_by_attempt with attempt on the horizontal axis.']
     raw=ROOT/'raw/E256-trials.json'
     write(raw,rows);write(D/'entries.json',entries)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E256',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict+' · 주대조 '+main[2]+' · 선행 '+rep[2])
+    log('check '+verdict+' · primary contrast '+main[2]+' · preceding '+rep[2])
 def sync():
     from length_finish import publish,pending
     publish([e for e in json.loads((D/'entries.json').read_text()) if pending(e)])
@@ -94,4 +94,4 @@ if __name__=='__main__':
         if halted():raise SystemExit(8)
         from finalize import finalize
         finalize('E256','E256')
-        log('보고서 발행 완료')
+        log('Report publication complete')

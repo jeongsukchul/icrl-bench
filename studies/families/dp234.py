@@ -15,7 +15,7 @@ def register():
     write(D/'manifest.json',experiment_id='E234',task='DarkPoint',reference=178,methods=M,seeds=SEEDS,baseline='ASTEROID',
           comparison_suite='DarkPoint seed handoff',comparison_variable='recipient training seed',training_budget='frozen',attempts=1,
           eval_seed=ES,K=20,H=75,trials_per_split=256,retained_history=True,protocol=digest(PLAN),runner=digest(__file_path__),
-          tags=['paired-eval','frozen','heuristic-switch','seed-crossover'],heuristic='[혼합 · 휴리스틱 포함] [휴리스틱] 평가 시 첫 성공 회차 뒤 한 번 전환',
+          tags=['paired-eval','frozen','heuristic-switch','seed-crossover'],heuristic='[mixed · includes heuristic] [heuristic] at evaluation, switch once after the first successful episode',
           expected=[file(*j).name for j in cases()],report='E234.md',trigger='72 arrays verified',wandb='http://127.0.0.1:8080/sukchul/icrl-bench',
           weights={f'{s}/{m}':json.loads((out(213)/'weights.json').read_text())[f'{s}/{m}'] for s,m in product(SEEDS,M)})
 __file_path__=REPO/'studies/families/dp234.py'

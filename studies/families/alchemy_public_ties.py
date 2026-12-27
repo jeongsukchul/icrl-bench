@@ -242,24 +242,24 @@ def decide(t):
     o=t['OOD']
     pairs=('Plan_Uniform','Plan_Gini')
     if min(o[key]['mean']*N for key in ('changed_U','changed_G'))<20:
-        return '공개 반응 동점 선별 보류 · 행동 분포 차이 표본 부족'
-    if any(o[key]['hi']<.05 for key in pairs):return '공개 반응 동점 선별 실용 크기 미달'
+        return 'public-reaction tie-breaking on hold · too few samples with different action distributions'
+    if any(o[key]['hi']<.05 for key in pairs):return 'public-reaction tie-breaking practical size below threshold'
     if all(o[key]['mean']>=.05 and min(o[key]['lo'],t['ID'][key]['mean'])>0 for key in pairs):
-        return '공개 반응 동점 선별 지지'
-    return '공개 반응 동점 선별 보류'
+        return 'public-reaction tie-breaking supported'
+    return 'public-reaction tie-breaking on hold'
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E360 · Alchemy 공개 반응 동점 선별 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 1,024개를 대응 재표집 1만 회. [전체 재고](E360/cells.md). 방법명은 제한 점수, 두 방법명은 앞 방법에서 뒤 방법을 뺀 값이다. tv는 첫 행동 총변동거리, changed는 분포가 바뀐 비율, pred는 선별 전 예측한 점수 차이다. U와 G는 각각 Uniform과 Gini 대비 Plan을 가리킨다. tied는 공동 1위 비율, versions는 남은 가설 수다. OOD에서 각 대조의 변경 수 20 이상일 때 두 평균 차이 0.05점 이상, 두 하한과 ID 평균 모두 양수면 지지한다. 한쪽 상한이 0.05 미만이면 미달이다. 나머지는 보류한다.','',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E360 · Alchemy public-reaction tie-breaking · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 1,024 per split. [All inventories](E360/cells.md). A method name is the restricted score; two method names give the first minus the second. tv is the first-action total variation distance, changed is the fraction where the distribution changed, pred is the score difference predicted before selection. U and G refer to Plan versus Uniform and Gini respectively. tied is the fraction of joint first place, versions is the number of remaining hypotheses. On OOD, when each contrast has at least 20 changes, it is supported if both mean differences are at least 0.05 points and both lower bounds and the ID means are all positive. If either upper bound is under 0.05 it is below threshold. Otherwise it is on hold.','',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E360 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join(KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+    cells=['# E360 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join(KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -286,7 +286,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E360-*.npz'))==set(dst(*j) for j in JOBS)
@@ -297,7 +297,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E360','E360')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

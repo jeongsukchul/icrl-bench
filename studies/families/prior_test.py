@@ -11,12 +11,12 @@ from prior_report import verdict
 
 def test_thresholds():
     ok = (.5, .01, .7, [.1, .5, .9])
-    assert verdict(ok, True) == 'P1 검토 후보'
-    assert verdict(ok, False).startswith('확대 중단')
-    assert verdict((.3, -.1, .49, [.3]*3), True).startswith('확대 중단')
-    assert verdict((.3, -.1, .5, [.3]*3), True) == '보류'
-    assert verdict((.5, 0, .7, [.5]*3), True) == '보류'
-    assert verdict((.6, .4, .8, [0,.8,1.]), True) == '보류'
+    assert verdict(ok, True) == 'P1 review candidate'
+    assert verdict(ok, False).startswith('expansion stopped')
+    assert verdict((.3, -.1, .49, [.3]*3), True).startswith('expansion stopped')
+    assert verdict((.3, -.1, .5, [.3]*3), True) == 'on hold'
+    assert verdict((.5, 0, .7, [.5]*3), True) == 'on hold'
+    assert verdict((.6, .4, .8, [0,.8,1.]), True) == 'on hold'
 
 
 def test_empty_prefix():

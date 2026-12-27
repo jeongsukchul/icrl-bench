@@ -165,7 +165,7 @@ def worker(slot):
     params=[load_model(f.model(c),f.PLAN) for c in prev.CELLS]
     for s,m,sp in group(slot):
         guard()
-        log(f'{s} {m} {sp} 검산 및 누락분 수집 시작')
+        log(f'{s} {m} {sp} check and collection of missing parts started')
         path,probe=files(s,m,sp)
         if not path.exists():
             assert not probe.exists()
@@ -184,7 +184,7 @@ def worker(slot):
             validate_probe(tmp,path,a)
             tmp.replace(probe)
         validate_probe(probe,path,a)
-        log(f'{s} {m} {sp} 수집 및 27개 동결 모델 검산 완료')
+        log(f'{s} {m} {sp} collection and check of 27 frozen models complete')
 
 def launch():
     slots={slot for slot in (42,43,44,45) if any(not path.exists() for j in group(slot) for path in files(*j))}
@@ -229,9 +229,9 @@ def difference(a,b):
 def verdict(a,b):
     if a['D'] is not None:
         if a['D']>=.001 and a['ci'][0]>0 and min(a['seeds'])>0 and b['D']>0:
-            return '수집 이력에 따른 순위 차이 지지'
-        if a['ci'][1]<.001:return '수집자 차이만으로 설명하는 방향 중단'
-    return '수집 이력 효과 보류'
+            return 'rank difference by collection history supported'
+        if a['ci'][1]<.001:return 'stop the line explaining it by collector difference alone'
+    return 'collection-history effect on hold'
 
 def curve(a):
     r,c=a['reward'],a['cost']
@@ -244,12 +244,12 @@ def numbers(row):
     return ' | '.join(f'{v:.3f}%' if j in (2,6) else f'{v:.5f}' for j,v in enumerate(row*[1,1,100,1,1,1,100]))
 
 def finish(paths):
-    rules=('E30Prior [혼합 · 휴리스틱 포함]. [휴리스틱] 수집 단계에서 독립 학습 지도 1024개의 동결 Teacher 코드 중 하나를 균일하게 뽑아 전역 8스텝마다 갱신한다. '
-           '[휴리스틱] 진단 단계에서 전체(A) 또는 목표(G) 훈련 속도 손실이 낮은 모델을 고르고 동률은 균등 평균한다. 행동에 적용하지 않는다. '
-           '[정답 참조] 실제 목표·위험 좌표는 채점 전용이며 직접 정책의 전문가 라벨은 폐기한다.')
-    setting=('평가 2026123124, ID·OOD 각 256개 공통 지도, K20 H75. 회차마다 물리와 예산을 복원하고 공개 이력은 유지한다. '
-             'DPTFull·ASTEROIDFull은 학습 시드 42·43·44, E30Prior는 한 Teacher(42)의 수집 난수 42·43·44다. E30Prior는 이력을 행동에 쓰지 않는다. '
-             '동결 FM 27개, 32표본 중심, 잡음 2026141282/3. 새 학습 없음.')
+    rules=('E30Prior [mixed · includes heuristic]. [heuristic] In the collection stage, one of the frozen Teacher codes of 1024 independent training maps is drawn uniformly and refreshed every 8 global steps. '
+           '[heuristic] In the diagnostic stage, the model with the lower overall (A) or goal (G) training velocity loss is chosen, and ties are averaged equally. It is not applied to actions. '
+           '[ground-truth reference] The true goal and hazard coordinates are for scoring only, and the expert labels of the direct policies are discarded.')
+    setting=('Evaluation 2026123124, 256 common maps each for ID·OOD, K20 H75. Physics and budget are restored every episode and the public history is kept. '
+             'DPTFull·ASTEROIDFull use training seeds 42·43·44; E30Prior uses collection random seeds 42·43·44 of one Teacher (42). E30Prior does not use history for actions. '
+             '27 frozen FMs, 32-sample center, noise 2026141282/3. No new training.')
     W=np.asarray(read(D/'manifest.json')['choices']).mean(0)
     curves={};rank={};scenes={};diagnostic={};entries=[]
     for s,m,sp in jobs:
@@ -280,29 +280,29 @@ def finish(paths):
             for t in (0,1):
                 contrasts[f'{sp}_{m}_{t}']=difference(*[[rank[s,u,sp][:,t] for s in SEEDS] for u in (PR,m)])
     dec=verdict(contrasts['ID_ASTEROIDFull_0'],contrasts['ID_ASTEROIDFull_1'])
-    lines=['# E282 · DarkPoint 수집 방식과 FM 선택 기준','',f'**{dec}**','',setting,'',rules,'',
-       'D는 E30Prior에서의 목표 중심 MSE 차이(A−G)에서 각 직접 정책의 같은 값을 뺀 값이다. 주대조는 ID에서 ASTEROID와 공통으로 19회 이내에 성공한 지도다. 양수이면 목표 손실로 고른 모델의 상대 이점이 E30Prior에서 크다. 256개 지도 공통 재표집 1만 회 95% 구간이며 모델은 고정했다.','',
-       '|분할·상대·시점(0 첫 성공, 1 전체 19회)|공통 수|탈락 수|시드별 D|평균 D|95% 구간|','|---|---|---|---|---|---|']
-    fmt=lambda x:'[미확인]' if x is None else f'{x:+.7f}'
+    lines=['# E282 · DarkPoint collection scheme and FM selection criterion','',f'**{dec}**','',setting,'',rules,'',
+       'D is the goal-center MSE difference (A−G) under E30Prior minus the same value for each direct policy. The primary contrast is the ID maps that succeeded within 19 episodes in common with ASTEROID. A positive value means the relative advantage of the model chosen by goal loss is larger under E30Prior. 95% interval from 10,000 common resamples of the 256 maps, with models fixed.','',
+       '|Split·counterpart·time (0 first success, 1 all 19 episodes)|Common count|Dropped count|D by seed|Mean D|95% interval|','|---|---|---|---|---|---|']
+    fmt=lambda x:'[unverified]' if x is None else f'{x:+.7f}'
     for name,d in contrasts.items():
         lines.append(f"|{name}|{d['n']}|{[256-n for n in d['n']]}|{', '.join(map(fmt,d['seeds']))}|{fmt(d['D'])}|{', '.join(map(fmt,d['ci'] or []))}|")
-    lines+=['','첫 성공 회차·경로·난수·제어기가 함께 달라진다. 고정 시점에서 부호가 바뀌면 성공 조건화 또는 이력 길이를 배제할 수 없다. 목표 순위는 행동 성능이나 안전 개선을 뜻하지 않는다. E280 확대 중단 유지. 독립 검토는 Fable 한도로 [미확인].','',
-         '[전 회차와 시드별 대응 차이](E282/episodes.md) · 로컬 W&B의 eval과 diagnostic을 구분한다.']
-    hdr=['','|분할|시드|방법 또는 차이|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    table=['# E282 · 회차별 평가','',setting,'',rules,'','위반은 해당 회차 비용이 예산을 넘는 경우다. 차이 행의 위반율 단위는 %p다.']+hdr
+    lines+=['','The first-success episode, path, random numbers and controller all change together. If the sign flips at a fixed time, success conditioning or history length cannot be ruled out. The goal ranking does not imply better behavioral performance or safety. E280 stop-scaling decision stands. Independent review is [unverified] due to the Fable limit.','',
+         '[All episodes and paired differences by seed](E282/episodes.md) · eval and diagnostic are kept separate in local W&B.']
+    hdr=['','|Split|Seed|Method or difference|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    table=['# E282 · Evaluation by episode','',setting,'',rules,'','A violation is when the cost of that episode exceeds the budget. The violation rate in difference rows is in %p.']+hdr
     lines+=hdr
     for sp in SPLITS:
-        for s in (*SEEDS,'평균'):
-            v={m:np.mean([curves[k,m,sp] for k in SEEDS if s in (k,'평균')],axis=0) for m in METHODS}
+        for s in (*SEEDS,'mean'):
+            v={m:np.mean([curves[k,m,sp] for k in SEEDS if s in (k,'mean')],axis=0) for m in METHODS}
             for m in dc.DON:v[PR+' − '+m]=v[PR]-v[m]
             v['ASTEROIDFull − DPTFull']=v['ASTEROIDFull']-v['DPTFull']
             for m,y in v.items():
-                label=m.replace(PR,PR+' [혼합 · 휴리스틱 포함]')
+                label=m.replace(PR,PR+' [mixed · includes heuristic]')
                 for k,row in enumerate(y,1):
                     line=f'|{sp}|{s}|{label}|{k}|{numbers(row)}|'
                     table.append(line)
-                    if s=='평균' and k==20:lines.append(line)
-    table+=['','|분할|시드|수집기|시점|지도|목표 MSE|위험 MSE|목표 MAE|위험 MAE|R|','|---|---|---|---|---|---|---|---|---|---|']
+                    if s=='mean' and k==20:lines.append(line)
+    table+=['','|Split|Seed|Collector|Time|Maps|Goal MSE|Hazard MSE|Goal MAE|Hazard MAE|R|','|---|---|---|---|---|---|---|---|---|---|']
     names=['return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation']
     for s in SEEDS:
         for m in METHODS:
@@ -314,7 +314,7 @@ def finish(paths):
                 for t in range(2):
                     z=diagnostic[s,m,sp,t]
                     di[t].update({sp+'/'+key:v for key,v in z.items()})
-                    label=m.replace(PR,PR+' [혼합 · 휴리스틱 포함]')
+                    label=m.replace(PR,PR+' [mixed · includes heuristic]')
                     table.append(f"|{sp}|{s}|{label}|{t}|{z['n']}|"+'|'.join(fmt(z.get(k)) for k in ('goal_mse','risk_mse','goal_mae','risk_mae','R'))+'|')
             for kind,method,rows in [('eval',m,ev),('diagnostic',m+'Probe',di)]:
                 cfg,_=package('E282','Collector pair','ASTEROIDFull',method,s,rows,K=20,H=75,eval_seed=ES,retained_history=True,probe_seed=NOISE)
@@ -344,7 +344,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E282','E282')
-        log('발행 완료')
+        log('Publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

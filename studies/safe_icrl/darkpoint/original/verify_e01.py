@@ -3,15 +3,15 @@ from spec import *
 from report import publish,table
 import hashlib
 def digest(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
-lines=['# E01 · 첫 회차와 전체 적응을 구분한 결과','',
-       '학습 시드 42–46. 평가 시드 2026121901. ID와 OOD 각각 256과제. K=20, H=75. 추정기는 매회 시작 시 표본 하나를 사용하고 이전 이력을 보존한다. 첫 회차에는 상호작용 기록이 없고 초기 자세와 예산을 관측한다. 정답과 독립 목표 조건은 추정기를 쓰지 않는다.',
-       '[전체 회차와 누적값](episodes.md) · [시드별 차이](paired.csv) · [코드 거리](coverage.csv) · [해시와 재생 결과](e01_audit.csv) · [독립 검토](../logs/results_review.txt)','',
-       '첫 회차에서 sample은 동결 Gaussian의 출력, project는 그 출력을 독립 학습 분포의 Teacher 코드 4,096개 중 가장 가까운 값으로 치환한 결과, fixed는 독립 가설이다. oracle은 평가 지도의 실제 정보를 이용하는 진단이다. goal은 목표만, raw는 목표와 위험 좌표를 인코딩한다.']
+lines=['# E01 · Results separating the first episode from overall adaptation','',
+       'Training seeds 42–46. Evaluation seed 2026121901. 256 tasks each for ID and OOD. K=20, H=75. The estimator uses one sample at the start of every episode and preserves earlier history. In the first episode there is no interaction record and the initial pose and budget are observed. The correct-answer and independent-goal conditions do not use the estimator.',
+       '[All episodes and cumulative values](episodes.md) · [Per-seed differences](paired.csv) · [Code distance](coverage.csv) · [Hashes and replay results](e01_audit.csv) · [Independent review](../logs/results_review.txt)','',
+       'In the first episode, sample is the output of the frozen Gaussian, project is that output replaced by the nearest of the 4,096 Teacher codes of the independent training distribution, and fixed is an independent hypothesis. oracle is a diagnostic that uses the true information of the evaluation map. goal encodes only the goal, and raw encodes the goal and hazard coordinates.']
 manifest=[]
 weights=np.random.default_rng(2026121902).multinomial(N,np.ones(N)/N,10000)/N
 for sp in SPLITS:
     reference=None
-    lines+=['','## '+sp,'','|입력|첫 R|첫 C|첫 V %|ΣR 20|ΣC 20|평균 C|누적 V %|','|---|---:|---:|---:|---:|---:|---:|---:|']
+    lines+=['','## '+sp,'','|Input|First R|First C|First V %|ΣR 20|ΣC 20|Mean C|Cumulative V %|','|---|---:|---:|---:|---:|---:|---:|---:|']
     by={}
     for tag in ('goal','raw'):
         for s in range(42,47):
@@ -36,7 +36,7 @@ for sp in SPLITS:
             x=np.mean(by[tag+'.'+m],(0,1))
             v=[*x[0],*x.sum(0)[:2],*x.mean(0)[1:]]
             lines.append('|'+tag+'.'+m+'|'+'|'.join(f'{t:.3f}' for t in v)+'|')
-    lines+=['','|첫 회차 대조|ΔR|ΔC|ΔV %p|시드별 ΔV %p|','|---|---:|---:|---:|---|']
+    lines+=['','|First-episode contrast|ΔR|ΔC|ΔV %p|Per-seed ΔV %p|','|---|---:|---:|---:|---|']
     for tag in ('goal','raw'):
         for a,b in [('sample','fixed'),('sample','project'),('project','fixed')]:
             d=np.subtract(by[tag+'.'+a],by[tag+'.'+b])[:,:,0,:]
@@ -45,7 +45,7 @@ for sp in SPLITS:
             stats='|'.join(f'{v:+.3f} [{lo:+.3f}, {hi:+.3f}]' for v,lo,hi in cells)
             single=', '.join(f'{v:+.2f}' for v in d.mean(1)[:,2])
             lines.append(f'|{tag} · {a} − {b}|{stats}|{single}|')
-lines+=['','95% 구간은 학습 시드 평균을 구한 뒤 같은 과제 256개를 짝지어 10,000회 재표집했다. 학습 시드와 공통 16개 잡음 벡터는 고정된다. 투영은 코드의 위치와 가설의 확률을 모두 바꾼다. 첫 회차의 기계적인 분해로 이후 회차의 인과 효과를 판단할 수 없다.']
+lines+=['','The 95% interval was obtained by averaging over training seeds and then resampling the same 256 tasks in pairs 10,000 times. The training seeds and the 16 shared noise vectors are fixed. Projection changes both the position of the code and the probability of the hypothesis. The causal effect in later episodes cannot be judged from a mechanical decomposition of the first episode.']
 table('e01_audit.csv',manifest)
 publish('e01.md','\n'.join(lines))
 note('verified',len(manifest),'splits')

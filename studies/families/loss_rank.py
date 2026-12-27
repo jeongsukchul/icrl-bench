@@ -179,29 +179,29 @@ def decide(main):
     m=p['ASTEROIDFull_OOD']
     if (m['after'][0]>=.005 and m['lo'][0]>0 and m['hi'][1]<=.005
         and min(p[k]['after'][0] for k in ('ASTEROIDFull_ID','DPTFull_OOD'))>0):
-        return '목표 손실 대조 우선'
-    if m['hi'][0]<.005:return '목표 단독 순위 확대 중단'
-    if m['lo'][1]>.005:return '위험 손실 증가로 보류'
-    return '순위 개선 보류'
+        return 'goal-loss contrast first'
+    if m['hi'][0]<.005:return 'goal-only ranking expansion stopped'
+    if m['lo'][1]>.005:return 'on hold due to increased hazard loss'
+    return 'ranking improvement on hold'
 
 def finish(results):
     stats={k:contrast(cs,results) for k,cs in [('main',f.new),('dev',f.dev)]}
     verdict=decide(stats['main'])
-    lines=['# E280 · DarkPoint 첫 성공 이력의 FM 손실과 위치 오차','',
-        '[36개 모델 전후 지표](E280/cells.md) · [검산](E280/check.json) · [사전 등록](E280/registered.md)','',
-        '오프라인 진단. [휴리스틱] 학습 난수 한 축만 다른 쌍에서 훈련 이력 직후의 18좌표 속도 손실(A) 또는 목표 두 좌표 손실(G)이 낮은 모델을 고른다. 동률은 균등 평균, 선택이 같은 쌍은 차이 0. 정책에 적용하지 않았다.',
-        '', '[정답 참조] 실제 지도 xy/1.5를 속도 손실과 표본 중심 MSE에 사용했다. 원 수집 추가 규칙 [미확인]. R은 직후 목표 MSE A−G, H차는 위험 좌표 MSE G−A다. 양의 R은 G의 목표 오차 감소, 양의 H차는 위험 오차 증가다. 위험 오차는 실제 Cost가 아니다.',
-        '', 'E30 훈련 지도 648개 중 580개. DPTFull·ASTEROIDFull은 E124의 이력 출처다. 평가 시드 2026123124, ID·OOD 각각 256개 중 출처별 수집 시드 42·43·44에 공통인 성공 지도. K20 H75 이력 유지. 훈련 표본 키 2026141278, 재계산 속도 키 2026141280. 훈련·주행 없음.',
-        '', '주분석은 45·46·47 조합 ASTEROIDFull OOD다. 42·44는 개발용, 43은 대조 검산용이다. 각 지도 안에서 세 수집 시드와 모든 쌍을 함께 유지한 조건부 95% 구간이다.',
-        '', '|조합|이력|지도|선택 불일치|R [95%]|H차 [95%]|','|---|---|---|---|---|---|']
-    table=['# E280 · 첫 성공 전후 추정 오차','','[정답 참조] 실제 지도 기준 32개 표본 중심 오차. I 초기화, Q 질의 표집, N 흐름 시각·잡음. A·G·위험 속도 손실은 E30 훈련 접두에서 동결 후 재계산했다. 원 수집 추가 규칙 [미확인].','','|I/Q/N|이력|목표 직전|직후|변화|위험 직전|직후|변화|','|---|---|---|---|---|---|---|---|']
+    lines=['# E280 · FM loss and position error on DarkPoint first-success histories','',
+        '[Before/after metrics of the 36 models](E280/cells.md) · [Verification](E280/check.json) · [Pre-registration](E280/registered.md)','',
+        'Offline diagnostic. [heuristic] In pairs differing in only one training-randomness axis, the model with the lower 18-coordinate velocity loss (A) or goal two-coordinate loss (G) right after the training history is picked. Ties are averaged uniformly, and pairs with the same selection have difference 0. Not applied to a policy.',
+        '', '[ground-truth reference] The actual map xy/1.5 was used for the velocity loss and the sample-center MSE. Additional rules of the original collection [unverified]. R is the just-after goal MSE A−G, and H diff is the hazard-coordinate MSE G−A. Positive R is a reduction of goal error by G, and positive H diff is an increase of hazard error. Hazard error is not actual Cost.',
+        '', '580 of the 648 E30 training maps. DPTFull·ASTEROIDFull are the history sources of E124. Evaluation seed 2026123124, the successful maps common to collection seeds 42·43·44 per source among 256 each for ID and OOD. K20 H75 history kept. Training sample key 2026141278, recomputed velocity key 2026141280. No training or rollouts.',
+        '', 'The primary analysis is ASTEROIDFull OOD for the 45·46·47 combination. 42·44 are for development and 43 for the control check. Conditional 95% intervals keeping the three collection seeds and all pairs together within each map.',
+        '', '|Combination|History|Maps|Selection disagreement|R [95%]|H diff [95%]|','|---|---|---|---|---|---|']
+    table=['# E280 · Estimation error before and after the first success','','[ground-truth reference] Center error of 32 samples relative to the actual map. I initialization, Q query sampling, N flow time·noise. The A·G·hazard velocity losses were recomputed after freezing on the E30 training prefixes. Additional rules of the original collection [unverified].','','|I/Q/N|History|Goal just before|Just after|Change|Hazard just before|Just after|Change|','|---|---|---|---|---|---|---|---|']
     for k,s in stats.items():
         for label,m in s['panels'].items():
             if label=='Train':continue
             size=len(results[CELLS[0]][1][label])
             intervals=[f"{m['after'][j]:+.6f} [{m['lo'][j]:+.6f}, {m['hi'][j]:+.6f}]" for j in (0,1)]
             lines.append(f"|{k}|{label}|{size}|{s['disagree']}/{s['n']}|"+'|'.join(intervals)+'|')
-    lines+=['','지도 재사용 및 성공 조건부 결과다. 손실 가중치의 인과 효과, 주행 성능, 새 훈련 시드에 대한 모집단 효과는 판정하지 않는다. [세부 대조](E280/statistics.json)']
+    lines+=['','These are map-reuse, success-conditional results. The causal effect of loss weights, rollout performance and the population effect over new training seeds are not judged. [Detailed contrasts](E280/statistics.json)']
     entries=[]
     for c,(v,e) in results.items():
         rows=[{'phase':t,'Train/velocity_all':float(v[t].mean()),'Train/velocity_goal':float(v[t,:2].mean()),'Train/velocity_risk':float(v[t,2:].mean())} for t in (0,1)]
@@ -215,7 +215,7 @@ def finish(results):
             query_seed=c[1],noise_seed=c[2],loss_seed=VS,retained_history=True,collector_seeds=list(SEEDS))
         cfg['config'].update(comparison_suite='loss_rank',comparison_variable='score_coordinates')
         entries.append((cfg,rows))
-    table+=['','|I/Q/N|직전 A|직전 G|직전 위험|직후 A|직후 G|직후 위험|','|---|---|---|---|---|---|---|']
+    table+=['','|I/Q/N|Before A|Before G|Before hazard|After A|After G|After hazard|','|---|---|---|---|---|---|---|']
     for c,(v,_) in results.items():
         table.append('|'+ '/'.join(map(str,c))+'|'+'|'.join(f'{m:.7f}' for t in v for m in (t.mean(),t[:2].mean(),t[2:].mean()))+'|')
     (D/'cells.md').write_text('\n'.join(table)+'\n')
@@ -254,7 +254,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E280','E280')
-        log('발행 완료')
+        log('publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

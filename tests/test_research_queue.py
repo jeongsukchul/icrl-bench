@@ -19,23 +19,23 @@ class QueueTests(unittest.TestCase):
         (self.runs / 'E01.md').write_text('reviewed')
         self.save({'E01': self.entry})
         for name in DOCS:
-            (self.research / name).write_text('**판정 반영** E01\n**검산 대기** E02\n기록 E02')
+            (self.research / name).write_text('**Verdict reflected** E01\n**Awaiting verification** E02\nrecord E02')
 
     def save(self, entries):
         (self.runs / 'ready.json').write_text(json.dumps(entries))
 
     def test_ongoing_and_recorded(self):
         self.assertFalse(inspect(self.root)[1])
-        self.assertEqual(ids('**판정 반영** E01–E02, E04', '판정 반영'), {'E01','E02','E04'})
+        self.assertEqual(ids('**Verdict reflected** E01–E02, E04', 'Verdict reflected'), {'E01','E02','E04'})
 
     def test_new_receipt_not_auto_reviewed(self):
         (self.runs / 'E02.md').write_text('new')
         self.save({'E01': self.entry, 'E02':dict(self.entry, file='E02.md')})
-        self.assertEqual(sum('판단 미반영' in s for s in inspect(self.root)[1]), 2)
-        (self.research / DOCS[0]).write_text('**판정 반영** E01-E02\n**검산 대기** 없음')
+        self.assertEqual(sum('judgment not reflected' in s for s in inspect(self.root)[1]), 2)
+        (self.research / DOCS[0]).write_text('**Verdict reflected** E01-E02\n**Awaiting verification** none')
         issues = inspect(self.root)[1]
-        self.assertEqual(sum('판단 미반영' in s for s in issues), 1)
-        self.assertTrue(any('불일치' in s for s in issues))
+        self.assertEqual(sum('judgment not reflected' in s for s in issues), 1)
+        self.assertTrue(any('mismatch' in s for s in issues))
 
     def test_incomplete_receipts_and_missing_reports(self):
         for entry in (dict(self.entry, verified=1), dict(self.entry, file='absent.md')):

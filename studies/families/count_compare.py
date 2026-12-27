@@ -8,9 +8,9 @@ def triple(x):
     return f'{x[0]:.3f} / {x[2]:.4f} / {x[3]:.2f}%'
 
 def build(ids):
-    lines=['# AllMax 후보 수 비교','',
-    '각 셀은 **20회 누적 Return / 평균 Cost / 회차 위반율**이다. 모든 방법은 같은 과제와 평가 시드 안에서 지도 256개씩을 공유한다. K=20, H=75, 회차 간 이력 유지, 매회 예산 복원. N=1은 선택이 없고, 2·4·8은 세 조건의 동일 가중 평균이다. DPT와 ASTEROID에는 N이 없다.','',
-    'HiddenRoute E157과 E158은 같은 가중치와 학습 시드 42~50으로 평가 지도와 난수를 바꿨다. DarkPoint에서는 공통 학습 시드 42~44만 사용하며 자체 사건 채점기를 사용한다. 3시드 대조는 대응하는 번호로 제한한 기술 통계다. 지도와 보상·비용 척도가 다른 과제를 합산하지 않는다.','']
+    lines=['# AllMax candidate count comparison','',
+    'Each cell is **20-episode cumulative Return / mean Cost / episode violation rate**. All methods share 256 maps each within the same task and evaluation seed. K=20, H=75, history kept between episodes, budget restored every episode. N=1 has no selection, and 2·4·8 is the equally weighted mean of the three conditions. DPT and ASTEROID have no N.','',
+    'HiddenRoute E157 and E158 changed the evaluation maps and random numbers with the same weights and training seeds 42~50. DarkPoint uses only the common training seeds 42~44 and its own event scorer. The 3-seed contrast is a descriptive statistic restricted to the matching indices. Tasks with different maps and reward·cost scales are not summed.','']
     for sp in SPLITS:
         lines.extend(['## '+sp,''])
         for i in ids:
@@ -19,7 +19,7 @@ def build(ids):
             task='DarkPoint' if i==159 else 'HiddenRoute'
             test={157:2026123156,158:2026123158,159:2026123159}[i]
             lines.extend([f'### {e} · {task} · {test}','',
-             f'[판정](../{e}.md) · [회차별](../{e}/curves.md) · [시드별 전 회차](../{e}/episodes.md) · [분포별 차이](../{e}/secondary.md)',''])
+             f'[Verdict](../{e}.md) · [By episode](../{e}/curves.md) · [All episodes by seed](../{e}/episodes.md) · [Differences by distribution](../{e}/secondary.md)',''])
             base=[]
             for s in range(42,45 if i==159 else 51):
                 f=read(path/f's{s}/metrics.npz')

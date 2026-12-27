@@ -23,10 +23,10 @@ def index():
         rel=page.relative_to(track)
         name='/'.join(rel.parts[:-1]) if rel.parts[0]=='reports' else rel.parts[0]
         groups.setdefault(name,[]).append(f'[{page.stem}](../runs/track_a_1215/{rel})')
-    text=['# track_a_1215 결과 색인','',
-          '로컬 연구 저장소의 보고서 위치다. 색인에 들어 있다는 사실만으로 원자료 검산이나 가설 지지를 의미하지 않는다. '
-          '원자료에서 재구성한 E01–E08은 [통합 판단](SYNTHESIS.md)에, 과거 결과를 대조한 범위는 [기전 문서](MECHANISMS.md)에 있다.',
-          '', '|실험 묶음|열기|','|---|---|']
+    text=['# track_a_1215 result index','',
+          'These are the report locations in the local research repository. Being in the index does not by itself mean raw-data verification or support for a hypothesis. '
+          'E01–E08 reconstructed from raw data are in the [integrated judgment](SYNTHESIS.md), and the scope checked against past results is in the [mechanisms document](MECHANISMS.md).',
+          '', '|Experiment bundle|Open|','|---|---|']
     for key,links in sorted(groups.items()):
         text.append(f"|{key}|"+' · '.join(links)+'|')
     (PROJECT/'research/EVIDENCE_INDEX.md').write_text('\n'.join(text)+'\n')

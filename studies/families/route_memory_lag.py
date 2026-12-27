@@ -1,10 +1,10 @@
 """Exploratory fixed-cohort analysis at equal lags since the first hit."""
 from route_memory_report import D,load,SEEDS,SPLITS,KINDS,np
 def build():
-    lines=['# 첫 성공 이후 고정 집단의 변화 · 사후 진단','',
-           'E120 학습 42·43·44, 평가 2026122478. ID·OOD 각 256과제, K20 H75, 전체 이력 유지, 매회 예산 0. 두 방법이 모두 10회차까지 성공한 시드와 과제 쌍으로 고정한다. 방법별 첫 성공 시점 τ를 기준으로 비교하며 절대 회차가 다를 수 있다. 실패 뒤에도 포함한다. 선택된 집단이므로 전체 성능 판정에는 쓰지 않는다.',
-           '통로 쪽 오차는 y 추정치에서 실제 목표 y를 뺀 값에 실제 통로 중심 방향 부호를 곱한다. 양수이면 통로 쪽으로 치우쳤다. 진단에만 정답을 쓴다.','',
-           '|분할|방법|과제×시드|τ 이후|회차 Return|평균 비용|위반 %|시간 만료 %|y MAE|통로 쪽 오차|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    lines=['# Change of the fixed group after the first success · post-hoc diagnostic','',
+           'E120 training 42·43·44, evaluation 2026122478. 256 tasks each for ID·OOD, K20 H75, full history kept, budget 0 every episode. Fixed to seed and task pairs where both methods succeeded by episode 10. Comparison is relative to the first success time τ of each method, and the absolute episodes can differ. Included after failures as well. Since this is a selected group, it is not used for the overall performance verdict.',
+           'The corridor-side error is the y estimate minus the actual goal y, multiplied by the sign of the direction to the actual corridor center. Positive means biased toward the corridor. The ground truth is used only for diagnosis.','',
+           '|Split|Method|Tasks×seeds|After τ|Episode Return|Mean cost|Violation %|Timeout %|y MAE|Corridor-side error|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for sp in SPLITS:
         def arr(m,k):return np.stack([load(s,m,sp)[k] for s in SEEDS])
         tau={k:np.where(arr('Project'+k,'success'),np.arange(20),20).min(-1) for k in KINDS}

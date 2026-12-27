@@ -49,6 +49,6 @@ def register():
               protocol=digest(PLAN),tags=['paired-eval','success-memory',task],trigger='success_report.py validates all seed and split files',
               template='decision, paired contrasts, full curves, per seed, training and local W&B')
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} {label(i)} · [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds(i)} · 평가 {es(i)} · K{k} H{h}\n')
+            f.write(f'\n- E{i} {label(i)} · [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · {seeds(i)} · evaluation {es(i)} · K{k} H{h}\n')
         guard(i)
 if __name__=='__main__':register()

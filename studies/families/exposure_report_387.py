@@ -5,12 +5,12 @@ def decision(r):
     ni=[r[sp+'/SeenOnly-GaussianMean'] for sp in SPLITS]
     gain=[r['OOD/SeenOnly-'+k] for k in ('FixedUnit','RandomKeep')]
     if all(x['lo']>-2 for x in ni) and all(x['mean']>=3 and x['lo']>0 for x in gain):
-        result='지지'
+        result='supported'
     elif any(x['hi']< -2 for x in ni) or any(x['hi']<3 for x in gain):
-        result='기각'
+        result='rejected'
     else:
-        result='보류'
-    return '노출 실패만 학습한 평균 정책의 비열등성과 두 대조 대비 이득 동시 충족 '+result
+        result='on hold'
+    return 'Non-inferiority of the mean policy trained only on exposed failures together with gains over both controls '+result
 
 def verify_masks(f,failed,s):
     b=f['batches']
@@ -43,11 +43,11 @@ def pairing(trace):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E387 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|누적 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E387 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact at center 6 in both splits. Per-attempt values are relative to those who attempted, cumulative ones to all worlds.'
+    curves=['# E387 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|Cumulative Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E387 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at 1 %|Success rate within 2 %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={};arrays={};banks={}
     with np.load(INPUT) as datafile:
@@ -128,7 +128,7 @@ def publish():
                 md['config'].update(comparison_suite='push_exposure',comparison_variable='loss_exposure',training_budget='frozen E363' if m in METHODS[:8] else '384 worlds 1200x128')
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2042320387+pos).integers(256,size=(10000,256))
         w=np.stack([np.bincount(v,minlength=256) for v in ix])/256
@@ -163,10 +163,10 @@ def publish():
             marginal.append(f'{sp} {m} {np.mean(acc):.3f}%')
     verdict=decision(stats)
     assert len(jobs)==126
-    lines=['# E387 · Push Bar 학습 시 실패 이력 노출','',verdict,'',desc,'',rules,
-           '[전 회차](E387/episodes.md) · [대응 대조](E387/contrasts.md)','',
-           '주대조 SeenOnly−GaussianMean 비열등성과 SeenOnly−FixedUnit 및 SeenOnly−RandomKeep 우위. 6시드 고정, 기하 256개 단위 1만 회 재표집. OOD는 기하 변화. Cost·예산·위반율 미정의.',
-           '[정답 참조] [휴리스틱] 다른 기하의 행동을 균등 배정한 2차 성공률 기대값(기술 통계) '+', '.join(marginal),'',*diag,'',*table,'','W&B train update·loss, eval ID·OOD/episode, cumulative_success, cumulative_return.']
+    lines=['# E387 · Push Bar failure-history exposure during training','',verdict,'',desc,'',rules,
+           '[All episodes](E387/episodes.md) · [Paired contrasts](E387/contrasts.md)','',
+           'Primary contrasts: non-inferiority of SeenOnly−GaussianMean and advantage of SeenOnly−FixedUnit and SeenOnly−RandomKeep. 6 seeds fixed, 10,000 resamples over 256 geometry units. OOD is a geometry change. Cost, budget and violation rate undefined.',
+           '[ground-truth reference] [heuristic] Expected second-attempt success rate with actions of other geometries assigned uniformly (descriptive statistics) '+', '.join(marginal),'',*diag,'',*table,'','W&B train update·loss, eval ID·OOD/episode, cumulative_success, cumulative_return.']
     write(D/'counts.json',**counts)
     guard()
     write(D/'statistics.json',**stats)

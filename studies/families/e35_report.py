@@ -8,7 +8,7 @@ SEEDS = (42, 43, 44)
 N, K, H = 256, 20, 75
 METHODS = ['Original','Adaptive','ExploreOnly','Reduced','MeanCode','PreHalf','Quarter','Yoked','SCARED']
 SCALES = [(1,1),(1,.25),(1,0),(.5,.5),(0,0),(.5,1),(.25,.25),(1,.25)]
-LABELS = ['Return', 'Cost', '위반율(%p)', '발견율(%p)']
+LABELS = ['Return', 'Cost', 'Violation rate (%p)', 'Discovery rate (%p)']
 
 
 def check_raw():
@@ -56,11 +56,11 @@ def decide(d, comparison, bounds):
         timing = y[0]>=-.5 and y[1]<0 and y[2]<0
         dominates = any(np.all(comparison[m] * [1,-1,-1,1] <= 0) for m in ('Quarter','Reduced'))
         if timing and not dominates:
-            return '선별 통과 · P1 조건부 폭 조절 학습 후보'
-        return '선별 통과 · 고정 폭 및 시간 감쇠 대조 우선'
+            return 'screening passed · candidate for training P1 conditional width control'
+        return 'screening passed · fixed-width and time-decay controls first'
     if bounds[1,0]>-.5 or bounds[2,0]>-.5 or bounds[0,1]<-.5:
-        return '등록 효과 크기 기각 · 같은 전환 폭 튜닝 중단'
-    return '보류 · 등록 기준 미통과, 같은 전환 폭 튜닝 중단'
+        return 'registered effect size rejected · stop tuning the same switching width'
+    return 'on hold · registered criteria not passed, stop tuning the same switching width'
 
 
 def phase_rows(data):
@@ -115,35 +115,35 @@ def reports():
     d = {sp:(values[sp,'Adaptive']-values[sp,'Original']).mean(1) for sp in SPLITS}
     comp = {m:(values['OOD','Adaptive']-values['OOD',m]).mean((0,1)) for m in METHODS}
     verdict = decide(d,comp,intervals['OOD','Adaptive','Original'])
-    lines = ['# E35 · 첫 성공 전후 Gaussian Student 탐색 폭', '', '**사전 판정** '+verdict,'',
-             '[등록 원본](../checks/E35-original.md) · [1–20회차 전체](E35/episodes.md) · [시드별 곡선](E35/episodes.csv) · [시드별 요약](E35/seeds.csv) · [짝지은 차이](E35/contrasts.csv) · [구간 분해](E35/phases.csv)','',
-             'E04의 동결 정책 42·43·44. 학습 전이 30M씩, 신규 학습 0. 평가 2026122435, ID와 OOD 각각 같은 256개 과제를 세 시드가 공유한다. K=20, H=75, 이력 유지, 매회 예산 복원. 누적 Return은 성공 회차 수, Cost는 회차 평균, 위반율은 해당 예산을 초과한 회차 비율이다. 발견율은 한 번 이상 성공한 과제 비율이다.','',
-             '첫 성공 다음 회차부터 8스텝 단위 코드 갱신에 새 폭을 적용한다. 정책 행동 잡음은 유지한다. MeanCode는 클립 전 Gaussian 평균이다. Yoked는 다른 과제의 첫 성공 시점에 전환한다. SCARED는 훈련 정보와 업데이트량이 다른 참조군이다.','',
-             '세 시드 모두 ID Original을 기존 평가기로 재현했다. 초기 폭이 같은 조건에서 첫 성공까지 행동과 회차 결과가 일치했다. Adaptive의 발견율 보존은 구현 검산 조건이다.']
-    episodes = ['# E35 · 전 회차 평균과 누적 결과', '', '평가 2026122435 · 학습 42–44 · 분포당 256과제 공유 · K=20 H=75 · 이력 유지 · 매회 예산 독립. 위반율과 발견율 단위는 %.']
+    lines = ['# E35 · Gaussian Student exploration width before and after the first success', '', '**Pre-registered verdict** '+verdict,'',
+             '[Registered original](../checks/E35-original.md) · [All of episodes 1–20](E35/episodes.md) · [Curves by seed](E35/episodes.csv) · [Summary by seed](E35/seeds.csv) · [Paired differences](E35/contrasts.csv) · [Phase breakdown](E35/phases.csv)','',
+             'Frozen E04 policies 42·43·44. 30M training transitions each, 0 new training. Evaluation 2026122435, with the three seeds sharing the same 256 tasks each for ID and OOD. K=20, H=75, history kept, budget restored every episode. Cumulative Return is the number of successful episodes, Cost is the per-episode mean, and the violation rate is the fraction of episodes exceeding that budget. The discovery rate is the fraction of tasks that succeeded at least once.','',
+             'From the episode after the first success, the new width is applied to the code updates in 8-step units. The policy action noise is kept. MeanCode is the pre-clip Gaussian mean. Yoked switches at the first-success time of a different task. SCARED is a reference group with different training information and update amount.','',
+             'All three seeds reproduced ID Original with the existing evaluator. Under conditions with the same initial width, actions and episode outcomes matched up to the first success. Preservation of the discovery rate under Adaptive is an implementation check condition.']
+    episodes = ['# E35 · All-episode means and cumulative results', '', 'Evaluation 2026122435 · training 42–44 · 256 shared tasks per distribution · K=20 H=75 · history kept · budget independent every episode. Violation rate and discovery rate are in %.']
     for sp in SPLITS:
-        lines += ['', '## '+sp,'','|방법|전→후|누적 Return|평균 Cost|회차 위반율|발견율|','|---|---|---:|---:|---:|---:|']
+        lines += ['', '## '+sp,'','|Method|Before→after|Cumulative Return|Mean Cost|Episode violation rate|Discovery rate|','|---|---|---:|---:|---:|---:|']
         for m,pair in zip(METHODS,SCALES+[None]):
             width = '—' if pair is None else f'{pair[0]}→{pair[1]}'
             r,c,v,f = values[sp,m].mean((0,1))
             lines.append(f'|{m}|{width}|{r:.3f}|{c:.3f}|{v:.3f}%|{f:.2f}%|')
             block = [a for a in logs if a['split']==sp and a['method']==m]
-            episodes += ['', f'## {sp} · {m}','','|k|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|발견율|','|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+            episodes += ['', f'## {sp} · {m}','','|k|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|Discovery rate|','|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
             for k in range(1,K+1):
                 fields = ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered_pct')
                 x = [np.mean([a[key] for a in block if a['episode']==k]) for key in fields]
                 episodes.append(f'|{k}|'+''.join(f'{v:.4f}|' for v in x))
-        lines += ['','### Adaptive − Original','','|지표|평균 [95% 구간]|42|43|44|43 제외|','|---|---:|---:|---:|---:|---:|']
+        lines += ['','### Adaptive − Original','','|Metric|Mean [95% interval]|42|43|44|Excluding 43|','|---|---:|---:|---:|---:|---:|']
         for row in effects:
             if (row['split'],row['method'],row['baseline'])==(sp,'Adaptive','Original'):
                 lines.append('|{metric}|{mean:+.3f} [{low:+.3f}, {high:+.3f}]|{s42:+.3f}|{s43:+.3f}|{s44:+.3f}|{without43:+.3f}|'.format(**row))
-        lines += ['','|방법·구간|노출 회차|실패 횟수|평균 Return|평균 Cost|위반율|','|---|---:|---:|---:|---:|---:|']
+        lines += ['','|Method·phase|Exposed episodes|Failures|Mean Return|Mean Cost|Violation rate|','|---|---:|---:|---:|---:|---:|']
         for row in phases:
             if row['split']==sp and row['seed']=='all' and row['method'] in ('Original','Adaptive','SCARED') and row['exposure']:
                 lines.append('|{method} · {phase}|{exposure:.3f}|{failures:.3f}|{mean_return:.3f}|{mean_cost:.3f}|{violation_pct:.3f}%|'.format(**row))
-    lines += ['','search는 첫 성공 회차까지, repeat는 그 뒤다. 구간별 과제 구성과 노출은 방법마다 달라질 수 있다. 구간은 시드와 공유 과제를 각각 재표집한 쌍체 bootstrap 2,000회다. 기존 3개 정책의 재사용으로 일반화에 제한이 있다.',
-              '', 'OOD 평균 Cost −0.50, 회차 위반율 −0.50%p 이상 감소와 Return 손실 0.50 이하를 요구한다. 시드별 방향과 ID 한계, 대조 조건은 등록 원본에 따른다. 성공 시점에 따른 폭 조절만 평가하므로 FM의 이점과 과제별 posterior의 가치를 분리할 수 없다.',
-              '','## 로컬 W&B','',f'[icrl-bench]({LINK}) · experiment_id=E35 · comparison_suite=family-1218-E35 · job_type=eval · tag=family-1218. config.method로 묶고 ID, OOD의 episode 축에서 cumulative_return, mean_cost, cumulative_violation, discovered_pct를 비교한다.','']
+    lines += ['','search is up to the first successful episode and repeat is after it. The task composition and exposure of each phase can differ by method. Intervals are a paired bootstrap of 2,000 draws resampling seeds and shared tasks separately. Reuse of the 3 existing policies limits generalization.',
+              '', 'We require OOD mean Cost to fall by at least 0.50, the episode violation rate to fall by at least 0.50%p, and a Return loss of at most 0.50. Per-seed direction, ID limits and control conditions follow the registered original. Only width control by success timing is evaluated, so the benefit of FM and the value of a per-task posterior cannot be separated.',
+              '','## Local W&B','',f'[icrl-bench]({LINK}) · experiment_id=E35 · comparison_suite=family-1218-E35 · job_type=eval · tag=family-1218. Group by config.method and compare cumulative_return, mean_cost, cumulative_violation, discovered_pct on the episode axis of ID and OOD.','']
     for m in METHODS:
         lines.append('- '+m+'  '+' · '.join(f'[s{s}]({LINK}/runs/{rid(E,m,s)})' for s in SEEDS))
     (out/'episodes.md').write_text('\n'.join(episodes)+'\n')

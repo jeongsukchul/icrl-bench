@@ -10,12 +10,12 @@ def verdict(stats):
         support=True
         for key,minval in keys:
             i,o=[stats['Hard'][sp][key] for sp in ('ID','OOD')]
-            if o['hi']<minval or i['hi']< -1:return '실용 크기 미달'
+            if o['hi']<minval or i['hi']< -1:return 'below practical size'
             support &= o['mean']>=minval and min(o['lo'],*o['seeds'])>0 and i['mean']>=-1
-        return '지지' if support else '보류'
+        return 'supported' if support else 'on hold'
     a=stage([(PRIMARY+'/score',1),(PRIMARY+'/hit',2)])
-    b=stage([('FM8Escape-'+k+'Escape/score',1) for k in ('Uniform','DPT','ASTEROID','Point','Gaussian8')]) if a=='지지' else '검정 미진입'
-    return f'막힌 위치에서 한 단계 앞선 실패 기억의 실용 가치 {a} · 동일 규칙에서 FM8 누적 우위 {b}'
+    b=stage([('FM8Escape-'+k+'Escape/score',1) for k in ('Uniform','DPT','ASTEROID','Point','Gaussian8')]) if a=='supported' else 'test not entered'
+    return f'Practical value of failure memory one step ahead at a blocked position {a} · FM8 cumulative advantage under the same rule {b}'
 
 def replay(d,starts,world,a,r,candidates,index,mode):
     assert candidates.shape==a.shape+(8,) and index.shape==a.shape

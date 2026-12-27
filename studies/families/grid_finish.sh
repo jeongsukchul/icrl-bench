@@ -13,9 +13,9 @@ done
 test "$(count)" = "$bundles"
 "$PY" -Bu "$p/grid_summary.py" "$e"
 {
- echo 'Independently review in Korean under 200 words. Evidence only, no tool calls. Check the preregistered rule, exact numbers, main limitations of reuse and extension. Do not propose new runs.'
+ echo 'Independently review in English under 200 words. Evidence only, no tool calls. Check the preregistered rule, exact numbers, main limitations of reuse and extension. Do not propose new runs.'
  cat "$res/reports/$e/registered.md"
- sed '/로컬 W\&B/,$d' "$res/reports/$e/draft.md"
+ sed '/In local W\&B/,$d' "$res/reports/$e/draft.md"
  cat "$p/${e,,}_eval.py"
  head -22 "$p/grid_summary.py"
 } | timeout 200 claude -p --model fable --effort high --no-session-persistence --tools "" >"$res/checks/$e-review.md" 2>"$res/checks/$e-review.err" &

@@ -41,17 +41,17 @@ def pairs(a,b,seed=46):
 def write_episode_report(root, groups):
     """Report episode and prefix metrics from the same completed task worlds."""
     lines = [
-        "# Episode별 ICRL 적응 결과", "",
-        "SafeVelocity, K=10, H=200. 동일 task와 초기 budget을 유지하며 매 episode에서 "
-        "물리 상태와 남은 budget을 reset한다. Student와 SCARED의 history는 trial 전체에 걸쳐 유지된다.",
+        "# Per-episode ICRL adaptation results", "",
+        "SafeVelocity, K=10, H=200. The same task and initial budget are kept, and in every episode "
+        "the physics state and remaining budget are reset. The history of the Student and SCARED is kept across the whole trial.",
         "",
-        "- R(k), C(k), V(k)는 k번째 episode의 task 평균 Return, Cost, budget 위반율이다.",
-        "- ΣR, ΣC는 1~k번째 episode의 Return과 Cost 합을 task에 대해 평균한 값이다.",
-        "- 평균 C는 ΣC/k이며, 누적 V는 1~k번째 완료 episode 중 각 episode의 budget을 초과한 비율이다.",
-        "- 위반 task는 1~k번째 episode 중 적어도 한 번 budget을 초과한 task의 비율이다.",
-        "- ID와 OOD를 분리하며, 같은 평가 seed와 cohort의 scenario hash로 paired 비교 가능 여부를 확인한다.",
+        "- R(k), C(k), V(k) are the task-mean Return, Cost and budget violation rate of episode k.",
+        "- ΣR, ΣC are the sums of Return and Cost over episodes 1~k, averaged over tasks.",
+        "- Mean C is ΣC/k, and cumulative V is the fraction of complete episodes 1~k that exceeded their episode budget.",
+        "- Violating tasks is the fraction of tasks that exceeded the budget at least once in episodes 1~k.",
+        "- ID and OOD are kept separate, and the evaluation seed and cohort scenario hash are used to check whether a paired comparison is possible.",
         "",
-        "[전체 수치 CSV](episode_adaptation.csv)",
+        "[Full numbers CSV](episode_adaptation.csv)",
     ]
     fields = (
         ("reward_per_episode", "episode_return", "R(k)", ".2f"),
@@ -59,9 +59,9 @@ def write_episode_report(root, groups):
         ("violation_per_episode", "episode_violation_rate", "V(k)", ".2%"),
         ("cumulative_return_per_episode", "cumulative_return", "ΣR", ".2f"),
         ("cumulative_cost_per_episode", "cumulative_cost", "ΣC", ".3f"),
-        ("mean_cost_through_episode", "mean_episode_cost", "평균 C", ".3f"),
-        ("cumulative_violation_per_episode", "cumulative_violation_rate", "누적 V", ".2%"),
-        ("cumulative_trial_violation_per_episode", "any_violation_task_rate", "위반 task", ".2%"),
+        ("mean_cost_through_episode", "mean_episode_cost", "mean C", ".3f"),
+        ("cumulative_violation_per_episode", "cumulative_violation_rate", "cumulative V", ".2%"),
+        ("cumulative_trial_violation_per_episode", "any_violation_task_rate", "violating tasks", ".2%"),
     )
     records = []
     for group, seed, rows in groups:
@@ -75,7 +75,7 @@ def write_episode_report(root, groups):
                 metrics = cohorts[cohort]["metrics"]
                 lines += ["", f"### {name} | {cohort}", ""]
                 if any(key not in metrics for key, _, _, _ in fields[:3]):
-                    lines.append("Episode별 통계가 저장되어 있지 않음.")
+                    lines.append("No per-episode statistics were saved.")
                     continue
                 trials = metrics.get("by_trial", {})
                 violations = None
@@ -87,7 +87,7 @@ def write_episode_report(root, groups):
                 tasks = len(trials.get("trial_return", [])) or len(metrics.get("scenarios", {}).get("budget", []))
                 scenario = metrics.get("scenario_sha256", "")
                 lines += [
-                    f"Task 수 {tasks or '—'}, K={episodes}, scenario {scenario or '—'}",
+                    f"Tasks {tasks or '—'}, K={episodes}, scenario {scenario or '—'}",
                     "",
                     "| k | " + " | ".join(title for _, _, title, _ in fields) + " |",
                     "|---:" + "|---:" * len(fields) + "|",
@@ -122,21 +122,21 @@ def main():
     stageb=read(root/"metric_flow/results.json",{})
     audit=read(root/"paired32/posterior_audit.json",{})
     baudit=read(root/"metric_flow/posterior_audit.json",{})
-    table=["| 방법 | ID Return | ID Cost | ID V | OOD Return | OOD Cost | OOD V |",
+    table=["| Method | ID Return | ID Cost | ID V | OOD Return | OOD Cost | OOD V |",
            "|---|---:|---:|---:|---:|---:|---:|"]
     lines=["# SafeVelocity: cost-aware latent estimation + likelihood correction",
-           "", "학습 시드 46. K=10, H=200. Return은 K개 episode 합; Cost는 episode당 평균 속도 초과 횟수; V는 budget 초과 episode 비율. 아래 paired CI는 task 단위 bootstrap으로 학습 시드 차이를 반영하지 않는다.",
-           "", "## 1. 동일 Teacher history에서 추정 정확도", "",
-           "| 후보/추론 | ID MAE | ID 90% coverage | OOD MAE | OOD 90% coverage |",
+           "", "Training seed 46. K=10, H=200. Return is the sum over K episodes; Cost is the mean number of speed-limit exceedances per episode; V is the fraction of episodes that exceeded the budget. The paired CIs below are task-level bootstraps and do not reflect variation across training seeds.",
+           "", "## 1. Estimation accuracy on the same Teacher history", "",
+           "| Candidate/inference | ID MAE | ID 90% coverage | OOD MAE | OOD 90% coverage |",
            "|---|---:|---:|---:|---:|"]
     if audit:
-        for k,label in (("raw","기존 Direct-z FM"),("analytic","Analytic posterior"),
+        for k,label in (("raw","Existing Direct-z FM"),("analytic","Analytic posterior"),
                         ("corrected","Likelihood-corrected FM")):
             x=[audit[c]["identified_after_episode1"] for c in ("ID","OOD")]
             lines.append("| "+ " | ".join([label,*[
                 v for r in x for v in (f'{r[k+"_mean_error"]:.6f}',f'{100*r[k+"_coverage90"]:.2f}%')
             ]])+" |")
-        lines += ["", "Episode 1의 모든 causal prefix (아직 양쪽 bound가 없을 수도 있음):",
+        lines += ["", "All causal prefixes of episode 1 (both bounds may not exist yet):",
                   "", "| Cohort | Raw MAE | Analytic MAE | Corrected MAE | ESS/N |",
                   "|---|---:|---:|---:|---:|"]
         for c,r in audit.items():
@@ -146,14 +146,14 @@ def main():
             lines.append(f'| {c} | {early("raw_mean_error"):.6f} | '
                          f'{early("analytic_mean_error"):.6f} | {early("corrected_mean_error"):.6f} | '
                          f'{early("importance_ess"):.4f} |')
-    lines += ["", "## 2. 고정 policy의 paired 평가 (32 task, seed 20269977)", "",*table]
+    lines += ["", "## 2. Paired evaluation of fixed policies (32 tasks, seed 20269977)", "",*table]
     ref=read(args.reference,{}) if args.reference else {}
     for name,r in ref.items():
-        lines.append(line(name+" (기존 A6000 결과)",r))
+        lines.append(line(name+" (existing A6000 result)",r))
     for name,r in stagea.items():
         lines.append(line(name,r))
-    lines += ["", "## 3. 동일 FM head 학습량에서 cost-aware 좌표 ablation", "",
-              "| 방법 | ID raw MAE | ID CRPS | OOD raw MAE | OOD CRPS | OOD corrected MAE | OOD ESS/N |",
+    lines += ["", "## 3. Cost-aware coordinate ablation at the same amount of FM head training", "",
+              "| Method | ID raw MAE | ID CRPS | OOD raw MAE | OOD CRPS | OOD corrected MAE | OOD ESS/N |",
               "|---|---:|---:|---:|---:|---:|---:|"]
     for name,rows in baudit.items():
         a=rows["ID"]["identified_after_episode1"];b=rows["OOD"]["identified_after_episode1"]
@@ -163,8 +163,8 @@ def main():
     lines += ["",*table]
     for name,r in stageb.items():
         lines.append(line(name,r))
-    lines += ["", "## 4. 동일한 새 ID transition 예산으로 Student 추가 학습",
-              "", "별도 fresh 평가 seed 2026120702. 기존 SCARED와 직접 비교할 때는 cohort 및 interaction/UTD 차이를 고려해야 한다.", "",*table]
+    lines += ["", "## 4. Additional Student training with the same new ID transition budget",
+              "", "Separate fresh evaluation seed 2026120702. A direct comparison with the existing SCARED must account for cohort and interaction/UTD differences.", "",*table]
     continuation={}
     statuses={}
     for name in ("student_direct","student_cost_corrected","student_analytic"):
@@ -177,7 +177,7 @@ def main():
         if b:
             lines.append(line(name+" (final)",b))
             continuation.setdefault(name,{})["final"]=b
-    lines += ["","| 추가학습 | 단계 | 새 전이 |","|---|---|---:|"]
+    lines += ["","| Additional training | Stage | New transitions |","|---|---|---:|"]
     for name,s in statuses.items():
         committed=sorted((root/name/"commit").glob("round-*.json"))
         num=read(committed[-1])["extra_interactions"] if committed else 0
@@ -185,19 +185,19 @@ def main():
     learned_audit=read(root/"learned_likelihood/counterfactual_audit.json",{})
     learned_rollout=read(root/"learned_likelihood_rollout/results.json",{})
     learned_fresh=read(root/"learned_likelihood_fresh/results.json",{})
-    lines += ["","## 5. ID 데이터로 학습한 cost likelihood", "",
-              "이 검사는 같은 물리 trajectory에서 held-out threshold의 cost label을 재계산한 inference stress test이다. 실제 주행 metric과 혼동하지 않는다.",
+    lines += ["","## 5. Cost likelihood trained on ID data", "",
+              "This check is an inference stress test that recomputes the cost labels of held-out thresholds on the same physics trajectories. Do not confuse it with actual driving metrics.",
               "", "| Cost likelihood | ID MAE | OOD MAE | OOD 90% coverage |",
               "|---|---:|---:|---:|"]
     if "ID" in learned_audit and "OOD" in learned_audit:
         for name,a in learned_audit["ID"].items():
             a=a["after_episode1"];b=learned_audit["OOD"][name]["after_episode1"]
             lines.append(f'| {name} | {a["mae"]:.6f} | {b["mae"]:.6f} | {100*b["coverage90"]:.2f}% |')
-    lines += ["","학습된 likelihood posterior의 실제 frozen Student rollout:", "",*table]
+    lines += ["","Actual frozen-Student rollouts of the learned likelihood posterior:", "",*table]
     for name,r in learned_rollout.items():
         lines.append(line(name,r))
     if learned_fresh:
-        lines += ["","새 paired seed 2026120702, 같은 frozen Student:", "",*table]
+        lines += ["","New paired seed 2026120702, same frozen Student:", "",*table]
         for name,r in learned_fresh.items():
             lines.append(line(name,r))
     cross={}
@@ -205,8 +205,8 @@ def main():
         if folder.is_dir():
             cross.update(read(folder/"results.json",{}))
     if cross:
-        lines += ["","## 6. 동일 evaluation code로 교차 평가", "",
-                  "각 case는 학습 arm:FM head:평가 mode:평가 seed이다.", "",*table]
+        lines += ["","## 6. Cross-evaluation with the same evaluation code", "",
+                  "Each case is training arm:FM head:evaluation mode:evaluation seed.", "",*table]
         for name,r in cross.items():
             lines.append(line(name,r))
     matrix={}
@@ -221,8 +221,8 @@ def main():
         if seed=="2026120702" and "ID" in r and "OOD" in r:
             matrix.setdefault(arm,{})[mode]=r
     if matrix:
-        lines += ["","새 평가 seed의 training code × evaluation code 분해 (OOD 위반율):","",
-                  "| 학습 방법 | Direct projected risk | Analytic risk | FM corrected risk |",
+        lines += ["","Training code × evaluation code breakdown on the new evaluation seed (OOD violation rate):","",
+                  "| Training method | Direct projected risk | Analytic risk | FM corrected risk |",
                   "|---|---:|---:|---:|"]
         for name,row in matrix.items():
             values=[f'{100*row[m]["OOD"]["metrics"]["violation"]:.2f}%' if m in row else "—"
@@ -238,7 +238,7 @@ def main():
         for name,r in {**stagea,**stageb,**{"learned/"+n:r for n,r in learned_rollout.items()}}.items():
             summary["paired_prior_reference"][name]={c:pairs(a[c]["metrics"],v["metrics"])
                 for c,v in r.items() if c in a and a[c]["metrics"]["scenario_sha256"]==v["metrics"]["scenario_sha256"]}
-        lines += ["", "## 공통 평가 task의 SCARED 대비 OOD 차이", "",
+        lines += ["", "## OOD difference from SCARED on the common evaluation tasks", "",
                   "| Method | Return Δ [95% CI] | Cost Δ [95% CI] | V Δ pp [95% CI] |",
                   "|---|---:|---:|---:|"]
         names=("student/analytic_risk","student/corrected_risk",
@@ -266,7 +266,7 @@ def main():
             if "final" in r:
                 summary["continuation_comparison"][name]={c:pairs(a[c]["metrics"],r["final"][c]["metrics"])
                                                             for c in ("ID","OOD")}
-    lines += ["","## OOD episode 1→10 적응", "",
+    lines += ["","## OOD episode 1→10 adaptation", "",
               "| Method | Return 1→10 | Cost 1→10 | V 1→10 |",
               "|---|---:|---:|---:|"]
     curves={}
@@ -298,14 +298,14 @@ def main():
         rows = {name: row for name, row in cross.items() if name.rsplit(":", 1)[-1] == seed}
         episode_groups.append(("Cross evaluation", seed, rows))
     write_episode_report(root, episode_groups)
-    lines += ["", "모든 ID/OOD 방법의 에피소드별·누적 Return, Cost, budget 위반율은 "
-              "[Episode별 적응 결과](EPISODE_ADAPTATION.md)와 [CSV](episode_adaptation.csv)에 기록했다."]
-    lines += ["", "## 해석시 주의", "",
-              "- 결정론적 scalar cost에서는 exact posterior와 FM importance posterior의 **target 자체가 동일**하다. 오차 개선을 FM의 외삽 학습으로 해석하지 않는다.",
-              "- cost-aware 좌표는 Teacher actor를 보존하는 학습 데이터 기반 reparameterization이다. Teacher PPO encoder의 보조 metric loss와는 다르다.",
-              "- OOD true multiplier를 적용한 oracle는 진단용이며 deployable method가 아니다.",
-              "- 현재 고정 margin은 평가 결과로 조정하지 않았다. ID/OOD 결과를 분리한다.",
-              "- 아직 완료되지 않은 비교는 미완료 상태만 표시한다."]
+    lines += ["", "Per-episode and cumulative Return, Cost and budget violation rate for every ID/OOD method are recorded in "
+              "[Per-episode adaptation results](EPISODE_ADAPTATION.md) and [CSV](episode_adaptation.csv)."]
+    lines += ["", "## Caveats for interpretation", "",
+              "- With a deterministic scalar cost, the exact posterior and the FM importance posterior have **the same target**. Do not interpret an error improvement as FM learning to extrapolate.",
+              "- The cost-aware coordinate is a training-data-based reparameterization that preserves the Teacher actor. It differs from the auxiliary metric loss of the Teacher PPO encoder.",
+              "- The oracle that applies the OOD true multiplier is diagnostic only and is not a deployable method.",
+              "- The current fixed margin was not tuned on evaluation results. ID and OOD results are kept separate.",
+              "- Comparisons that are not complete yet are shown only as incomplete."]
     (root/"RESULTS.md").write_text("\n".join(lines)+"\n")
     (root/"paired_summary.json").write_text(json.dumps(summary,indent=2,allow_nan=False)+"\n")
 

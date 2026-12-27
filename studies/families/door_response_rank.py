@@ -167,16 +167,16 @@ def interval(values,objects):
 
 def decide(v,lo,hi):
     if v.mean()>=.02 and lo>0 and v.mean(1).min()>0:
-        return '공개 반응의 구분력 후보'
+        return 'candidate discriminative power of the public response'
     if hi<.02:
-        return '공개 반응 구분 이득 +2%p 주장 중단'
-    return '보류'
+        return 'stop the claim of a +2%p gain from public-response discrimination'
+    return 'on hold'
 
 
 def assess(rows):
     idx={(x['method'],x['seed'],x['eval_seed']-ES):x for x in rows}
     assert len(idx)==4140
-    lines=['[혼합 · 휴리스틱 포함] 전군. 아래 진단은 짝 내 무작위 할당 대비 성공률 차이다. 학습 시드 42·43·44 순서다.']
+    lines=['[mixed · includes heuristic] all arms. The diagnostics below are success-rate differences versus random assignment within a pair. Order of training seeds 42·43·44.']
     for sp in ['ID','OOD']:
         assets=sorted({key for split,key,t in CASES if split==sp})
         obj=np.array([key.split('_')[0] for key in assets])
@@ -193,19 +193,19 @@ def assess(rows):
                 angle[at]=f['angle']
                 diff[at]=int(f['success'])-int(h['success'])
         assert np.isfinite(signal).all()
-        lines+=['',f'### {sp} · 반응 순위 진단']
-        for label,score in [('공개 RMS',signal),('[정답 참조] 개방률 양수',(angle>0).astype(float))]:
+        lines+=['',f'### {sp} · Response rank diagnostic']
+        for label,score in [('public RMS',signal),('[ground-truth reference] positive opening rate',(angle>0).astype(float))]:
             v=gain(score,diff)
             tag=''
-            if sp=='OOD' and label=='공개 RMS':
+            if sp=='OOD' and label=='public RMS':
                 lo,hi=interval(v,obj)
                 verdict=decide(v,lo,hi)
                 tag=f' [{100*lo:+.2f}, {100*hi:+.2f}]'
-            lines.append(f'- {label} {100*v.mean():+.2f}%p{tag}, 시드별 '+', '.join(f'{100*a:+.2f}' for a in v.mean(1))+'%p')
-            lines.append('  - 원본별 '+', '.join(f'{u} {100*v[:,obj==u].mean():+.2f}%p' for u in np.unique(obj)))
-        for tag,mask in [('0 이하',angle<=0),('양수',angle>0)]:
+            lines.append(f'- {label} {100*v.mean():+.2f}%p{tag}, by seed '+', '.join(f'{100*a:+.2f}' for a in v.mean(1))+'%p')
+            lines.append('  - by source object '+', '.join(f'{u} {100*v[:,obj==u].mean():+.2f}%p' for u in np.unique(obj)))
+        for tag,mask in [('0 or below',angle<=0),('positive',angle>0)]:
             z=diff[mask]
-            lines.append(f'- [정답 참조] 첫 개방률 {tag} {len(z)}건, FM만 성공 {(z>0).sum()}건, 고정만 성공 {(z<0).sum()}건')
+            lines.append(f'- [ground-truth reference] first opening rate {tag} {len(z)} cases, success only with FM {(z>0).sum()} cases, success only with fixed {(z<0).sum()} cases')
     return verdict,lines
 
 
@@ -233,25 +233,25 @@ def finish():
         return np.stack([arrays[s,m,sp][k] for s in SEEDS])
     assert len(rows)==4140 and len(entries)==18
     verdict,contrasts=assess(rows)
-    rules=(D/'registered.md').read_text().split('## 고정 조건')[1].split('## 사전 판정')[0].strip()
-    notes=[rules,'기존 물체·학습 시드 재사용, 새 평가 난수. OOD 원본 6개 단위 30000회 짝 재표집, 양측 95% 구간. 학습 시드 불확실성 미반영. 물체 외삽과 실제 배포 이득 [미확인].']
-    lines=['# E272 · 첫 공개 반응과 재표집의 상대 가치','',f'**{verdict}**','',*contrasts,'','[전체 시도 및 시드별 대조](E272/episodes.md) · [시행별 데이터](../raw/E272-trials.json)','',*notes]
-    details=['# E272 · 시도별 누적 성공률','',*notes]
+    rules=(D/'registered.md').read_text().split('## Fixed conditions')[1].split('## Pre-registered verdict')[0].strip()
+    notes=[rules,'Existing objects and training seeds reused, new evaluation randomness. 30000 paired resamples over the 6 OOD source objects, two-sided 95% interval. Training-seed uncertainty not reflected. Object extrapolation and real deployment gain [unverified].']
+    lines=['# E272 · Relative value of the first public response and resampling','',f'**{verdict}**','',*contrasts,'','[All attempts and contrasts by seed](E272/episodes.md) · [Per-trial data](../raw/E272-trials.json)','',*notes]
+    details=['# E272 · Cumulative success rate by attempt','',*notes]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법|성공률|평균 시도|최종 개방 비율|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        details+=['',f'## {sp}','','|방법|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method|Success rate|Mean attempts|Final opening ratio|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        details+=['',f'## {sp}','','|Method|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in NAMES:
             h=stat(m,sp)
             dpt,ast=[(h-stat(b,sp))[:,:,-1].mean(1)*100 for b in NAMES[:2]]
-            lines.append(f'|{m} [혼합 · 휴리스틱 포함]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
+            lines.append(f'|{m} [mixed · includes heuristic]|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
             for j,s in enumerate(SEEDS):
-                details.append(f'|{m} [혼합 · 휴리스틱 포함]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
-    lines+=['','W&B에서 attempt를 가로축으로 ID/success_by_attempt, OOD/success_by_attempt를 비교한다.']
+                details.append(f'|{m} [mixed · includes heuristic]|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
+    lines+=['','In W&B, compare ID/success_by_attempt and OOD/success_by_attempt with attempt on the horizontal axis.']
     raw=ROOT/'raw/E272-trials.json'
     write(raw,rows);write(D/'entries.json',entries)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E272',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict)
+    log('check '+verdict)
 def sync():
     from length_finish import publish,pending
     publish([e for e in json.loads((D/'entries.json').read_text()) if pending(e)])
@@ -269,9 +269,9 @@ def pipeline():
                     pending=[f for f in jobs if not f.done()]
                     bad=[jobs[f] for f in jobs if f.done() and f.result()!=0]
                     count=len(list(RAW.glob('*.json')))
-                    status=f'{count}/4140 신규 저장, 진행 {len(pending)}, 비정상 종료 {bad}'
+                    status=f'{count}/4140 newly saved, in progress {len(pending)}, abnormal exits {bad}'
                     log(status)
-                    (D/'status.md').write_text('# E272\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[설계](registered.md)\n')
+                    (D/'status.md').write_text('# E272\n\n'+time.strftime('%F %T KST')+' · '+status+'\n\n[Design](registered.md)\n')
                     if not pending:break
                     cf.wait(pending,timeout=30)
             if halted():raise SystemExit(8)
@@ -282,7 +282,7 @@ def pipeline():
         if halted():raise SystemExit(8)
         from finalize import finalize
         finalize('E272','E272')
-        log('보고서 발행 완료')
+        log('Report publication complete')
 
 
 if __name__=='__main__':

@@ -121,7 +121,7 @@ def metrics(total):
 def analyze(mats):
     stats={};rows={s:{} for s in SS}
     ix=np.random.default_rng(BOOT).integers(32,size=(10000,3,32))
-    cells=['|분할|시드|실패점|'+ '|'.join(ARMS+KEYS)+'|','|---'*15+'|']
+    cells=['|Split|Seed|Failure point|'+ '|'.join(ARMS+KEYS)+'|','|---'*15+'|']
     for sp,a in mats.items():
         est,rates,ok=metrics(a.sum((0,1)))
         by,rt,v=metrics(a.sum(1))
@@ -138,27 +138,27 @@ def analyze(mats):
     o=stats['OOD']
     lo,hi=o['ci']
     win=min(o['mean'][:2])>=5 and min(lo[0],lo[1],lo[3])>0 and min(v[0] for v in o['by'])>0 and stats['ID']['mean'][0]>=0
-    verdict=('보류 · 실패 분모 미확보' if not all(x['valid'] for x in stats.values()) else
-             '이력과 표현의 상호작용 후보' if win else '미달 · 추가 이력의 분포 가치 실용 기준 미달' if min(hi[:2])<5 else '보류 · 추가 이력의 분포 가치 기준 미충족')
+    verdict=('on hold · failure denominator not secured' if not all(x['valid'] for x in stats.values()) else
+             'candidate for a history-representation interaction' if win else 'below threshold · distribution value of additional history below the practical criterion' if min(hi[:2])<5 else 'on hold · distribution-value criterion of additional history not met')
     return stats,rows,cells,verdict
 def run():
     guard()
     for s in SS:collect(s)
     stats,rows,cells,verdict=analyze(load())
     assert all(row['valid'] for row in stats.values()),'zero denominator, hold for review'
-    rules=PLAN.read_text().split('## 방법')[1].split('## 판정')[0].strip()
-    lines=['# E308 · Reacher2 실패 이력 공개량과 분포 표현','',verdict,'',rules,'',
-           '주대조 interaction은 (Full300−Bounded300)−(Full50−Bounded50)이다. signal_contrast는 공개 신호 상위와 하위의 주대조 차이다. 시드 내 경로 대응 재표집 1만 회. [시드별 진단](E308/cells.md).',
-           '|분할|'+ '|'.join(ARMS)+'|','|---'*6+'|']
+    rules=PLAN.read_text().split('## Method')[1].split('## Verdict')[0].strip()
+    lines=['# E308 · Reacher2 amount of revealed failure history and distribution representation','',verdict,'',rules,'',
+           'The primary contrast interaction is (Full300−Bounded300)−(Full50−Bounded50). signal_contrast is the primary-contrast difference between the top and bottom public signal. 10,000 paired path resamples within seed. [Per-seed diagnostic](E308/cells.md).',
+           '|Split|'+ '|'.join(ARMS)+'|','|---'*6+'|']
     for sp,d in stats.items():lines.append('|'+sp+'|'+''.join(f'{x:.3f}%|' for x in d['rates']))
-    lines+=['','|분할|대조|차이 %p|95% 구간|58 / 59 / 60|','|---'*5+'|']
+    lines+=['','|Split|Contrast|Difference %p|95% interval|58 / 59 / 60|','|---'*5+'|']
     for sp,d in stats.items():
         for name,a,b,c,v in zip(KEYS,d['mean'],*d['ci'],np.array(d['by']).T):
             lines.append(f'|{sp}|{name}|{a:+.3f}|[{b:+.3f}, {c:+.3f}]|'+' / '.join(f'{x:+.3f}' for x in v)+'|')
         fb=np.zeros(3,int)
         for s in SS:
             with np.load(dst(s,sp)) as z:fb+=z['fallback'].sum(0)
-        lines.append(f'|{sp}|[휴리스틱] 배제 전 분포 대체 수|50 / 300 / Known|—|'+ ' / '.join(map(str,fb))+'|')
+        lines.append(f'|{sp}|[heuristic] Number of pre-exclusion distribution fallbacks|50 / 300 / Known|—|'+ ' / '.join(map(str,fb))+'|')
     jobs=[]
     for s,row in rows.items():
         md,records=package('E308','Reacher2 reveal','Bounded','Reveal',s,[row],K=3,H=300,history='50 vs 300 positions of same miss',rules=rules)
@@ -167,7 +167,7 @@ def run():
     files=[dst(s,sp) for s,sp in itertools.product(SS,SP)]
     guard()
     if not (D/'check.json').exists():
-        (D/'cells.md').write_text('\n'.join(['# E308 · 조건부 도달률 (%) 및 차이 (%p)',rules,*cells])+'\n')
+        (D/'cells.md').write_text('\n'.join(['# E308 · conditional reach rate (%) and difference (%p)',rules,*cells])+'\n')
         write(D/'statistics.json',**stats)
         (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
         report('E308',lines,verdict,files,lambda:jobs)

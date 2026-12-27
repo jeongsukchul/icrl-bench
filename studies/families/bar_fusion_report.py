@@ -4,14 +4,14 @@ from shape_publish import package,report
 def decision(r):
     x=r['OOD/Fixed40-CmdPair40']
     if x['mean']>=3 and min(x['lo'],r['ID/Fixed40-CmdPair40']['mean'],np.mean(x['seeds'][:4]),np.mean(x['seeds'][4:]),r['OOD/Fixed40-CmdPair50']['lo'],r['OOD/Fixed40-DPTMaskCmd']['lo'])>0:
-        return '지지 · 종점과 명령 정책 결합의 추가 성공 이득'
-    if x['hi']<3:return '기각 · 종점과 명령 정책 결합의 3%p 추가 성공 이득'
-    return '보류 · 종점과 명령 정책 결합의 추가 성공 이득 미확정'
+        return 'supported · additional success gain from combining endpoint and command policies'
+    if x['hi']<3:return 'rejected · 3%p additional success gain from combining endpoint and command policies'
+    return 'on hold · additional success gain from combining endpoint and command policies inconclusive'
 
 def secondary(r):
     x=r['OOD/Motion-Fixed40']
-    if x['mean']>=2 and min(x['lo'],r['ID/Motion-Fixed40']['mean'],np.mean(x['seeds'][:4]),np.mean(x['seeds'][4:]))>0:return '지지'
-    return '기각' if x['hi']<2 else '보류'
+    if x['mean']>=2 and min(x['lo'],r['ID/Motion-Fixed40']['mean'],np.mean(x['seeds'][:4]),np.mean(x['seeds'][4:]))>0:return 'supported'
+    return 'rejected' if x['hi']<2 else 'on hold'
 
 def combine(e,c,other,xy):
     w=np.clip((np.linalg.norm(xy,axis=1,keepdims=True)-.10)/.16,0,1)
@@ -26,11 +26,11 @@ def pairing(trace):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E365 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E365 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact is center 6 in both splits. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E365 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E365 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={};arrays={};banks={}
     with np.load(INPUT) as datafile:
@@ -78,7 +78,7 @@ def publish():
                 md['config'].update(comparison_suite='push_fusion',comparison_variable='complementary_history',training_budget='frozen E363, 0 updates')
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027780365+pos).integers(256,size=(10000,256))
         w=np.stack([np.bincount(v,minlength=256) for v in ix])/256
@@ -102,12 +102,12 @@ def publish():
                 if (n,m) in shown:m,n=n,m
                 add(m+'-'+n+suffix,v[m][:,:,j]-v[n][:,:,j],w,(m,n) in shown)
     verdict=decision(stats)
-    lines=['# E365 · Push Bar 공개 변위와 고정 로짓 결합','',verdict,'',desc,'',rules,
-           '[전 회차](E365/episodes.md) · [대응 대조](E365/contrasts.md)','',
-           '주대조 Fixed40−CmdPair40. OOD 성공률 +3%p 이상과 사전 하한 및 방향 조건. 6시드 고정, 기하 256개 단위 1만 회 재표집.',
-           '보조 Motion−Fixed40 성공률 2%p 추가 가치 판정 '+secondary(stats),
-           '[정답 참조] [휴리스틱] 각 세계에 가능한 세 짝 중 시간이 일치하는 상대 수 0·1·2·3별 세계 수 '+str(counts)+'. 1·2이면 배정에 따라 분류가 달라진다.',
-           'CmdPair50은 시드 쌍당 동일한 선택이다. 시드별 결과를 독립 표본으로 합치지 않는다.',
+    lines=['# E365 · Push Bar combining public displacement and fixed logits','',verdict,'',desc,'',rules,
+           '[All episodes](E365/episodes.md) · [Paired contrasts](E365/contrasts.md)','',
+           'Primary contrast Fixed40−CmdPair40. OOD success rate at least +3%p plus the pre-registered lower-bound and direction conditions. 6 fixed seeds, 10,000 resamples in units of 256 geometries.',
+           'Secondary Motion−Fixed40 verdict on 2%p additional success-rate value '+secondary(stats),
+           '[ground-truth reference] [heuristic] Number of worlds by count 0·1·2·3 of time-matching partners among the three possible pairs for each world '+str(counts)+'. With 1·2 the classification depends on the assignment.',
+           'CmdPair50 is the same selection per seed pair. Per-seed results are not pooled as independent samples.',
            '',*diag,'',*table,'','W&B eval ID·OOD/episode, cumulative_success, cumulative_return.']
     write(D/'counts.json',**counts)
     guard()

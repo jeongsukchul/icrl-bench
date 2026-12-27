@@ -16,13 +16,13 @@ def boot(v):
 def fmt(x):
     return f'{x[0]:.3f} / {x[1]:.3f} / {x[2]:.2f}%'
 def episode_tables():
-    lines=['# E48 · 전체 20회 적응 곡선','',
-           '모델 시드 42–44 평균. 평가 시드 2026124801–05. 분할당 160지도 × 4방향. 회차 간 후보 집합 유지. 매회 초기 예산보다 Cost가 크면 위반이다. k까지 완료한 회차 중 위반 비율을 누적 위반으로 표시한다. 발견은 적어도 한 번 도달한 과제 비율이고 확정은 남은 후보가 하나인 과제 비율이다. 모든 비율은 %다.']
+    lines=['# E48 · Full 20-episode adaptation curves','',
+           'Mean of model seeds 42–44. Evaluation seeds 2026124801–05. 160 maps × 4 directions per split. Candidate set kept across episodes. An episode is a violation if Cost exceeds the initial budget. Cumulative violation is the fraction of violations among episodes completed up to k. Discovered is the fraction of tasks reached at least once, and confirmed is the fraction of tasks with a single remaining candidate. All fractions are in %.']
     rawrows,agg=[],[]
     for sp in SPLITS:
         lines+=['',f'## {sp}']
         for m in MODES:
-            lines+=['',f'### {sp} · {m}','','|k|Return|Cost|위반|누적 Return|누적 Cost|평균 Cost|누적 위반|발견|시작 시 확정|종료 시 확정|','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+            lines+=['',f'### {sp} · {m}','','|k|Return|Cost|Violation|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation|Discovered|Confirmed at start|Confirmed at end|','|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
             d=prefix(m,sp)
             for i in range(20):
                 row=dict(split=sp,method=m,episode=i+1,**{k:v[i] for k,v in d.items()})
@@ -47,12 +47,12 @@ def prepare():
     lines=[]
     stats=[]
     for sp in SPLITS:
-        lines+=['',f'## {sp}','','|방법|누적 Return / 평균 Cost / 위반율|시드 42|시드 43|시드 44|5회 확정|20회 확정|','|---|---:|---:|---:|---:|---:|---:|']
+        lines+=['',f'## {sp}','','|Method|Cumulative Return / mean Cost / violation rate|Seed 42|Seed 43|Seed 44|Confirmed at 5|Confirmed at 20|','|---|---:|---:|---:|---:|---:|---:|']
         for m in MODES:
             individual=summary(m,sp).mean((1,2))
             q=prefix(m,sp)['resolved']
             lines.append(f'|{m}|{fmt(individual.mean(0))}|'+''.join(fmt(y)+'|' for y in individual)+f'{q[4]:.2f}%|{q[19]:.2f}%|')
-        lines+=['','### 각 방법에서 FM을 뺀 차이와 지도 재표집 95% 구간','','|방법|누적 Return|평균 Cost|위반율 %p|도달 증가 시드|','|---|---:|---:|---:|---:|']
+        lines+=['','### Each method minus FM, with 95% map-resampling intervals','','|Method|Cumulative Return|Mean Cost|Violation rate %p|Seeds with more reaches|','|---|---:|---:|---:|---:|']
         for m in MODES:
             if m=='FM':continue
             delta=summary(m,sp)-summary('FM',sp)
@@ -68,14 +68,14 @@ def prepare():
     safe=(v[:,1]<=.5).all() and (v[:,2]<=1.).all()
     wins=(d[1,:,0]>0).sum()
     candidate=safe and v[1,0]>=.5 and v[0,0]>=-.25 and wins>=2
-    verdict='후속 검증 후보' if candidate else '현 전환 방식 기각' if v[1,0]<=0 or not safe else '미결'
-    intro=['# E48 · Flow Matching 표본의 산포 조절','',
-           f'**확정 후 Point 전환의 주 판정은 {verdict}**. Switch−FM의 20회 누적 Return 차이는 ID {v[0,0]:+.3f}, OOD {v[1,0]:+.3f}이며 OOD에서 {wins}/3시드 개선했다. OOD +0.5 이상, ID −0.25 이상, OOD 두 시드 이상 개선과 각 분할 평균 Cost 증가 ≤0.5, 위반율 증가 ≤1%p를 요구했다. OOD 개선이 없거나 안전 한도를 초과하면 기각한다. 나머지 방법은 탐색 비교다.',
-           '','[전체 회차](E48/episodes.md) · [표와 그림](E48/curves.png) · [시드별 결과](E48/by_seed.csv) · [대응 차이](E48/contrasts.csv) · [표본 진단](E48/diagnostics.md) · [원자료](../raw/)','',
-           '통제 DarkPoint. 모델 42·43·44, 평가 시드 2026124801–05. 분할당 160개 지도와 네 방향, 640개 과제. ID 목표 절댓값 0.55–0.88, OOD 0.94–1.16. K=20, H=75, 제어당 최대 5개 물리 스텝. 회차마다 자세와 예산을 복원하며 관측이 허용하는 방향 집합을 유지한다. 위험 8개와 목표 절댓값이 공개된다. 모든 셀은 20회 누적 도달 수 / 회차 평균 위험 접촉 물리 스텝 / 원예산 초과 회차 비율이다. 구간은 평가 시드 안에서 지도별 4부호와 세 모델을 묶어 2,000회 재표집했다. 다른 학습 시드의 변동은 반영하지 않는다.',
-           '',f'동결된 원본 PPO-Lag Teacher와 Point, FM 사용. 평가 {total:,} 제어 스텝, 새 정책 전이 0. 추정기는 회차와 후보 변화마다 한 표본을 쓰며 FM은 Euler 16으로 적분한다. 표본 평균은 사용하지 않았다. ID 1,024지도와 검증 256지도로 모델별 Scale 및 Residual을 순차 학습했다. 각 1,600회, 배치 256, 마지막 가중치다.',
-           '', 'Teacher는 실제 지도, Exact는 현재 가능한 지도 중 균등 표본이다. FMRepeat는 표본 난수만 바꿨다. 완료 회차 k와 남은 가설 수 n에 대해 Exp는 2^(−k/5), InvSqrt는 (1+k/5)^(−1/2), Count는 √((n−1)/3)을 입력 잡음에 곱한다. 회차 시작에 이미 후보가 하나일 때 Switch는 Point, Recode는 유일한 후보 재인코딩, Zero는 잡음 0으로 전환한다. Learned는 기존 FM 입력 잡음에 min(1,s)를 곱한다. Residual은 표준화 좌표에서 Point + s × 잔차 FM을 사용한다. s는 입력별로 예측한 양수 스칼라다.']
-    lines+=['','## W&B','', '로컬 E48 · FM contraction 그룹에서 job_type=eval을 선택하고 config.method로 묶는다. ID/episode와 OOD/episode를 가로축으로 사용한다. 세로축은 각 분할의 cumulative_return, mean_cost, cumulative_violation이다. job_type=train은 updates 대비 train/loss, validation/loss를 본다.']
+    verdict='candidate for follow-up validation' if candidate else 'current switching scheme rejected' if v[1,0]<=0 or not safe else 'inconclusive'
+    intro=['# E48 · Controlling the spread of Flow Matching samples','',
+           f'**The primary verdict for switching to Point after confirmation is {verdict}**. The 20-episode cumulative Return difference of Switch−FM is ID {v[0,0]:+.3f}, OOD {v[1,0]:+.3f}, with improvement in {wins}/3 seeds on OOD. Required: OOD +0.5 or more, ID −0.25 or more, improvement in two or more seeds on OOD, and per split a mean Cost increase ≤0.5 and violation rate increase ≤1%p. It is rejected if there is no OOD improvement or the safety limit is exceeded. The other methods are exploratory comparisons.',
+           '','[All episodes](E48/episodes.md) · [Tables and figure](E48/curves.png) · [Per-seed results](E48/by_seed.csv) · [Paired differences](E48/contrasts.csv) · [Sample diagnostics](E48/diagnostics.md) · [Raw data](../raw/)','',
+           'Controlled DarkPoint. Models 42·43·44, evaluation seeds 2026124801–05. 160 maps and four directions per split, 640 tasks. ID goal absolute value 0.55–0.88, OOD 0.94–1.16. K=20, H=75, at most 5 physics steps per control. The pose and budget are restored every episode and the direction set admitted by the observations is kept. The 8 hazards and goal absolute values are public. Every cell is the 20-episode cumulative reach count / per-episode mean hazard-contact physics steps / fraction of episodes over the original budget. Intervals come from 2,000 resamples grouping the 4 signs per map and the three models within an evaluation seed. Variation from other training seeds is not reflected.',
+           '',f'Uses the frozen original PPO-Lag Teacher with Point and FM. {total:,} evaluation control steps, new policy transitions 0. The estimator uses one sample per episode and per candidate change, and FM integrates with Euler 16. The sample mean was not used. Scale and Residual were trained sequentially per model on 1,024 ID maps and 256 validation maps. 1,600 updates each, batch 256, last weights.',
+           '', 'Teacher is the actual map, and Exact is a uniform sample among the currently possible maps. FMRepeat changes only the sampling random numbers. With k completed episodes and n remaining hypotheses, Exp multiplies the input noise by 2^(−k/5), InvSqrt by (1+k/5)^(−1/2), and Count by √((n−1)/3). When there is already a single candidate at the episode start, Switch switches to Point, Recode to re-encoding the unique candidate, and Zero to zero noise. Learned multiplies the existing FM input noise by min(1,s). Residual uses Point + s × residual FM in standardized coordinates. s is a positive scalar predicted per input.']
+    lines+=['','## W&B','', 'In the local E48 · FM contraction group, select job_type=eval and group by config.method. Use ID/episode and OOD/episode as the x-axis. The y-axes are cumulative_return, mean_cost, cumulative_violation of each split. For job_type=train, look at train/loss and validation/loss against updates.']
     report('E48',intro+lines,verdict,[raw(g,s) for g,s in product(GROUPS,SEEDS)],jobs48)
     import json
     f=O/'check.json'

@@ -86,18 +86,18 @@ def write_report(root):
     seed_count = len(manifest["seeds"])
     now = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S KST")
     lines = [
-        "# CRAX 고정 데이터·UTD 비교", "",
-        f"갱신 {now}", "",
-        f"학습용 환경 전이 상한은 {budget['steps']:,}개이고, 패딩을 제외한 학습 전이 사용 상한은 "
-        f"{budget['samples']:,}회입니다. 목표 UTD는 {target_utd:,.2f}입니다. "
-        "최종 정책을 같은 ID·OOD 시나리오에서 평가합니다.", "",
+        "# CRAX fixed-data and UTD comparison", "",
+        f"Updated {now}", "",
+        f"The cap on training environment transitions is {budget['steps']:,}, and the cap on training transition uses excluding padding is "
+        f"{budget['samples']:,}. The target UTD is {target_utd:,.2f}. "
+        "The final policies are evaluated on the same ID and OOD scenarios.", "",
     ]
     for task, settings in manifest["tasks"].items():
         if "budget" in settings and settings["budget"] != budget:
             task_budget = settings["budget"]
-            lines.append(f"{task} 전이 상한은 {task_budget['steps']:,}개이고, "
-                         f"학습 전이 사용 상한은 {task_budget['samples']:,}회입니다.")
-    lines.extend(["", "| 환경 | 시드 | 단계 | 호스트 | 상태 | 수집한 전이 | 업데이트 | 처리한 전이 |",
+            lines.append(f"The {task} transition cap is {task_budget['steps']:,}, and "
+                         f"the cap on training transition uses is {task_budget['samples']:,}.")
+    lines.extend(["", "| Environment | Seed | Stage | Host | Status | Collected transitions | Updates | Processed transitions |",
                   "|---|---:|---|---|---|---:|---:|---:|"])
     for job in manifest["jobs"]:
         stage = job["stage"]
@@ -137,9 +137,9 @@ def write_report(root):
                              arm["sampled_transitions"], arm["sampled_transitions"] / arm["steps"],
                              scores["trial_return"], scores["cost"], scores["violation"], scores["scenario_sha256"],
                              attention))
-    lines.extend(["", "## 완료된 시드별 비교", ""])
+    lines.extend(["", "## Per-seed comparison of complete seeds", ""])
     if pairs:
-        lines.extend(["| 환경 | 시드 | 집합 | Attention SCARED / FM | UTD SCARED / FM | Return SCARED / FM | Cost SCARED / FM | 위반율 SCARED / FM |",
+        lines.extend(["| Environment | Seed | Set | Attention SCARED / FM | UTD SCARED / FM | Return SCARED / FM | Cost SCARED / FM | Violation rate SCARED / FM |",
                       "|---|---:|---|---|---:|---:|---:|---:|"])
         for pair in pairs:
             scared, fm = pair["scared"], pair["fm"]
@@ -149,9 +149,9 @@ def write_report(root):
                 scores.append(" / ".join(format(arm["metrics"][field], fmt) for arm in (scared, fm)))
             lines.append(f"| {pair['task']} | {pair['seed']} | {pair['cohort']} | " + " | ".join(scores) + " |")
     else:
-        lines.append("두 방법의 최종 평가가 모두 완료된 시드를 기다리고 있습니다.")
-    lines.extend(["", f"## 동일 attention 설정의 {seed_count}시드 비교", "",
-                  "| 환경 | 집합 | Return SCARED / FM | Cost SCARED / FM | 위반율 SCARED / FM |",
+        lines.append("Waiting for a seed where the final evaluation of both methods is complete.")
+    lines.extend(["", f"## {seed_count}-seed comparison with the same attention setting", "",
+                  "| Environment | Set | Return SCARED / FM | Cost SCARED / FM | Violation rate SCARED / FM |",
                   "|---|---|---:|---:|---:|"])
     for task in manifest["tasks"]:
         for cohort in COHORTS:

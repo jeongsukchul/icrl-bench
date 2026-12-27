@@ -11,7 +11,7 @@ if [[ $(cat "$f.rc") == 0 ]] ; then exit 0;fi
 [[ $(cat "$f.rc") == 1 && -s "$res/models/E25-$seed/teacher/progress.json" ]] || exit 7
 grep -q '^RuntimeError: Nonfinite Teacher PPO' "$f.log" || exit 7
 [[ ! -s "$res/models/E25-$seed/teacher/fit.json" ]] || exit 7
-printf '\n- 시드 %s에서 PPO 수치 오류가 발생해 유효한 마지막 체크포인트에서 한 번만 재개했다. 학습 설정은 고정했다. 기존 실패 기록은 %s.log에 있다.\n' "$seed" "$prev" >> "$res/checks/E25-note.md"
+printf '\n- A PPO numerical error occurred at seed %s, so it was resumed once from the last valid checkpoint. The training settings were kept fixed. The earlier failure record is in %s.log.\n' "$seed" "$prev" >> "$res/checks/E25-note.md"
 for stage in train eval; do
    if [[ "$stage" == train ]];then args=(resume_car.py);else args=(paired.py E25);fi
    for n in {1..30};do

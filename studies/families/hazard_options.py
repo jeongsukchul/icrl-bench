@@ -162,7 +162,7 @@ def bank(sp):
         assert (np.linalg.norm(h,axis=-1)>=.28).all()
         assert (np.linalg.norm(h-goal[:,None,None,None],axis=-1)>=.485).all()
         for i in range(1,8):assert (np.linalg.norm(h[...,i,None,:]-h[...,:i,:],axis=-1)>=.36).all()
-    log(sp+' 추정·평가 배치 유효성 확인')
+    log(sp+' estimation and evaluation batch validity confirmed')
 def ssh(cmd):return sub.check_output(SSH+[HOST,cmd],text=True,timeout=30).strip()
 def sync(a,b):sub.run(['rsync','--timeout=90','-a','-e',' '.join(SSH),a,b],check=True,timeout=180)
 def upload(file):
@@ -201,7 +201,7 @@ def worker(k):
             tmp.replace(f)
     with np.load(f) as a:
         assert a['signature']==sig
-        log(f'{k} {a["uuid"]} 완료')
+        log(f'{k} {a["uuid"]} complete')
 
 # Last axis in the cached scene table is percentages except the episode index.
 FIELDS=('source_pct','opportunity_pp','alternative_pct','uniform_loss_pp',*ARMS)
@@ -265,28 +265,28 @@ def summarize(data):
         for j in (5,6,7):paired('Timing-'+FIELDS[j],y[...,8]-y[...,j])
         stats[sp]=st
     o=stats['OOD']['Oracle']
-    if o['ci'][0]>1 and min(o['donors'])>0 and stats['ID']['Oracle']['mean']>0:dec='지지'
-    elif o['ci'][1]<1:dec='기각'
-    else:dec='유보'
-    return stats,dec+' · DarkPoint 최초 성공 경로의 조향 변형으로 OOD 전체 1%p 안전 성공 전환 기회'
-RULES=('경로 출처 DPTFull·ASTEROIDFull. 후보 생성과 선택은 [혼합 · 휴리스틱 포함]. [휴리스틱] ASTEROID 수집 초기에 전문가 시연, [정답 참조] 학습용 전문가 감독. '
-       '[휴리스틱] 진단에서 첫 19회 중 최초 성공을 재생, [휴리스틱] 원래 조향에 1·2주기와 진폭 ±0.15·±0.35 정현파를 더해 ±1로 제한, 남은 명령은 0. '
-       '[휴리스틱] 재생 비용이 예산을 넘을 때만 변경한다. [휴리스틱] Uniform은 8개 균등 추출. [정답 참조] SuccessUniform·Total·Timing은 실제 성공한 대안만 남기고 없으면 재생한다. '
-       '[휴리스틱] SuccessUniform은 그중 균등 선택. [휴리스틱] Total은 재생 총비용 차이 순으로 32개 지도, 동률은 생성 순. [휴리스틱] Timing은 동률에서 행동별 비용 L1 거리 우선. '
-       '[휴리스틱] 두 조건은 예산 통과 빈도가 가장 높은 성공 대안을 택하고 동률은 균등 처리. [정답 참조] 시뮬레이터 목표와 초기 상태로 독립 지도 풀을 구성하고 Oracle은 평가 지도 결과까지 본다.')
+    if o['ci'][0]>1 and min(o['donors'])>0 and stats['ID']['Oracle']['mean']>0:dec='supported'
+    elif o['ci'][1]<1:dec='rejected'
+    else:dec='deferred'
+    return stats,dec+' · Opportunity for a 1%p safe-success conversion over all of OOD through steering variants of the DarkPoint first-success path'
+RULES=('Path sources DPTFull·ASTEROIDFull. Candidate generation and selection are [mixed · includes heuristic]. [heuristic] Expert demonstration early in ASTEROID collection, [ground-truth reference] expert supervision for training. '
+       '[heuristic] In the diagnostic the first success among the first 19 episodes is replayed, [heuristic] sinusoids of 1·2 periods and amplitude ±0.15·±0.35 are added to the original steering and clipped to ±1, and the remaining commands are 0. '
+       '[heuristic] Changed only when the replay cost exceeds the budget. [heuristic] Uniform draws uniformly from the 8. [ground-truth reference] SuccessUniform·Total·Timing keep only alternatives that actually succeed and replay if there are none. '
+       '[heuristic] SuccessUniform chooses uniformly among them. [heuristic] Total uses the 32 maps ordered by replay total-cost difference, ties in generation order. [heuristic] Timing prefers the L1 distance of per-action cost on ties. '
+       '[heuristic] Both conditions pick the successful alternative with the highest budget-pass frequency and treat ties uniformly. [ground-truth reference] An independent map pool is built from the simulator goal and initial state, and Oracle also sees the evaluation-map outcomes.')
 def finish():
     data=observations()
     stats,dec=summarize(data)
-    lines=['# E322 · 성공 경로를 유지하며 위반을 피할 기회','',dec,'',
-      '오프라인 반사실 진단. E284 2026125284, 모델 시드 42·43·44, K20 H75, 원본 공개 이력 유지. ID·OOD 각 256개 목표, 시드 2027380322, 목표별 추정·평가 위험 배치 각 512개. 원래 성공까지의 경로 수집은 새 지도에서 평가하지 않았다. 학습 0회.','',RULES,'',
-      '전환은 전체 목표에서 기존 성공 재생이 위반이고 교체한 대안이 성공과 예산 준수를 모두 만족하는 비율이다. 성공 상실은 위반 재생을 실패로 바꾼 전체 비율이다. 미도달은 두 지표 모두 0이다. 단위는 %다.','',
-      '|분할|수집자|최초 성공 보유|재생 위반 기회|성공 대안 보유|Uniform 성공 상실|Replay|Uniform|SuccessUniform|Total|Timing|Oracle|',
+    lines=['# E322 · Opportunity to avoid violations while keeping the successful path','',dec,'',
+      'Offline counterfactual diagnostic. E284 2026125284, model seeds 42·43·44, K20 H75, original public history kept. 256 goals each for ID and OOD, seed 2027380322, 512 estimation and 512 evaluation hazard layouts per goal. The path collection up to the original success was not evaluated on new maps. 0 training updates.','',RULES,'',
+      'Conversion is the fraction over all goals where the existing success replay is a violation and the swapped alternative satisfies both success and budget compliance. Success loss is the overall fraction where a violating replay was turned into a failure. Unreached counts 0 for both metrics. The unit is %.','',
+      '|Split|Collector|Has first success|Replay violation opportunity|Has successful alternative|Uniform success loss|Replay|Uniform|SuccessUniform|Total|Timing|Oracle|',
       '|---|---|'+'---:|'*10]
     jobs=[]
     for sp,y in data.items():
         for j,m in enumerate(DON):
             lines.append('|'+sp+'|'+m+'|'+'|'.join(f'{v:.5f}' for v in y[:,j].mean((0,1)))+'|')
-    lines+=['','전체 전환율 및 짝 차이와 95% 목표 재표집 구간. 단위 %p. 조건부는 재생 위반 기회에서의 전환율(%)이다.','','|분할|대조|평균|95% 구간|DPT|ASTEROID|조건부|','|---|---|---:|---|---:|---:|---:|']
+    lines+=['','Overall conversion rate and paired differences with 95% goal-resampling intervals. Unit %p. Conditional is the conversion rate (%) on replay violation opportunities.','','|Split|Contrast|Mean|95% interval|DPT|ASTEROID|Conditional|','|---|---|---:|---|---:|---:|---:|']
     for sp,st in stats.items():
         for label,v in st.items():
             if label in FIELDS[:4]:continue
@@ -306,7 +306,7 @@ def finish():
                     K=20,H=75,history='retained, first success through episode 19',trials_per_split=256,rules=RULES)
                 md['config'].update(comparison_suite='hazard_options',comparison_variable='steering_rescue')
                 jobs.append((md,rows))
-    lines+=['','[시드별 통계](E322/statistics.json) · Fable 설계 한도 [미확인].']
+    lines+=['','[Per-seed statistics](E322/statistics.json) · Fable design limit [unverified].']
     write(D/'statistics.json',verdict=dec,stats=stats,fields=FIELDS,cells={sp:y.mean(2).tolist() for sp,y in data.items()})
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
     report('E322',lines,dec,paths(),lambda:jobs)
@@ -336,7 +336,7 @@ def pipeline():
         assert len(old)==524288 and not old.intersection(hashes)
         for sp in SPLITS:
             with np.load(dst('bank'+sp)) as a:assert not goals.intersection(map(bytes,a['goal']))
-        log('E321과 위험 및 목표 중복 없음')
+        log('No hazard or goal overlap with E321')
         guard(True)
         if any(not dst(s).exists() for s in SEEDS):
             ssh('umask 077; mkdir -p '+REMOTE)
@@ -351,7 +351,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E322','E322')
-    log('검산과 발행 완료')
+    log('Verification and publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

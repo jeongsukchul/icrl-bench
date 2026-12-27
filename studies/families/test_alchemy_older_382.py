@@ -24,12 +24,12 @@ def check_masks():
     assert not changed[0] and changed[1:].all() and full.all()
 
 cases=[
-   (19,.2,.01,.3,.1,'보류'),(20,.05,.001,.1,.1,'지지'),(20,.049,.03,.051,.1,'보류'),
-   (30,.02,.01,.049,.1,'실용 크기 미달'),(30,.09,0,.1,.1,'보류'),(30,.09,.01,.1,0,'보류')]
+   (19,.2,.01,.3,.1,'on hold'),(20,.05,.001,.1,.1,'supported'),(20,.049,.03,.051,.1,'on hold'),
+   (30,.02,.01,.049,.1,'practical size below threshold'),(30,.09,0,.1,.1,'on hold'),(30,.09,.01,.1,0,'on hold')]
 def check_rule(n,mean,lo,hi,im,want):
     t={s:{k:dict(mean=mean if s=='OOD' else im,lo=lo,hi=hi) for k in ['gain','null_gain']} for s in m.SPLITS}
     for k in ('strict','strict_null'):t['OOD'][k]={'mean':n/m.N}
-    assert m.decide(t)==f"같은 상태·색 외의 과거 반응 가치 {want} · 추가 무변화 반응 가치 {want if want=='지지' else '검정 미진입'}"
+    assert m.decide(t)==f"value of past reactions beyond the same state and color {want} · value of additional no-change reactions {want if want=='supported' else 'test not entered'}"
 
 class TestHistory(unittest.TestCase):
     def test_id(self):check_replay('ID')

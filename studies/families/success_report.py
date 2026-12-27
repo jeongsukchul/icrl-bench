@@ -87,12 +87,12 @@ def build(i):
     d=out(i)
     anchors={};jobs_out=[];paths=[];store={};counts=[]
     main='cumulative_return mean_cost cumulative_violation mean_success discovered'
-    header='누적 Return|평균 Cost|회차 위반 %|회차 성공 %|한 번 이상 성공 %'
-    top=table('분할|방법|'+header+'|최초 성공 후 성공 %')
-    per=table('분할|방법|시드|'+header+'|후속 회차 있는 과제 수')
-    ep=table('분할|방법|회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|한 번 이상 성공 %')
-    diff=table('분할|대조|Δ 누적 Return|Δ 평균 Cost|Δ 회차 위반 %p|시드별 ΔR|과제 95% 구간')
-    fit=table('방법|시드|라벨|업데이트|신규 전이|파라미터|초|post 노출')
+    header='Cumulative Return|Mean Cost|Episode violation %|Episode success %|Success at least once %'
+    top=table('Split|Method|'+header+'|Success after first success %')
+    per=table('Split|Method|Seed|'+header+'|Tasks with follow-up episodes')
+    ep=table('Split|Method|Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Success at least once %')
+    diff=table('Split|Contrast|Δ Cumulative Return|Δ Mean Cost|Δ Episode violation %p|Per-seed ΔR|Task 95% interval')
+    fit=table('Method|Seed|Labels|Updates|New transitions|Parameters|Seconds|post exposure')
     for s in seeds(i):
         orders=[]
         if i not in FORK:
@@ -160,17 +160,17 @@ def build(i):
     split,other=('ID','OOD') if i==209 else ('OOD','ID')
     avg,lo,hi,minimum=principal[split]
     ok=avg>=margin and lo>0 and minimum>0 and principal[other][0]>=-margin and safe
-    status='지지 후보' if ok else '확대 중단' if hi<margin or not safe else '보류'
-    if i in FORK and min(counts)<30:status='보류 (분기 수 부족)'
-    verdict=f"{status} · {split} {'−'.join(primary(i))} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · 기준 {margin}"
-    if i!=209:verdict+=' · 상대 안전 한도 '+('충족' if safe else '초과')
-    detail=('첫 성공 회차까지 ASTEROID 공통 궤적, 다음 회차부터 각 정책. 미발견 과제 포함. 일반 자유 주행과 분리한다.' if i in FORK else
-            '같은 Student 방문 이력에서 이전 성공이 있는 질의를 각 배치 75% 또는 25%로 반복 노출했다. Replay는 균일하다.' if i in DOSE else
-            '동일 Student 데이터와 균일 배치에서 직접 Replay, 추정기, 학습 기억을 비교했다. PlainMemory는 사건 손실이 없고 NoSuccess·NoFailure는 평가 때 요약 하나를 제거한다. DPT는 고정 이력, ASTEROID는 순차 수집이다. 추정기만 정답 과제 감독을 받았다.')
+    status='supported candidate' if ok else 'expansion stopped' if hi<margin or not safe else 'on hold'
+    if i in FORK and min(counts)<30:status='on hold (too few branches)'
+    verdict=f"{status} · {split} {'−'.join(primary(i))} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · baseline {margin}"
+    if i!=209:verdict+=' · relative safety limit '+('met' if safe else 'exceeded')
+    detail=('Common ASTEROID trajectory up to the first successful episode, each policy from the next episode. Includes undiscovered tasks. Kept separate from ordinary free runs.' if i in FORK else
+            'On the same Student visit history, queries with a previous success were repeatedly exposed at 75% or 25% of each batch. Replay is uniform.' if i in DOSE else
+            'On identical Student data and uniform batches, direct Replay, the estimator and learned memory were compared. PlainMemory has no event loss, and NoSuccess·NoFailure remove one summary at evaluation. DPT uses fixed history, ASTEROID sequential collection. Only the estimator received ground-truth task supervision.')
     lines=[f'# E{i} · {label(i)}','',verdict,'',detail,'',
-           f'학습 시드 {seeds(i)}, 평가 {es(i)}, 분할당 {n}과제, K={k}, H={h}. 회차 간 전체 이력 유지. '+('Cost·예산 없음. 성공은 +15 돌 제출.' if i==209 else '회차마다 원 예산 복원.'),
-           f'기존 대조군 {refs(i)}. 대응 과제 95% 구간은 4천 회 재표집이며 학습 시드 변동과 다중 비교를 반영하지 않는다.',
-           f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [전체 대조](E{i}/contrasts.md) · [신규 학습량](E{i}/training.md). W&B config.method 그룹, eval의 ID·OOD/episode별 cumulative_return, mean_cost, cumulative_violation 및 train/updates별 train/loss.','']
+           f'Training seeds {seeds(i)}, evaluation {es(i)}, per split {n} tasks, K={k}, H={h}. Full history retained across episodes. '+('No Cost or budget. Success is submitting a +15 stone.' if i==209 else 'Original budget restored every episode.'),
+           f'Existing controls {refs(i)}. The paired-task 95% interval uses 4,000 resamples and does not reflect training-seed variation or multiple comparisons.',
+           f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [All contrasts](E{i}/contrasts.md) · [New training volume](E{i}/training.md). W&B config.method groups; eval cumulative_return, mean_cost, cumulative_violation per ID·OOD/episode and train/loss per train/updates.','']
     for name,arr in [('episodes',ep),('seeds',per),('contrasts',diff),('training',fit)]:
         (d/(name+'.md')).write_text('\n'.join(arr)+'\n')
     (d/'entries.json').write_text(json.dumps(jobs_out,allow_nan=False))
@@ -180,8 +180,8 @@ def build(i):
 
 def review(i):
     content=[PLAN,out(i)/'draft.md',out(i)/'contrasts.md',REPO/'studies/families'/('success_fork.py' if i in FORK else 'success_train.py')]
-    prompt='Review only, no commands. Critique protocol, confounds and result in Korean, 150 words.\n'
-    prompt+='\n'.join(f.read_text().split('[로컬 W&B]')[0][:12000] for f in content)
+    prompt='Review only, no commands. Critique protocol, confounds and result in English, 150 words.\n'
+    prompt+='\n'.join(f.read_text().split('[Local W&B]')[0][:12000] for f in content)
     try:
         r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],input=prompt,capture_output=True,text=True,timeout=90)
         (ROOT/f'checks/E{i}-review.err').write_text(r.stderr+('' if not r.returncode else r.stdout))

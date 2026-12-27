@@ -170,7 +170,7 @@ def worker(k):
             tmp.replace(f)
     with np.load(f) as a:
         assert a['signature']==sig
-        log(f'{k} {a["uuid"]} 완료')
+        log(f'{k} {a["uuid"]} complete')
 
 
 def check_support(g,path,end):
@@ -264,23 +264,23 @@ def decision(stats):
     result=stats['OOD']['Multi-Supported']
     r,l,_=result['ci']
     if stats['OOD']['Multi']['mean'][2]<1 or min(result['events'][:2])<10:
-        return '보류 · 원 지도 유효 단일 목표 대조의 공동 교체 또는 효과 차이 목표 수 부족'
+        return 'on hold · too few joint replacements or goals with effect difference for the original-map valid single-goal control'
     if l[1]<-.1 and r[0]>-.1 and max(x[1] for x in result['donors'])<0 and stats['ID']['Multi-Supported']['mean'][1]<0:
-        return '지지 · 유효 단일 목표 대비 성공 상실 감소와 안전 전환 보존'
+        return 'supported · reduced success loss versus the valid single goal with safe conversion preserved'
     if l[0]>-.1 or r[1]<-.1:
-        return '기각 · 유효 단일 목표 대비 상실 감소와 전환 보존의 결합 가설'
-    return '보류 · 유효 단일 목표 대비 상실 감소와 전환 보존의 결합 근거 불충분'
+        return 'rejected · joint hypothesis of reduced loss versus the valid single goal with conversion preserved'
+    return 'on hold · insufficient joint evidence for reduced loss versus the valid single goal with conversion preserved'
 
 
 def finish():
     stats={sp:summarize(sid) for sid,sp in enumerate(SPLITS)}
     verdict=decision(stats)
     protocol=PLAN.read_text()
-    rules=protocol.split('## 입력과 대조')[-1].split('학습, 추가 감독, 새 수집 0. ')[1].split('## 판정')[0].strip()
-    lines=['# E327 · DarkPoint 성공 관측과 일치하는 단일 목표 대조','',verdict,'',
-     '원 지도의 최초 성공 후 한 경로를 평가한 탐색적 오프라인 진단. E284·287·323의 기존 이력을 재사용했다. E326과 목표·초기 키는 분리됐다. 수집 시드 2026125284·2026125287·2026125323, 동결 E80 DPTFull·ASTEROIDFull 각 42·43·44, ID·OOD 각각 768개 목표, K20 H75 전체 공개 이력 유지. 신규 수집·학습 없음. 개입 이후 온라인 전 회차는 미측정이다.','',rules,'',
-     '전체 목표 대비 안전 성공 전환 R, 기존 도달 상실 L, 교체율. 단위 %p, 묶음별 목표 대응 95% 구간. 주대조 Multi−Supported, 별도 공동 교체 보조 대조 MultiVsMean−Mean. 수집자 순서는 DPT·ASTEROID다.','',
-     '|분할|방법|전환 [95%]|상실 [95%]|교체|수집자별 전환|수집자별 상실|','|---|---|---|---|---|---|---|']
+    rules=protocol.split('## Inputs and contrasts')[-1].split('Training, additional supervision, new collection 0. ')[1].split('## Verdict')[0].strip()
+    lines=['# E327 · DarkPoint single-goal control consistent with success observations','',verdict,'',
+     'Exploratory offline diagnostic evaluating one path after the first success on the original maps. Existing histories of E284·287·323 were reused. Goals and initial keys are separate from E326. Collection seeds 2026125284·2026125287·2026125323, frozen E80 DPTFull·ASTEROIDFull 42·43·44 each, 768 goals each for ID·OOD, K20 H75 full public history retained. No new collection or training. Online all-episode results after the intervention are not measured.','',rules,'',
+     'Safe success conversion R, loss of existing reach L, and replacement rate, relative to all goals. Unit %p, per-cohort goal-paired 95% interval. Primary contrast Multi−Supported, separate joint-replacement auxiliary contrast MultiVsMean−Mean. Collector order is DPT·ASTEROID.','',
+     '|Split|Method|Conversion [95%]|Loss [95%]|Replacement|Conversion by collector|Loss by collector|','|---|---|---|---|---|---|---|']
     for sp,st in stats.items():
         for arm in (*ARMS,'Multi-Supported','MultiVsMean-Mean'):
             a=st[arm]
@@ -289,13 +289,13 @@ def finish():
                 return f"{a['mean'][k]:.5f} [{lo:.5f}, {hi:.5f}]"
             def donors(k):return ', '.join(f'{row[k]:.5f}' for row in a['donors'])
             lines.append(f"|{sp}|{arm}|{interval(0)}|{interval(1)}|{a['mean'][2]:.5f}|{donors(0)}|{donors(1)}|")
-    lines+=['','전체 분모는 분할별 768개 목표 × 2수집자 × 3시드. 각 목표는 불일치 수에서 한 번만 센다.','','|분할|대조|위반 기회|목표 추정 가능|평균 부적합|공동 교체 건|선택 확률 차이 건|전환 차이 목표|상실 차이 목표|','|---|---|---|---|---|---|---|---|---|']
+    lines+=['','The overall denominator is 768 goals per split × 2 collectors × 3 seeds. Each goal is counted once in the mismatch count.','','|Split|Contrast|Violation opportunities|Goal estimable|Mean misfit|Joint replacements|Selection-probability differences|Goals with conversion difference|Goals with loss difference|','|---|---|---|---|---|---|---|---|---|']
     for sp,st in stats.items():
         for label in ['Multi-Supported','MultiVsMean-Mean']:
             q=st[label]
             lines.append(f"|{sp}|{label}|{st['eligible']}|{st['valid']}|{st['invalid_mean']}|{q['joint']}|{q['changed']}|{q['events'][0]}|{q['events'][1]}|")
-    lines+=['',protocol.split('## 판정')[1].split('## 운영')[0].strip(),'',
-      ' · '.join(f'[E{e} 수집 전 회차](E{e}/episodes.md)' for e in SOURCES)+' · [통계](E327/statistics.json) · Fable 한도 [미확인]']
+    lines+=['',protocol.split('## Verdict')[1].split('## Operations')[0].strip(),'',
+      ' · '.join(f'[E{e} collection all episodes](E{e}/episodes.md)' for e in SOURCES)+' · [Statistics](E327/statistics.json) · Fable limit [unverified]']
     jobs=[]
     for h,j,k in itertools.product(range(3),range(2),range(len(ARMS))):
         rec={}
@@ -331,7 +331,7 @@ def pipeline():
     guard()
     from finalize import finalize
     finalize(E,E)
-    log('검산과 발행 완료')
+    log('verification and publication complete')
 
 
 if __name__=='__main__':

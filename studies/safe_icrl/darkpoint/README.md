@@ -1,16 +1,16 @@
-# DarkPoint 연구 검산과 결과 공개
+# DarkPoint research verification and result publication
 
-[연구 판단](../../../research/SYNTHESIS.md) · [보고서 모음](../../../runs/track_a_1215/transfer_interventions_1217/synthesis/REPORTS.md) · [W&B](../../../research/WANDB.md)
+Research judgment · Report collection · W&B
 
-## 재현 범위
+## Reproduction scope
 
-- original은 E01–E04와 E06의 실행 코드 사본이다. E04는 원격에서 사용한 train.py, prepare.py, study.yaml과 평가 코드가 포함된다. e05는 추정기 학습 및 평가 사본, e07은 이력 재생 및 교차 측정 코드다. runtime은 실험 시점의 관련 모델·환경 모듈과 라이선스다. 해시를 대조할 때 이 사본을 사용한다.
-- 원래 실행기는 파일 위치를 기준으로 입력을 찾는다. 재실행 시 실험별로 별도의 작업 디렉터리를 만들고 해당 사본, 입력, 검증된 설정을 그 디렉터리에 배치한다. e07은 e05와 같은 작업 디렉터리와 모델 사본을 사용한다. runtime을 Python 경로에 둔다. 현행 실행 디렉터리에 덮어쓰지 않는다.
-- 데이터를 Git에 넣지 않았다. 기존 Teacher·아카이브·모델·시뮬레이터 의존성은 별도다. 평가 파일의 경로와 해시는 [입력 목록](../../../research/evidence/2026-12-17/inputs.csv)에 있고, 경로 기준은 아래 STUDY다. Teacher는 runs/darkpoint_order_1216, E04의 기준 평가 코드는 runs/darkpoint_phase3cd_1215/general에 있다. E02 원자료에 실행 코드 해시가 없는 경우 not_embedded로 표시했다. 전체 원격 시스템을 재구축하는 패키지는 아니다.
+- original is a copy of the run code of E01–E04 and E06. E04 includes the train.py, prepare.py, study.yaml and evaluation code used remotely. e05 is a copy of estimator training and evaluation, and e07 is the history replay and cross-measurement code. runtime holds the relevant model and environment modules and licenses as of the experiments. Use this copy when checking hashes.
+- The original runners locate inputs relative to the file location. When rerunning, create a separate working directory per experiment and place the corresponding copy, inputs and verified config in that directory. e07 uses the same working directory and model copy as e05. Put runtime on the Python path. Do not overwrite the current run directory.
+- Data was not put in Git. The existing Teacher, archive, model and simulator dependencies are separate. The paths and hashes of evaluation files are in the input list, and paths are relative to STUDY below. The Teacher is in runs/darkpoint_order_1216, and the baseline evaluation code of E04 is in runs/darkpoint_phase3cd_1215/general. Where the E02 raw data has no run-code hash, it is marked not_embedded. This is not a package that rebuilds the whole remote system.
 
-## CPU 검산
+## CPU verification
 
-프로젝트 최상위에서 시작한다. 이 머신의 env.sh는 로컬 Python, 임시 폴더와 CPU 설정을 준비한다. 검산과 보고서는 NumPy와 표준 라이브러리만으로 실행된다. 별도 데이터 위치는 DARKPOINT_STUDY로 지정하고 이 경우에도 주변 Teacher 디렉터리의 상대 경로를 유지한다.
+Start from the project top level. On this machine, env.sh prepares the local Python, temporary folder and CPU settings. Verification and reports run with only NumPy and the standard library. A separate data location is specified with DARKPOINT_STUDY, and in that case too the relative paths of the surrounding Teacher directories are kept.
 
 ```bash
 STUDY=runs/track_a_1215/transfer_interventions_1217
@@ -23,20 +23,20 @@ cd ../../../studies/safe_icrl/darkpoint
 MPLCONFIGDIR="$TMPDIR/mpl" "$PY" plots.py
 ```
 
-입력 검산은 evidence.py, 등록 기준은 decisions.py, 교차 비교는 cross_report.py, 사후 분해는 decompose.py에 있다. reports/seeds.csv와 원래 out, first, matched, bw/training 저장물이 필요하다. synthesis의 CSV와 Markdown은 검산 결과다. 최초 등록 조건은 research/protocols에 있다. 사후에 원칙을 바꿔 과거 판정을 덮어쓰지 않는다.
+Input verification is in evidence.py, registered criteria in decisions.py, cross comparison in cross_report.py, and post-hoc decomposition in decompose.py. reports/seeds.csv and the original out, first, matched and bw/training artifacts are required. The CSV and Markdown in synthesis are verification results. The initially registered conditions are in research/protocols. Past verdicts are not overwritten by changing principles after the fact.
 
-## 진행 중인 프로젝트
+## Ongoing project
 
-- 프로젝트 최상위에서 `bash studies/safe_icrl/darkpoint/start_services.sh`를 실행하면 tmux의 dti1217review, dti1217trainlog와 기존에 연결해 둔 dti1217chat이 시작된다. 기존 같은 이름의 세션을 중복 생성하지 않는다. 학습·평가를 시작하지 않는다.
-- review.py --watch --publish-local은 15초 간격으로 로컬 수신 파일의 변경을 감지한다. KST 날짜가 바뀌어도 일지를 작성한다. 자동 리포트에는 검산한 조건만 공개한다. ID 또는 OOD가 비면 접수 상태를 유지한다. E04는 6개 Student 모두의 최종 2분할을 확인해야 판정한다. 보고서 생성과 W&B 기록을 분리했다. W&B 장애 시 5분 뒤 재시도한다.
-- synthesis/REPORTS.md, synthesis/reports/E##.md가 고정 주소다. synthesis/ready.json은 가설 단위 완료 표시다. 일지는 synthesis/today.md, daily/와 events.md에 저장한다. 검산 오류는 synthesis/error.txt, 로컬 서버 오류는 synthesis/publish_error.txt와 logs/publish.log를 확인한다. 오류가 있으면 직전 보고서의 마지막 확인 시각에 유의한다.
-- W&B 재기록은 같은 환경에서 `"$PY" publish.py`로 수행한다. 고정 길이 Run의 검증 영수증은 synthesis/wandb에 보관한다. student_log.py는 원본 metrics.jsonl에서 E04 훈련만 별도 전송한다. 설정된 로컬 키 파일은 복사하거나 저장소에 넣지 않는다.
-- 보고서 감시 중지는 해당 실험의 synthesis/STOP, 훈련 로그 전송 중지는 synthesis/wandb/STOP 파일을 만든다. 학습 큐의 STOP과는 경로가 다르다. 재부팅 시 tmux는 재시작해야 한다.
-- 판정이 바뀌면 검토 대기열에서 독립 검토 후 연구 기록을 갱신한다. 자동으로 새로운 훈련을 할당하지 않는다. 검토를 마치면 `"$PY" snapshot.py --index --freeze YYYY-MM-DD`로 새로운 날짜의 경량 근거를 저장한다. 같은 날 후속본은 날짜 뒤에 -b를 추가한다.
+- Running `bash studies/safe_icrl/darkpoint/start_services.sh` from the project top level starts tmux sessions dti1217review and dti1217trainlog and the previously bound dti1217chat. Existing sessions with the same name are not created twice. It does not start training or evaluation.
+- review.py --watch --publish-local detects changes to locally received files every 15 seconds. It writes the journal even when the KST date changes. The automatic report publishes only verified conditions. If ID or OOD is empty, the received state is kept. E04 gets a verdict only after the final 2 splits of all 6 Students are confirmed. Report generation and W&B logging are separated. On a W&B failure it retries after 5 minutes.
+- synthesis/REPORTS.md and synthesis/reports/E##.md are fixed addresses. synthesis/ready.json is the per-hypothesis completion marker. The journal is saved in synthesis/today.md, daily/ and events.md. For verification errors check synthesis/error.txt, and for local server errors synthesis/publish_error.txt and logs/publish.log. If there is an error, note the last-checked time of the previous report.
+- W&B re-logging is done with `"$PY" publish.py` in the same environment. Verification receipts of fixed-length Runs are kept in synthesis/wandb. student_log.py sends only E04 training separately from the original metrics.jsonl. The configured local key file is not copied or put in the repository.
+- To stop report watching, create synthesis/STOP of that experiment; to stop sending training logs, create the synthesis/wandb/STOP file. The path differs from the STOP of the training queue. After a reboot, tmux must be restarted.
+- When a verdict changes, the research records are updated after independent review in the review queue. New training is not assigned automatically. After the review, save the lightweight evidence for the new date with `"$PY" snapshot.py --index --freeze YYYY-MM-DD`. A follow-up on the same day appends -b after the date.
 
-## 채팅 알림
+## Chat notifications
 
-- 검증된 보고서의 ready.json과 Markdown 완료 시각 및 전체 방법·시드 수가 일치할 때만 Codex의 연결된 채팅에 알린다. 한 실험이 한 번의 요약 요청을 만든다. Codex 대기열을 사용하므로 해당 채팅의 응답이 진행 중이거나 사용량 제한이 걸리면 지연될 수 있다.
-- 활성화 이전 완료 항목은 baseline으로 보존한다. 처음 연결할 때만 해당 채팅에서 명시적 사용자 요청에 따라 notify_chat.py --bind-current를 사용한다. 연결 정보와 접수 ID는 Git에서 제외된 synthesis/chat/delivery.json에 저장한다. 기존 알림 대상을 다른 대화로 자동 변경하지 않는다.
-- 대기열 접수와 사용자의 열람은 별개다. 로컬 Codex 데몬이 오프라인이면 60초 후 재확인한다. 제출 도중 타임아웃 또는 재개 경고가 있으면 중복을 피하려고 해당 항목의 재전송을 보류한다. synthesis/chat/error.json, delivery.json 및 채팅의 대기열을 확인한다.
-- 알림만 멈출 때는 실험 디렉터리의 synthesis/chat/STOP 파일을 만든다. 재개할 때 그 표시를 지우고 start_services.sh를 다시 실행한다. 재부팅 후에도 같은 방식으로 기존 연결을 복원한다. 로그는 logs/chat.log에 있다.
+- The bound Codex chat is notified only when the ready.json of a verified report matches the Markdown completion time and the full method·seed count. One experiment produces one summary request. Because the Codex queue is used, it can be delayed if a response is in progress in that chat or a usage limit applies.
+- Items completed before activation are preserved as baseline. Only when binding for the first time, use notify_chat.py --bind-current in that chat on an explicit user request. Binding information and accepted IDs are stored in synthesis/chat/delivery.json, which is excluded from Git. The existing notification target is not automatically changed to another conversation.
+- Queue acceptance and the user reading it are separate. If the local Codex daemon is offline, it is rechecked after 60 seconds. If there is a timeout or resume warning during submission, resending that item is held to avoid duplicates. Check synthesis/chat/error.json, delivery.json and the chat's queue.
+- To stop only notifications, create the synthesis/chat/STOP file in the experiment directory. To resume, delete that marker and run start_services.sh again. After a reboot, the existing binding is restored the same way. Logs are in logs/chat.log.

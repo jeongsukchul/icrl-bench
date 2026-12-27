@@ -65,7 +65,7 @@ def prepare():
         with ProcessPoolExecutor(12,initializer=setup) as pool:
             for name,h in pool.map(collect,itertools.product(ES,range(512))):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'물리 분기표 {len(hashes)}/1024')
+                if len(hashes)%64==0:log(f'physics branch table {len(hashes)}/1024')
         write(D/'bank.json',**hashes)
     hashes=read(D/'bank.json')
     assert len(hashes)==1024
@@ -100,7 +100,7 @@ def prepare():
         np.testing.assert_array_equal(a['z'],b['z'])
         assert np.all(a['q'][:,0]*b['q'][:,0]>0)
         assert np.max(abs(a['q'][:,0]))<=.075<=np.min(abs(b['q'][:,0]))
-    log('1024개 대응 세계와 양 분할 처음·끝 재현 검산')
+    log('Reproduction check of the first and last of both splits for 1024 paired worlds')
 def feedback(sp,n):
     folder=src.BANK if sp=='train' else BANK
     hashes=read((src.D if sp=='train' else D)/'bank.json')
@@ -178,11 +178,11 @@ def run(s):
         tmp.replace(f)
     with np.load(f) as b:
         assert b['signature']==h and b['seed']==s
-        log(f"s{s} {b['name']} {b['uuid']} 동결 모델 7개 재현 및 9조건 추론 완료")
+        log(f"s{s} {b['name']} {b['uuid']} reproduction of 7 frozen models and 9-condition inference complete")
 def dispatch():
     assemble()
     if any(not dst(s).exists() for s in SEEDS[4:]):upload()
-    log('동일 시드의 아홉 조건을 한 장에서 실행. V100 90~93, A6000 94~95')
+    log('Running the nine conditions of the same seed on one card. V100 90~93, A6000 94~95')
     with ThreadPoolExecutor(6) as pool:list(pool.map(run,SEEDS))
 def pipeline():
     verify()
@@ -200,7 +200,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E364','E364')
-    log('결과 발행')
+    log('Publishing results')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         D.mkdir(exist_ok=True)

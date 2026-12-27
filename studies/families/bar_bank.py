@@ -107,7 +107,7 @@ def collect():
         with ProcessPoolExecutor(12) as pool:
             for name,h in pool.map(worker,jobs):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'물리 분기표 {len(hashes)}/1024')
+                if len(hashes)%64==0:log(f'physics branch table {len(hashes)}/1024')
         assert set(hashes)==set(f.name for f in BANK.glob('*.npz'))
         write(D/'bank.json',**hashes)
 if __name__=='__main__':collect()

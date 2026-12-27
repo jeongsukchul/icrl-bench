@@ -2,12 +2,12 @@ from bar_frame import *
 from shape_publish import package,report
 
 def decide(stats):
-    if stats['excess']['hi']<=0:return '기각 · 양의 초과 변화'
-    if stats['native']['lo']<=0:return '보류 · 원 좌표 격차 변화 재현 불확실'
+    if stats['excess']['hi']<=0:return 'rejected · positive excess change'
+    if stats['native']['lo']<=0:return 'on hold · reproduction of the gap change in original coordinates uncertain'
     if min(stats[k]['lo'] for k in ('boundary','excess'))>0 and stats['DPT/boundary']['hi']<0:
         if min(*stats['excess']['by'],stats['ID_excess']['avg'],stats['OOD_excess']['avg'])>0:
-            return '표시 범위 민감성 우선 통제'
-    return '보류 · 표시 범위 초과 변화 기준 미충족'
+            return 'control display-range sensitivity first'
+    return 'on hold · threshold for excess change beyond the display range not met'
 
 def publish():
     verify()
@@ -15,13 +15,13 @@ def publish():
     banks={}
     for t in ES:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함], Truth [정답 참조]. 접두어는 실제 위치, 접미어는 표시 위치다. ID와 OOD는 원 좌표다.'
-    curves=['# E313 · 전 회차',desc,rules,'시도 지표는 시도자만, 누적은 전체 세계 기준이다.','',
-            '|조건|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|',
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic], Truth [ground-truth reference]. The prefix is the actual position and the suffix the displayed position. ID and OOD are in original coordinates.'
+    curves=['# E313 · All episodes',desc,rules,'Attempt metrics cover only those attempting; cumulative values are relative to all worlds.','',
+            '|Condition|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|',
             '|---|---|---|---|---|---|---|---|---|---|---|']
-    table=['|조건|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E313 · 대응 차이',rules,desc,'','|조건|대조|단위|평균|95% 구간|52 / 53 / 54|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Condition|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E313 · Paired differences',rules,desc,'','|Condition|Contrast|Unit|Mean|95% interval|52 / 53 / 54|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     methods={}; jobs=[]
     with np.load(src.D/'train.npz') as l:ref=l['y'][:,6];lab=label(l['z'])
     for m in METHODS:
@@ -91,7 +91,7 @@ def publish():
             for j,metric in enumerate(('success_pp','return')):
                 diff=add(t+'/'+m+'-'+n+'/'+metric,methods[m][:,i,:,j]-methods[n][:,i,:,j])
                 pairs.append(f'|{t}|{m}−{n}|{metric}|{diff}|—|—|')
-    diagnostic=['|방법|변화 %p|평균|95% 구간|52 / 53 / 54|','|---|---|---|---|---|']
+    diagnostic=['|Method|Change %p|Mean|95% interval|52 / 53 / 54|','|---|---|---|---|---|']
     for m,v in [('main',methods['FMMode']-methods['DPT']),*methods.items()]:
         mid,outside,inner,outer,low,center=np.moveaxis(v[:,:,:,0],1,0)
         inside=((mid-inner)+(center-low))/2
@@ -104,9 +104,9 @@ def publish():
         for k in ('inside','boundary','excess','ID_excess','OOD_excess'):
             assert entries[m+'/'+k]['by']==[0,0,0]
     verdict=decide(entries)
-    lines=['# E313 · Push Bar 표시 좌표와 실행 위치','',verdict,'',desc,'',rules,
-          'main은 FMMode−DPT의 두 시도 내 성공률 격차다. native는 원 좌표 OOD−ID. [휴리스틱] 물리 위치 동률 평균으로 inside는 중간−안쪽, boundary는 바깥−중간, 주대조 excess는 boundary−inside다. 3개 고정 시드, 128쌍 대응 재표집 1만 회.',
-          '[전 회차](E313/episodes.md) · [대응 차이](E313/contrasts.md)','',*diagnostic,'',*table,'']
+    lines=['# E313 · Push Bar displayed coordinates and execution position','',verdict,'',desc,'',rules,
+          'main is the FMMode−DPT gap in success rate within two attempts. native is OOD−ID in original coordinates. [heuristic] With tie-averaging over physical positions, inside is middle−inner, boundary is outer−middle, and the primary contrast excess is boundary−inside. 3 fixed seeds, 10,000 paired resamples of 128 pairs.',
+          '[All episodes](E313/episodes.md) · [Paired differences](E313/contrasts.md)','',*diagnostic,'',*table,'']
     for t in COND:
         for m in ('DPT','ASTEROID','Point','GaussianMode'):
             r=entries[t+'/FMMode-'+m+'/success_pp']

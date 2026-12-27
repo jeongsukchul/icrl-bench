@@ -1,6 +1,6 @@
 from residual_report import *
 def build():
-    lines=['# 성공 집단과 위치 기억 대조','', '42·43·44 모두 성공한 지도 수와 시드별 성공 집단. 실제와 교환은 첫 성공 위치와 다른 성공 지도의 첫 성공 위치가 갖는 목표 MAE이며 차이는 실제−교환이다. 같은 지도 가중치로 3,000번 재표집했다. 공통 지도에서 본 차이는 보조 통계이고 미발견 과제에 일반화할 수 없다. 통로는 순서대로 Coord, Var, JointC 정답 코드에서 세 판독기와 세 모델 평균이다.','','|과제|분할|이력|각 n|공통 n|실제|교환|차이 95%|공통 Δ|정답 통로|','|'+'---|'*10]
+    lines=['# Success groups and location-memory contrast','', 'Number of maps where 42·43·44 all succeeded, and the success group per seed. Actual and swapped are the goal MAE of the first success location and of the first success location of another successful map, and the difference is actual−swapped. Resampled 3,000 times with equal map weights. The difference seen on shared maps is a secondary statistic and cannot be generalized to undiscovered tasks. The corridor is, in order, the mean over three readers and three models on the Coord, Var, JointC ground-truth codes.','','|Task|Split|History|n each|Shared n|Actual|Swapped|Difference 95%|Shared Δ|Ground-truth corridor|','|'+'---|'*10]
     for e,sp,src in product(TASK,SPLITS,SOURCES):
         tab=np.full((3,256,2),np.nan);gates=[]
         for k,s in enumerate(SEEDS):

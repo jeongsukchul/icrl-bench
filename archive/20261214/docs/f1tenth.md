@@ -5,7 +5,7 @@ Run commands from the repository root. The original safe-racing commands remain 
 ## Install and tracks
 
 Python 3.10+ is required for training and FM/AM deployment. The tested numerical
-stack is pinned in `pyproject.toml`. Use a dedicated virtual environment for editable installs. For a shared interpreter use the [worktree isolation instructions](refactor_layout.md#로컬-검증).
+stack is pinned in `pyproject.toml`. Use a dedicated virtual environment for editable installs. For a shared interpreter use the [worktree isolation instructions](refactor_layout.md#local-verification).
 
 ```bash
 pip install -e .                  # CPU

@@ -56,7 +56,7 @@ def prepare():
         with ProcessPoolExecutor(12,initializer=setup) as pool:
             for name,h in pool.map(collect,itertools.product(ES,range(256))):
                 hashes[name]=h
-                if len(hashes)%64==0:log(f'물리 분기표 {len(hashes)}/512')
+                if len(hashes)%64==0:log(f'physics branch table {len(hashes)}/512')
         write(D/'bank.json',**hashes)
     hashes=read(D/'bank.json')
     assert len(hashes)==512
@@ -88,7 +88,7 @@ def prepare():
         np.testing.assert_array_equal(a['z'],b['z'])
         assert np.all(a['q'][:,0]*b['q'][:,0]>0)
         assert np.max(abs(a['q'][:,0]))<=.075<=np.min(abs(b['q'][:,0]))
-    log('512개 독립 세계와 양 분할 처음·끝 재현 검산')
+    log('verified 512 independent worlds and first/last reproduction on both splits')
 def launch(s,idx):
     # uuid and all device locks checked twice. Never target local GPU 3.
     assert idx in [0,2,4,7,1,5,6]
@@ -151,7 +151,7 @@ def pipeline():
     verify()
     from finalize import finalize
     finalize('E312','E312')
-    log('결과 발행')
+    log('results published')
 if __name__=='__main__':
     if sys.argv[1]=='register':
         D.mkdir(exist_ok=True)

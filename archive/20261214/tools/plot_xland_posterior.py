@@ -11,15 +11,15 @@ HTML = """<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewp
 body{font:15px system-ui;color:#142b43;max-width:1024px;margin:28px auto;padding:0 18px}select{padding:7px;margin:6px;border-radius:6px;background:white;color:inherit}
 p{color:#526578;line-height:1.6}svg{width:100%}text{font-size:13px;fill:#526578}table{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:6px;border-bottom:1px solid #dae3ec}th{background:#f0f5f9}th:first-child,td:first-child{text-align:left}
 </style><h1>XLand · Causal Transformer</h1>
-<p>각 분할 256개 과제 · 20회 · 최대 243스텝 · 환경 시드 2026121306 · 표본 시드 2026121308<br>각 구간에서 같은 코드를 유지합니다. 직접 모델은 Transformer 출력을 사용합니다. 비용과 예산 제약은 없습니다.</p>
-<label>분할<select id="split"><option>ID</option><option>OOD</option></select></label>
-<label>학습 시드<select id="seed"><option value="mean">3시드 평균</option><option>42</option><option>43</option><option>44</option></select></label>
-<label>Student 기록<select id="memory"><option value="">유지</option><option value="_reset">초기화</option></select></label>
-<label>지표<select id="metric"><option value="reward">Return</option><option value="success">성공률</option><option value="cumulative_reward">누적 Return</option><option value="latent_mse">시작 latent MSE</option></select></label>
+<p>256 tasks per split · 20 episodes · up to 243 steps · environment seed 2026121306 · sample seed 2026121308<br>The same code is kept within each segment. The direct model uses the Transformer output. There are no cost or budget constraints.</p>
+<label>Split<select id="split"><option>ID</option><option>OOD</option></select></label>
+<label>Training seed<select id="seed"><option value="mean">3-seed mean</option><option>42</option><option>43</option><option>44</option></select></label>
+<label>Student history<select id="memory"><option value="">kept</option><option value="_reset">reset</option></select></label>
+<label>Metric<select id="metric"><option value="reward">Return</option><option value="success">Success rate</option><option value="cumulative_reward">Cumulative Return</option><option value="latent_mse">Initial latent MSE</option></select></label>
 <div id="keys"></div><svg viewBox="0 0 960 320" id="plot"></svg>
-<label>회차 <input type="range" min="1" max="20" value="20" id="k"></label><b id="episode"></b>
-<div style="overflow:auto"><table><thead><tr><th>모델</th><th>Return</th><th>성공률</th><th>누적 Return</th><th>Cost</th><th>위반율</th><th>누적 Cost</th><th>누적 위반율</th></tr></thead><tbody id="stats"></tbody></table></div>
-<p>누적 Return은 선택한 회차까지 합산합니다.  그래프 세로축은 선택한 결과에 맞춰 조정합니다.</p>
+<label>Episode <input type="range" min="1" max="20" value="20" id="k"></label><b id="episode"></b>
+<div style="overflow:auto"><table><thead><tr><th>Model</th><th>Return</th><th>Success rate</th><th>Cumulative Return</th><th>Cost</th><th>Violation rate</th><th>Cumulative Cost</th><th>Cumulative violation rate</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p>Cumulative Return is summed up to the selected episode.  The vertical axis of the plot is adjusted to the selected results.</p>
 <script>
 const rows=DATA, get=id=>document.getElementById(id), colors=['#008066','#3b65cc','#a44ba5','#e45419','#314359','#84949c'], items=MODELS, names=Object.values(items);
 get('keys').innerHTML=names.map((n,i)=>'<label style="color:'+colors[i]+'"><input id="m'+i+'" type="checkbox" checked>'+n+'　</label>').join('');
@@ -50,7 +50,7 @@ def plot(root=ROOT, joint=False, labels=None):
     html = HTML
     if joint:
         methods.update(direct="Transformer", direct_ip="Transformer + IP")
-        html = html.replace('<option value="latent_mse">시작 latent MSE</option>', "").replace(
+        html = html.replace('<option value="latent_mse">Initial latent MSE</option>', "").replace(
             "Latent posterior", "Joint PPO"
         )
     else:

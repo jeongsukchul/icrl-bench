@@ -10,7 +10,7 @@ from commit_report import metrics
 from results import curves
 from length_finish import pending,publish
 
-def name(m):return m+' [휴리스틱]' if m in ('Null','NullAux','Zero') else m
+def name(m):return m+' [heuristic]' if m in ('Null','NullAux','Zero') else m
 
 def job(s,m,kind,rows):
     c=guard()
@@ -71,10 +71,10 @@ def build():
                 data[sp,s,m]=d[sp]
     assert len(set(files))==66 and len(jobs)==42
     idx=np.random.default_rng(cfg['eval_seed']).integers(128,size=(4000,128))
-    summary=table('분할|방법|누적 Return|평균 Cost|회차 위반율|회차 성공 %|발견 %')
-    episodes=table('분할|방법|회차|Return|Cost|회차 위반율|누적 Return|누적 Cost|평균 Cost|누적 위반율|성공 %|발견 %')
-    seeds=table('분할|방법|시드|누적 Return|평균 Cost|위반율|회차 성공 %')
-    pairs=table('분할|대조|Δ 누적 Return|과제 95% 구간|시드별 Δ|Δ Cost|Δ 위반율')
+    summary=table('Split|Method|Cumulative Return|Mean Cost|Episode violation rate|Episode success %|Discovered %')
+    episodes=table('Split|Method|Episode|Return|Cost|Episode violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation rate|Success %|Discovered %')
+    seeds=table('Split|Method|Seed|Cumulative Return|Mean Cost|Violation rate|Episode success %')
+    pairs=table('Split|Contrast|Δ cumulative Return|Task 95% interval|Per-seed Δ|Δ Cost|Δ violation rate')
     main=pairs[:]
     stats={}
     for sp in SPLITS:
@@ -98,24 +98,24 @@ def build():
         keys=[('FM','NullAux'),('FM','Zero'),('Zero','NullAux'),('NullAux','Null'),('Aux','Replay'),('Null','Replay'),('NullAux','Aux')]
         for a,b in dict.fromkeys(keys+list(product(ALL,ALL))):
             if a!=b:compare(name(a)+'−'+name(b),V[a]-V[b],(a,b) in keys)
-        compare('[휴리스틱] (NullAux−Null)−(Aux−Replay)',V['NullAux']-V['Null']-V['Aux']+V['Replay'],True)
+        compare('[heuristic] (NullAux−Null)−(Aux−Replay)',V['NullAux']-V['Null']-V['Aux']+V['Replay'],True)
         np.testing.assert_array_equal(V['FM']-V['NullAux'],(V['FM']-V['Zero'])+(V['Zero']-V['NullAux']))
     key='FM−'+name('NullAux')
     v,l,h,*per=stats['ID',key]
-    result='독립 검증 후보' if v>=5 and l>0 and min(per)>0 and stats['OOD',key][0]>=-5 else '해당 규모 확대 중단' if h<5 else '보류'
-    verdict=f'{result} · ID {key} {v:+.4f} [{l:+.4f}, {h:+.4f}] · 기준 +5'
+    result='independent validation candidate' if v>=5 and l>0 and min(per)>0 and stats['OOD',key][0]>=-5 else 'expansion at this scale stopped' if h<5 else 'on hold'
+    verdict=f'{result} · ID {key} {v:+.4f} [{l:+.4f}, {h:+.4f}] · criterion +5'
     for tag,rows in [('summary',summary),('contrasts',pairs),('episodes',episodes),('seeds',seeds)]:
         (D/(tag+'.md')).write_text('\n'.join(rows)+'\n')
     (D/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     params=', '.join(f"{name(m)} {read(modeldir(I if m in FIT else 209,52)/(m+'.coverage'))['parameters']:,}" for m in ('Replay','Aux','Null','NullAux','FM'))
-    notes=['# E232 · Alchemy에서 학습 시 FM 표본의 가치','',verdict,'',
-       '학습 52·53·54, 평가 2026124209, ID·OOD 각 128과제. K10 H20, 회차 간 전체 공개 이력 유지. 비용과 예산은 정의되지 않았다. E209를 본 뒤 설계한 탐색 실험이다.',
-       '','DPT는 고정 이력, ASTEROID는 단계별 수집이다. 나머지는 동일한 행동 라벨 12,800개와 순서를 공유한다. 4,000×64 업데이트. Aux는 Replay에 FM 보조 손실만 더했다. E209 기준선과 E231 Zero는 검산 후 재사용했다.',
-       '','[훈련 전용 정답 참조] 규칙과 재고를 아는 계획 전문가가 행동을 제공한다. FM 손실은 실제 규칙을 감독한다. [휴리스틱] ASTEROID 수집 첫 단계에서 전문가가 시연했다. [휴리스틱] +15 제출을 회차 성공으로 판정했다. 공개 슬롯 유효성은 공통 행동 제약이다.',
-       '','[혼합 · 휴리스틱 포함] [휴리스틱] Null은 학습과 평가 때 z=0을 쓰며 보조 손실이 없다. [휴리스틱] NullAux는 같은 영벡터와 FM 보조 손실을 쓴다. [휴리스틱] Zero는 FM을 학습한 뒤 평가 때만 0을 넣는다. 모두 질의 attention은 유지한다.',
-       '',f'총 파라미터 수는 {params}이다. 영벡터를 곱하는 가중치는 입력에 따른 정보를 전달하지 못한다. 보조 손실은 공유 표현과 전역 gradient clipping에도 영향을 준다.',
-       '','과제별 시드 평균을 대응 재표집한 4천 회 구간이다. 시드 불확실성과 다중 대조는 미반영이다. 판정은 ID FM−NullAux만 대상으로 하며 작은 차이나 동등성을 확정하지 않는다.',
-       '','[전 회차](E232/episodes.md) · [시드별](E232/seeds.md) · [대응 비교](E232/contrasts.md). W&B에서 job_type=eval, config.method 그룹으로 분할별 cumulative_return과 success를 확인한다.','']
+    notes=['# E232 · Value of FM samples at training time in Alchemy','',verdict,'',
+       'Training 52·53·54, evaluation 2026124209, 128 tasks each for ID and OOD. K10 H20, full public history kept across episodes. Cost and budget are not defined. This is an exploratory experiment designed after seeing E209.',
+       '','DPT uses fixed histories and ASTEROID staged collection. The rest share the same 12,800 action labels and order. 4,000×64 updates. Aux adds only the FM auxiliary loss to Replay. The E209 baselines and E231 Zero were reused after verification.',
+       '','[training-only ground-truth reference] A planning expert that knows the rules and inventory provides the actions. The FM loss supervises the actual rule. [heuristic] The expert demonstrated in the first stage of ASTEROID collection. [heuristic] A +15 submission was judged an episode success. Public slot validity is a common action constraint.',
+       '','[mixed · includes heuristic] [heuristic] Null uses z=0 in training and evaluation and has no auxiliary loss. [heuristic] NullAux uses the same zero vector and the FM auxiliary loss. [heuristic] Zero trains FM and then inserts 0 only at evaluation. All keep the query attention.',
+       '',f'The total parameter count is {params}. Weights multiplied by the zero vector cannot carry input-dependent information. The auxiliary loss also affects the shared representation and global gradient clipping.',
+       '','4,000-draw intervals from paired resampling of per-task seed means. Seed uncertainty and multiple contrasts are not reflected. The verdict covers only ID FM−NullAux and does not establish small differences or equivalence.',
+       '','[All episodes](E232/episodes.md) · [Per seed](E232/seeds.md) · [Paired comparison](E232/contrasts.md). In W&B, check cumulative_return and success per split with job_type=eval, grouped by config.method.','']
     report('E232',notes+summary+['']+main,verdict,files,lambda:jobs)
     return jobs
 
@@ -136,7 +136,7 @@ def watch():
             time.sleep(12)
             continue
         jobs=build()
-        prompt='Review only. No commands. Critique the registered decision and alternatives in Korean.\n'+PROTOCOL.read_text()+(D/'draft.md').read_text()[:5200]
+        prompt='Review only. No commands. Critique the registered decision and alternatives in English.\n'+PROTOCOL.read_text()+(D/'draft.md').read_text()[:5200]
         try:
             r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],input=prompt,text=True,capture_output=True,timeout=80)
             (ROOT/'checks/E232-review.err').write_text(r.stderr+('' if not r.returncode else r.stdout))

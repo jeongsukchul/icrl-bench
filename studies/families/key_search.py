@@ -22,12 +22,12 @@ probe=lambda sp,d,s:raw(286,s,d+'Read',sp)
 roll=lambda sp,d,s:raw(286,s,d,sp)
 basepaths=[fitfile(m) for m in FIT]+[probe('Dev',DON[0],s) for s in SEEDS]
 allpaths=basepaths+[f(*j) for j in JOBS for f in (roll,probe)]
-rules=('[휴리스틱] Search는 학습 때 공개 입력 축별 양·음 점수와 균일 점수 중 지도별 교차 검증으로 고르고 좌표 회귀를 푼다. '
-       '[휴리스틱] Mask는 훈련과 진단에서 보상을 0으로 하고 같은 탐색을 한다. '
-       '[휴리스틱] Shift는 평가 때 Search의 종료 보상 19개를 한 회차 뒤로 순환한다. '
-       '[휴리스틱] Origin은 채점 때 원점, [휴리스틱] First는 채점 때 첫 성공의 공개 결과 위치다. '
-       '[휴리스틱] delayed는 18회까지 성공 후 19회 실패, miss는 19회까지 미발견, all은 전체다. '
-       '[정답 참조] 목표 xy/1.5는 감독과 채점에만 사용한다.')
+rules=('[heuristic] Search picks, by per-map cross-validation at training time, among per-axis positive and negative scores of the public inputs and a uniform score, and solves a coordinate regression. '
+       '[heuristic] Mask sets the reward to 0 in training and diagnosis and runs the same search. '
+       '[heuristic] Shift cyclically moves the 19 terminal rewards of Search one episode later at evaluation. '
+       '[heuristic] Origin is the origin at scoring, and [heuristic] First is the public outcome position of the first success at scoring. '
+       '[heuristic] delayed is success by episode 18 then failure at 19, miss is undiscovered through 19, and all is everything. '
+       '[ground-truth reference] Goal xy/1.5 is used only for supervision and scoring.')
 
 def log(msg):
     line=time.strftime('%F %T KST | E286 ')+msg
@@ -116,7 +116,7 @@ def fit(m):
         q=key(pick,ext)
         b=ridge(pool(x,q),y)
         write(path,protocol=digest(PLAN),method=m,cv=scores,pick=pick,w=np.vstack([np.r_[q,0],b]))
-        log(f'{m} 학습 완료, 후보 {pick}, 지도 교차검증 MSE {scores[pick]:.6f}')
+        log(f'{m} training complete, candidate {pick}, map cross-validation MSE {scores[pick]:.6f}')
     with np.load(path) as z:
         assert z['protocol']==digest(PLAN) and z['method']==m
         assert z['cv'].shape==(69,) and np.isfinite(z['cv']).all()
@@ -199,15 +199,15 @@ def eligible(a):
     return g>=.01 and min(b,j,a['all']['diff'][0])>0
 
 def classify(a):
-    if any(not v.get('ci') for v in a.values()):return '분리 학습 보류'
+    if any(not v.get('ci') for v in a.values()):return 'separated training on hold'
     hit=a['delayed']
     lower,upper=np.array(hit['ci'][:4]).T
     mlo,mhi=a['miss']['ci'][4]
     alo,ahi=a['all']['ci'][2]
-    if hit['diff'][0]>=.01 and min(*lower,*hit['G'],alo)>0 and mhi<.01:return '분리 학습으로 목표 기억 회복 후보'
-    if mlo>=.01:return '미발견 손해로 확대 중단'
-    if upper[0]<.01 or min(*upper[1:],ahi)<=0:return '분리 학습 확대 중단'
-    return '분리 학습 보류'
+    if hit['diff'][0]>=.01 and min(*lower,*hit['G'],alo)>0 and mhi<.01:return 'candidate for recovering goal memory through separated training'
+    if mlo>=.01:return 'expansion stopped due to undiscovered loss'
+    if upper[0]<.01 or min(*upper[1:],ahi)<=0:return 'separated training expansion stopped'
+    return 'separated training on hold'
 
 def verify(path,sp,d,s):
     with np.load(path) as z:
@@ -235,7 +235,7 @@ def worker(s):
             write(tmp,**a,**coll.c.stats(a['seq']),seed=s,method=d,split=sp,eval_seed=ES,protocol=digest(PLAN))
             verify(tmp,sp,d,s)
             tmp.replace(path)
-            log(f's{s} {sp} {d} 수집 검산')
+            log(f's{s} {sp} {d} collection verified')
         verify(path,sp,d,s)
 
 def collect():
@@ -279,16 +279,16 @@ def collect():
 
 def publish_result(stats,curves,paths):
     passed=eligible(stats['Dev'])
-    dec=classify(stats['ID_ASTEROIDFull']) if passed else '개발 자료에서 분리 학습 확대 중단'
-    setting=('E282 ID ASTEROIDFull 42·43·44의 256지도에서 768개 이력. K20 H75, 회차 간 공개 이력 유지, 물리와 예산 복원, 진단 입력 1–19회. '
-             'Joint는 E285 동시 학습 61·62·63의 MSE 평균이다. Search와 Mask는 조건별 277회 결정론 회귀이며 s00은 식별자다. '
-             '개발용 E284 ID ASTEROIDFull 평가 2026125284, 256개 지도다. ')
-    if passed:setting+='새 평가 2026125286, ID·OOD 각 256지도, 동결 ASTEROIDFull·DPTFull 각 42·43·44.'
-    else:setting+='개발 조건 미달로 신규 지도 수집과 주행 평가를 시작하지 않았다.'
-    lines=['# E286 · DarkPoint 단일 질의 Attention 분리 학습','',f'**{dec}**','',setting,'',rules,'',
-           '주지표는 목표 좌표 MSE다. G=Mask−Search, B=Origin/2−Search, J=Joint−Search, T=Shift−Search, M=Search−Joint다. '
-           'G·B·J·T는 클수록, 미발견 손해 M은 작을수록 유리하다. 구간은 고정 모델에서 지도 재표집 95%다. '
-           '입력 축 선택, 탐색 비용과 회귀 정규화를 포함한 비교다. 직접 정책은 이력 수집자다.']
+    dec=classify(stats['ID_ASTEROIDFull']) if passed else 'separated training expansion stopped on development data'
+    setting=('768 histories from the 256 maps of E282 ID ASTEROIDFull 42·43·44. K20 H75, public history kept across episodes, physics and budget restored, diagnostic input episodes 1–19. '
+             'Joint is the MSE mean of the E285 joint training 61·62·63. Search and Mask are deterministic regressions with 277 updates per condition, and s00 is an identifier. '
+             'Development E284 ID ASTEROIDFull evaluation 2026125284, 256 maps. ')
+    if passed:setting+='New evaluation 2026125286, 256 maps each for ID and OOD, frozen ASTEROIDFull·DPTFull 42·43·44 each.'
+    else:setting+='New map collection and rollout evaluation were not started because the development condition was not met.'
+    lines=['# E286 · DarkPoint single-query Attention separated training','',f'**{dec}**','',setting,'',rules,'',
+           'The primary metric is goal-coordinate MSE. G=Mask−Search, B=Origin/2−Search, J=Joint−Search, T=Shift−Search, M=Search−Joint. '
+           'Larger is better for G·B·J·T, and smaller is better for the undiscovered loss M. Intervals are 95% map resampling on fixed models. '
+           'The comparison includes input-axis selection, search cost and regression regularization. The direct policies are the history collectors.']
     entries=[]
     def add(kind,m,t,rows):
         cfg,_=package('E286','Key search','Joint',m,t,rows,K=20,H=75,retained_history=True,eval_seed=ES if passed else coll.ES)
@@ -299,24 +299,24 @@ def publish_result(stats,curves,paths):
     for m in FIT:
         with np.load(fitfile(m)) as z:
             i=int(z['pick'])
-            lines+=['',f"[휴리스틱] 훈련 탐색 {m} 후보 {i}, 교차검증 MSE {z['cv'][i]:.6f}. 후보 0은 균일, 1부터 입력 순서별 양·음 점수다."]
+            lines+=['',f"[heuristic] Training search {m} candidate {i}, cross-validation MSE {z['cv'][i]:.6f}. Candidate 0 is uniform, and from 1 on they are positive and negative scores in input order."]
             add('train',m+'Fit',0,[{'candidate':k,'train/cv_mse':float(v)} for k,v in enumerate(z['cv'])])
-    header=['','|이력·조건|지도 수 42·43·44|Search|Mask [휴리스틱]|Joint|Shift [혼합 · 휴리스틱 포함]|Origin [휴리스틱]|First [휴리스틱]|',
+    header=['','|History·condition|Maps 42·43·44|Search|Mask [heuristic]|Joint|Shift [mixed · includes heuristic]|Origin [heuristic]|First [heuristic]|',
             '|---|---|---|---|---|---|---|---|']
     lines+=header
-    cells=['# E286 · 시드별 좌표 오차','',setting,'',rules]+header
-    contrasts=['','|이력·조건|G|B|J|T|M|','|---|---|---|---|---|---|']
+    cells=['# E286 · Per-seed coordinate error','',setting,'',rules]+header
+    contrasts=['','|History·condition|G|B|J|T|M|','|---|---|---|---|---|---|']
     fmt=lambda v:'|'.join(f'{x:.6f}' for x in v)+('|—' if len(v)==5 else '')
     for key,block in stats.items():
         for label,a in block.items():
             if 'mse' not in a:
-                lines.append(f"|{key} {label}|{a['n']}|[미확인]|—|—|—|—|—|")
+                lines.append(f"|{key} {label}|{a['n']}|[unverified]|—|—|—|—|—|")
                 continue
             lines.append(f"|{key} {label}|{a['n']}|{fmt(a['mse'])}|")
             for s,v,n in zip(SEEDS,a['cells'],a['n']):cells.append(f'|{key} {label} s{s}|{n}|{fmt(v)}|')
             items=[]
             for j,v in enumerate(a['diff']):
-                ci='[%.6f, %.6f]'%tuple(a['ci'][j]) if a['ci'] else '[미확인]'
+                ci='[%.6f, %.6f]'%tuple(a['ci'][j]) if a['ci'] else '[unverified]'
                 items.append(f'{v:+.6f} {ci}')
             contrasts.append('|'+key+' '+label+'|'+'|'.join(items)+'|')
     for sidx,s in enumerate(SEEDS):
@@ -327,22 +327,22 @@ def publish_result(stats,curves,paths):
                     if 'mse' in a and j<len(a['mse']):
                         row[key.replace('_','/')+'/'+label+'/goal_mse']=a['cells'][sidx][j]
             add('diagnostic',name,s,[row])
-    lines+=contrasts+['','[시드별 진단](E286/cells.md) · train/cv_mse, diagnostic goal_mse. Fable 독립 검토 [미확인].']
+    lines+=contrasts+['','[Per-seed diagnostics](E286/cells.md) · train/cv_mse, diagnostic goal_mse. Fable independent review [unverified].']
     (D/'cells.md').write_text('\n'.join(cells+contrasts)+'\n')
     if passed:
-        lines+=['','새 지도 보조 조건에 같은 기준을 적용한 결과는 '+str({k:classify(v) for k,v in stats.items() if k!='Dev'})+'이다.',
-                '아래 주행은 동결 수집 정책의 성적이다. 새 목표 추정기를 제어에 쓰지 않았다. [전 회차와 대응 차이](E286/episodes.md)']
-        hdr=['','|분할|시드|방법|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|회차 위반율 누적|','|---|---|---|---|---|---|---|---|---|---|---|']
-        table=['# E286 · 동결 수집자 성적','',setting,'','각 회차 예산을 초과한 회차 비율이며 차이는 %p다.']+hdr
+        lines+=['','Applying the same criterion to the new-map auxiliary conditions gives '+str({k:classify(v) for k,v in stats.items() if k!='Dev'})+'.',
+                'The rollouts below are the scores of the frozen collection policies. The new goal estimator was not used for control. [All episodes and paired differences](E286/episodes.md)']
+        hdr=['','|Split|Seed|Method|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+        table=['# E286 · Frozen collector scores','',setting,'','The fraction of episodes exceeding the per-episode budget; differences are in %p.']+hdr
         lines+=hdr
-        for sp,s in itertools.product(SPLITS,(*SEEDS,'평균')):
-            v={d:np.mean([curves[sp,d,t] for t in SEEDS if s in (t,'평균')],axis=0) for d in DON}
+        for sp,s in itertools.product(SPLITS,(*SEEDS,'mean')):
+            v={d:np.mean([curves[sp,d,t] for t in SEEDS if s in (t,'mean')],axis=0) for d in DON}
             v['ASTEROIDFull − DPTFull']=v[DON[0]]-v[DON[1]]
             for d,curve in v.items():
                 for k,row in enumerate(curve,1):
                     line=f'|{sp}|{s}|{d}|{k}|{coll.c.numbers(row)}|'
                     table.append(line)
-                    if s=='평균' and k==20:lines.append(line)
+                    if s=='mean' and k==20:lines.append(line)
         (D/'episodes.md').write_text('\n'.join(table)+'\n')
         names=['return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation']
         for d,s in itertools.product(DON,SEEDS):
@@ -363,7 +363,7 @@ def run():
     dev=analyze([diagnostic('Dev',DON[0],s,weights) for s in SEEDS])
     if (D/'screen.json').exists():assert read(D/'screen.json')==dev
     else:write(D/'screen.json',**dev)
-    log('기존 지도 배정 조건 '+str(eligible(dev)))
+    log('Existing map assignment condition '+str(eligible(dev)))
     stats={'Dev':dev}
     curves={}
     paths=basepaths
@@ -385,7 +385,7 @@ def run():
     guard(True)
     from finalize import finalize
     finalize('E286','E286')
-    log('발행 완료')
+    log('publication complete')
 
 if __name__=='__main__':
     guard()

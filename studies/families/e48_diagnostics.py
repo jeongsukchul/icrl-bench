@@ -42,19 +42,19 @@ def probes():
                                    point_mse=target[:,ix].mean(),floor=(scale<=.05001).mean(),cap=(scale>=1.99999).mean()))
     csvout(O/'spread.csv',rows)
     csvout(O/'scale.csv',scales)
-    lines=['# E48 · 추정 오차와 산포','',
-           '회차 시작에 각 방법과 기준 FM 모두 후보가 하나인 경우에 한정했다. 모델·지도·방향별로 해당 회차 표본의 중심과 Teacher 사이 좌표 평균 제곱오차, 중심 주위 산포를 구해 회차 수로 가중했다. 시작하는 자세가 변하므로 행동 오차는 매번 같은 회차의 Teacher와 비교했다. 조건마다 다른 경로를 거치므로 전체 과제에 대한 인과 효과와 구분한다. 0 산포도 정답 복원을 보장하지 않는다.','',
-           '[시드별 오차](spread.csv) · [시드별 척도](scale.csv) · [회차별 결과](episodes.md)']
+    lines=['# E48 · Estimation error and spread','',
+           'Restricted to cases where, at the episode start, both the method and the baseline FM have a single candidate. Per model, map and direction, the per-coordinate mean squared error between the center of that episode sample and the Teacher, and the spread around the center, were computed and weighted by episode count. Because the starting pose changes, action error was compared each time with the Teacher of the same episode. Each condition goes through a different path, so this is distinct from a causal effect on the whole task. Zero spread does not guarantee recovery of the answer either.','',
+           '[Per-seed error](spread.csv) · [Per-seed scale](scale.csv) · [Per-episode results](episodes.md)']
     for sp in SPLITS:
-        lines+=['',f'## {sp}','','|방법|확정된 공통 회차|코드 MSE|중심 오차|산포|첫 행동 L2|클립 경계 비중|','|---|---:|---:|---:|---:|---:|---:|']
+        lines+=['',f'## {sp}','','|Method|Confirmed common episodes|Code MSE|Center error|Spread|First action L2|Clip-boundary share|','|---|---:|---:|---:|---:|---:|---:|']
         for m in MODES:
             r=[v for v in rows if v['split']==sp and v['method']==m]
             w=[v['episodes'] for v in r]
             vals=[np.average([v[key] for v in r],weights=w) for key in ['MSE','center','scatter','act_L2','clip_frac']]
             lines.append(f'|{m}|{sum(w)}|'+''.join(f'{v:.5f}|' for v in vals))
-        lines+=['','### 예측 척도 검산','',
-                '고정된 평가 지도의 가능한 모든 마스크를 후보 수별로 동일 가중했다. Point 동결 출력에 대한 오차는 학습용 표준화 좌표에서 허용 목표를 균등하게 놓고 구했다. s² 평균이 실제 Point MSE보다 작으면 이 분포에서는 과소 추정한다.','',
-                '|후보|평균 s|평균 s²|Point MSE|하한 비중|상한 비중|','|---|---:|---:|---:|---:|---:|']
+        lines+=['','### Predicted scale check','',
+                'All possible masks of the fixed evaluation maps were weighted equally per candidate count. The error against the frozen Point output was computed in the standardized training coordinates with the admissible goals placed uniformly. If the mean s² is smaller than the actual Point MSE, it underestimates on this distribution.','',
+                '|Candidates|Mean s|Mean s²|Point MSE|Lower-bound share|Upper-bound share|','|---|---:|---:|---:|---:|---:|']
         for n in range(1,5):
             r=[v for v in scales if v['split']==sp and v['count']==n]
             lines.append(f'|{n}|'+''.join(f'{np.mean([v[key] for v in r]):.5f}|' for key in ['scale','pred_mse','point_mse','floor','cap']))

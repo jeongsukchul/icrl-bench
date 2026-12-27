@@ -114,4 +114,4 @@ for sp in SPLITS:
             write(f,**r,prob=prob,active=r['choice']>=0,success=(prob*b['hit'][:,None]).sum(2),
                 returns=(prob*b['ret'][:,None]).sum(2),world=b['seed'],manifest=digest(D/'manifest.json'),
                 bank=digest(D/(sp+'.npz')),seed=SEED,model=digest(OLD/f'{fam}-{SEED}.pt'),method=m,split=sp)
-log(f's{SEED} 동결 평가 완료')
+log(f's{SEED} frozen evaluation complete')

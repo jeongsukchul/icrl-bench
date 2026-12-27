@@ -241,22 +241,22 @@ def stats_for(a,ix):
     return dict(mean=float(means.mean()),lo=float(lo),hi=float(hi),seeds=cumulative.mean(1).tolist())
 def verdict(stats,rates):
     g=stats['OOD']['FM-FMZSwap']
-    if min(rates.values())<.8:return '공개 반응 개입 부족으로 보류'
-    if g['hi']<4.5:return '이 설정의 큰 잠재 경로 효과 확대 중단'
+    if min(rates.values())<.8:return 'on hold because of insufficient public-reaction intervention'
+    if g['hi']<4.5:return 'stop scaling up the large latent-path effect in this setting'
     if g['mean']>=4.5 and min(g['lo'],*g['seeds'],stats['ID']['FM-FMZSwap']['mean'],stats['OOD']['FM-FMSwap']['lo'])>0:
-        return '잠재 경로의 반응 활용 후보'
-    return '잠재 경로의 반응 활용 보류'
+        return 'reaction use by the latent path: candidate'
+    return 'reaction use by the latent path: on hold'
 def publish():
     from shape_publish import package,report
     files=[dst(*args) for args in itertools.product(SS,ARMS,SPLITS)]
     assert set(files)==set((ROOT/'raw').glob('E294-*.npz'))
     ix=np.random.default_rng(BS).integers(128,size=(10000,128))
     stats={};rates={};data={}
-    desc=PLAN.read_text().split('## 개입과 정보')[1].split('## 판정과 서비스')[0]
-    header='|분할|방법|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|'
-    ep=['# E294 · 전 회차',desc,header,'|---'*11+'|']
-    gap=['# E294 · 짝 단위 누적 차이',desc,'|분할|대조|Δ Return|95% 구간|시드별|Δ Cost|Δ 위반율|','|---'*7+'|']
-    rows=['|분할|방법|누적 Return|평균 Cost|회차 위반율|52·53·54|','|---'*6+'|']
+    desc=PLAN.read_text().split('## Intervention and information')[1].split('## Verdict and service')[0]
+    header='|Split|Method|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|'
+    ep=['# E294 · All episodes',desc,header,'|---'*11+'|']
+    gap=['# E294 · Pairwise cumulative differences',desc,'|Split|Contrast|Δ Return|95% interval|Per seed|Δ Cost|Δ violation rate|','|---'*7+'|']
+    rows=['|Split|Method|Cumulative Return|Mean Cost|Episode violation rate|52·53·54|','|---'*6+'|']
     pairs=list(dict.fromkeys([('FM','FMZSwap'),('FM','FMReadSwap')]+[(m,m+'Swap') for m in BASE]+
                 [(m,b) for m in ARMS for b in ('DPT','ASTEROID','Replay','FM') if m!=b]))
     for sp in SPLITS:
@@ -271,12 +271,12 @@ def publish():
                 replay(v,w,s,m,sp)
                 vals.append(v['reward'])
             a=data[sp,m]=np.stack(vals)
-            for s,y in zip((*SS,'평균'),[*a,a.mean(0)]):
+            for s,y in zip((*SS,'mean'),[*a,a.mean(0)]):
                 steps=y.mean(0)
                 for t,r in enumerate(steps):
                     ep.append(f'|{sp}|{m}|{s}|{t+1}|{r:.5f}|—|—|{steps[:t+1].sum():.5f}|—|—|—|')
             v=stats[sp][m]=stats_for(a,ix)
-            rows.append(f"|{sp}|{m} [혼합 · 휴리스틱 포함]|{v['mean']:.5f}|—|—|"+' / '.join(f'{x:.4f}' for x in v['seeds'])+'|')
+            rows.append(f"|{sp}|{m} [mixed · includes heuristic]|{v['mean']:.5f}|—|—|"+' / '.join(f'{x:.4f}' for x in v['seeds'])+'|')
         for m,b in pairs:
             v=stats[sp][m+'-'+b]=stats_for(data[sp,m]-data[sp,b],ix)
             gap.append(f"|{sp}|{m}−{b}|{v['mean']:+.5f}|[{v['lo']:+.5f}, {v['hi']:+.5f}]|"+' / '.join(f'{x:+.4f}' for x in v['seeds'])+'|—|—|')
@@ -285,9 +285,9 @@ def publish():
     (D/'episodes.md').write_text('\n'.join(ep)+'\n')
     (D/'contrasts.md').write_text('\n'.join(gap)+'\n')
     g=stats['OOD']['FM-FMZSwap']
-    lines=['# E294 · Alchemy의 같은 재고에서 첫 반응과 두 이력 경로','',dec,'',
-        f"주대조 OOD FM−FMZSwap {g['mean']:+.5f} [{g['lo']:+.5f}, {g['hi']:+.5f}], 기준 +4.5. 두 세계와 고정 세 시드를 먼저 평균한 후 128쌍을 1만 회 재표집했다. 1회차 반응 구분 비율 ID {rates['ID']:.2%}, OOD {rates['OOD']:.2%}.",
-        desc,'비용과 위반율 미정의. [전 회차](E294/episodes.md) · [대응 차이](E294/contrasts.md) · [검산](E294/check.json) · 분할별 episode와 cumulative_return.','',*rows]
+    lines=['# E294 · First reaction and two history paths on the same Alchemy inventory','',dec,'',
+        f"Primary contrast OOD FM−FMZSwap {g['mean']:+.5f} [{g['lo']:+.5f}, {g['hi']:+.5f}], threshold +4.5. The two worlds and three fixed seeds were averaged first, then 128 pairs were resampled 10,000 times. Episode-1 reaction discrimination rate ID {rates['ID']:.2%}, OOD {rates['OOD']:.2%}.",
+        desc,'Cost and violation rate undefined. [All episodes](E294/episodes.md) · [Paired differences](E294/contrasts.md) · [Verification](E294/check.json) · per-split episode and cumulative_return.','',*rows]
     jobs=[]
     for m in ARMS:
         for i,s in enumerate(SS):

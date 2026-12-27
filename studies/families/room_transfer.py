@@ -97,7 +97,7 @@ def worker(k):
             assert digest(tmp)==sha and not f.exists()
             tmp.replace(f)
     log(f'E340 {TASK[d]} s{s} 4 arms complete')
-RULES=PLAN.read_text().split('## 조건')[1].split('## 사전 기준')[0].strip()
+RULES=PLAN.read_text().split('## Conditions')[1].split('## Pre-registered criteria')[0].strip()
 eq=np.testing.assert_array_equal
 def checked(d,s,m,data):
     with np.load(dst(d,s,m)) as a:
@@ -136,17 +136,17 @@ def judge(q):
     ok=q['S']['ci'][0]>0
     yes=ok and q['X']['ci'][0]>0 and q['M']['ci'][0]>=0 and min(q['receivers'])>0
     no=ok and (q['X']['ci'][1]<=0 or q['M']['ci'][1]<0)
-    return ('지지' if yes else '기각' if no else '보류')+' · Hard OOD ASTEROID의 발견 이후 이득이 다른 시드로 절반 이상 이전'
+    return ('supported' if yes else 'rejected' if no else 'on hold')+' · on Hard OOD, at least half of the post-discovery gain of ASTEROID transfers to other seeds'
 def label(m):
-    return m+(' [혼합 · 휴리스틱 포함]' if m.endswith('Restore') else '')
+    return m+(' [mixed · includes heuristic]' if m.endswith('Restore') else '')
 def fmt(q):
     return f"{q['mean']:+.3f} [{q['ci'][0]:+.3f}, {q['ci'][1]:+.3f}]"
 def finish():
     jobs=[];stats={};audits={};totals={}
-    pre=[RULES,'','결합은 재생 포함, 후속은 발견 다음 회차부터의 기여다. 각 회차는 모든 목표와 수집자에 대해 평균했다.','']
-    curves=['# E340 · Hard 이력 이전',*pre,'|평가 시드|수신 시드|분할|방법|대조|회차|Return|누적 Return|후속 Return|후속 누적 Return|평균 Cost|누적 Cost|회차 위반율|누적 회차 위반율|','|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|']
-    table=['|분할|방법|결합 누적 Return|후속 누적 Return|후속 DPTFromFull 대비|후속 ASTEROIDFromFull 대비|평균 Cost|회차 위반율|','|---|---|---:|---:|---:|---:|---|---|']
-    paired=['|분할|FromFull 대비 후속 ΔReturn|동일 S [95%]|교차 X [95%]|X−S/2 [95%]|수신 42·43·44 교차|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    pre=[RULES,'','Combined includes the replay, and follow-up is the contribution from the episode after discovery. Each episode was averaged over all goals and collectors.','']
+    curves=['# E340 · Hard history transfer',*pre,'|Evaluation seed|Receiving seed|Split|Method|Contrast|Episode|Return|Cumulative Return|Follow-up Return|Follow-up cumulative Return|Mean Cost|Cumulative Cost|Episode violation rate|Cumulative episode violation rate|','|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|---|---|']
+    table=['|Split|Method|Combined cumulative Return|Follow-up cumulative Return|Follow-up versus DPTFromFull|Follow-up versus ASTEROIDFromFull|Mean Cost|Episode violation rate|','|---|---|---:|---:|---:|---:|---|---|']
+    paired=['|Split|Follow-up ΔReturn versus FromFull|Same S [95%]|Crossed X [95%]|X−S/2 [95%]|Receiving 42·43·44 crossed|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     reward=np.zeros((4,2,3,3,2,80,40),dtype=int)
     suffix=np.zeros_like(reward)
     for d,s in keys:
@@ -171,8 +171,8 @@ def finish():
                         return v.mean((0,1))
                     v,w=series(reward),series(suffix)
                     for t,(a,c,b,u) in enumerate(zip(v,v.cumsum(),w,w.cumsum())):
-                        baseline='원값' if ref is None else ARMS[ref]+' 대비'
-                        curves.append(f'|{ES[d]}|{s}|{sp}|{label(m)}|{baseline}|{t+1}|{a:.5f}|{c:.5f}|{b:.5f}|{u:.5f}|해당 없음|해당 없음|해당 없음|해당 없음|')
+                        baseline='raw value' if ref is None else ARMS[ref]+' as baseline'
+                        curves.append(f'|{ES[d]}|{s}|{sp}|{label(m)}|{baseline}|{t+1}|{a:.5f}|{c:.5f}|{b:.5f}|{u:.5f}|not applicable|not applicable|not applicable|not applicable|')
                         if ref is None:
                             rows[t].update({sp+'/reward':float(a),sp+'/cumulative_return':float(c),sp+'/suffix_reward':float(b),sp+'/suffix_cumulative_return':float(u)})
                         else:rows[t][sp+'/suffix_delta_vs_'+ARMS[ref]]=float(u)
@@ -189,13 +189,13 @@ def finish():
         for j,m in enumerate(ARMS):
             full=float(reward[j,:,:,:,h].sum(-1).mean())
             totals[sp][m]=dict(combined=full,suffix=float(v[j].mean()),dpt=float((v[j]-v[0]).mean()),asteroid=float((v[j]-v[1]).mean()))
-            table.append(f'|{sp}|{label(m)}|{full:.5f}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|해당 없음|해당 없음|')
+            table.append(f'|{sp}|{label(m)}|{full:.5f}|{v[j].mean():.5f}|{(v[j]-v[0]).mean():+.5f}|{(v[j]-v[1]).mean():+.5f}|not applicable|not applicable|')
             if j<2:continue
             q=st[m]=analyze(v[j]-v[j-2],ix)
             vals=' / '.join(f'{x:+.3f}' for x in q['receivers'])
-            paired.append(f"|{sp}|{label(m)}|{fmt(q['S'])}|{fmt(q['X'])}|{fmt(q['M'])}|{vals}|해당 없음|해당 없음|")
+            paired.append(f"|{sp}|{label(m)}|{fmt(q['S'])}|{fmt(q['X'])}|{fmt(q['M'])}|{vals}|not applicable|not applicable|")
     dec=judge(stats['OOD']['ASTEROIDFromRestore'])
-    lines=['# E340 · DarkRoom Hard 발견 이력 이전','',dec,'',*pre,'목표 단위 대응 재표집 1만 회. 동일 이력 쌍의 행동 불일치 0건. 행렬은 수신 행과 수집 열 순서다.','',*paired,'',*table,'','[전 회차 및 대응 차이](E340/episodes.md) · [통계](E340/statistics.json) · Fable 한도 [미확인]']
+    lines=['# E340 · DarkRoom Hard discovery-history transfer','',dec,'',*pre,'10,000 paired resamples in units of goals. 0 action mismatches among same-history pairs. Matrices are ordered as receiving rows and collection columns.','',*paired,'',*table,'','[All episodes and paired differences](E340/episodes.md) · [statistics](E340/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==len(paths())==24
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -219,7 +219,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E340','E340')
-    log('E340 검산과 발행 완료')
+    log('E340 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

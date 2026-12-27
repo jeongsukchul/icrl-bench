@@ -28,9 +28,9 @@ def audit():
         mean[m] = np.mean(per_seed,0)
     rng=np.random.default_rng(2026122441)
     idx=rng.integers(64,size=(10000,64))
-    lines=['# E41 · 반복 OOD 쌍 차이 검산','',
-           '사후 탐색용 95% 구간이다. 시드별로 같은 좌우 쌍을 대응시키고 세 시드의 차이를 쌍별로 평균한 후 64쌍을 1만 번 복원 추출했다. 고정 학습 시드에서 평가 쌍에 따른 불확실성만 반영한다. 주 판정에는 쓰지 않는다. 단위는 %p다.',
-           '', '|방법|기준|차이|구간|','|---|---|---:|---:|']
+    lines=['# E41 · Check of repeated OOD pair differences','',
+           'A post-hoc exploratory 95% interval. The same left-right pairs were matched per seed, the three seeds\' differences were averaged per pair, and the 64 pairs were then resampled with replacement 10,000 times. It reflects only uncertainty over evaluation pairs at fixed training seeds. It is not used for the main verdict. The unit is %p.',
+           '', '|Method|Baseline|Difference|Interval|','|---|---|---:|---:|']
     for m,ref in [('ZFMMean','History'),('ZFMMean','ZGMM4Mean'),('ZFMMean','RawCategoricalMean'),
                   ('ZFMMean','ZFM'),('ZFMMean','ZGaussianMean'),('ZFMMean','ZPoint'),
                   ('RawFMMean','RawPoint'),('RawFMMean','RawGaussianMean'),

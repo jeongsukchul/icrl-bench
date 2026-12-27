@@ -15,8 +15,8 @@ ORDER=[226,224,225,223,212,218,215,216,217,219,221,220,214,213,222]
 
 def sweep():
     pids={p.stem.rsplit('-',1)[0]:p for p in sorted(logs.glob('E2??-*-*.pid'))}
-    status=['# E211 후속 · 성공 이력 교차 평가',time.strftime('%F %T %Z'),
-            '', '|과제|검산 전 파일|실행|실패·대기 사유|다음 작업|','|---|---|---|---|---|']
+    status=['# E211 follow-up · cross evaluation of success history',time.strftime('%F %T %Z'),
+            '', '|Task|Files before verification|Running|Failure or wait reason|Next job|','|---|---|---|---|---|']
     todo=[]
     short={232,227,228,229,230,226,224,225,223,212,218,222,215,216,217}
     count=running=fast=0
@@ -26,11 +26,11 @@ def sweep():
         count+=total
         try:
             ready=prepare(i)
-            if not ready:issues.append('E194 원본 대기')
+            if not ready:issues.append('waiting for E194 source')
         except Exception as ex:
             traceback.print_exc()
             ready=False
-            issues.append(str(ex) or '검산 확인')
+            issues.append(str(ex) or 'check verification')
         for s in seeds(i):
             captured=all(cell(i,s,d,d,sp).is_file() for d in METHODS for sp in SPLITS)
             for u,m in enumerate(METHODS+METHODS,1):
@@ -53,7 +53,7 @@ def sweep():
                 order=(0,total,rank) if i in NEW else (1,total,rank)
                 todo.append((len(active)+ix,priority[0],order,tag,i,phase,m))
         status.append(f'|E{i} {label(i)}|{total}/216|{", ".join(active)}|{", ".join(issues)}|{len(pending)}|')
-    status+=['',f'총 {count}/{216*len(ORDER)} · 실행 {running}개']
+    status+=['',f'Total {count}/{216*len(ORDER)} · running {running}']
     (ROOT/'reports/CROSS_STATUS.md').write_text('\n'.join(status)+'\n')
     from matched_jobs import jobs
     additions,used,left=jobs(pids)

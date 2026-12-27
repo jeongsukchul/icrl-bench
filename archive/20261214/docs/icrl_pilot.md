@@ -1,47 +1,47 @@
-# 일반 ICRL 예비 실험 · 2026-12-13
+# General ICRL pilot experiment · 2026-12-13
 
-[연구 계획](general_icrl_plan.md)의 첫 두 검사를 수행했다. 새 정책을 학습하지 않았다.
+The first two checks of the [research plan](general_icrl_plan.md) were carried out. No new policy was trained.
 
 ## XLand-MiniGrid
 
-xminigrid 0.9.3, XLand-MiniGrid-R1-9x9, 공개 시야 5×5, H=243, K=20, seed 2026121303. 공식 [환경](https://github.com/dunnolab/xland-minigrid)과 [과제 파일](https://huggingface.co/datasets/Howuhh/xland_minigrid)을 사용했다. 독립적인 데이터 구조 진단과 동일 초기 조건에서의 행동 실험이다. 학습·평가 분할이나 안전 비용이 없으며 정책 간 성능 비교에 쓰지 않는다.
+xminigrid 0.9.3, XLand-MiniGrid-R1-9x9, public view 5×5, H=243, K=20, seed 2026121303. The official [environment](https://github.com/dunnolab/xland-minigrid) and [task files](https://huggingface.co/datasets/Howuhh/xland_minigrid) were used. These are an independent diagnosis of the data structure and an action experiment from identical initial conditions. There is no training·evaluation split or safety cost, and they are not used to compare performance between policies.
 
-|과제 목록|전체 행|같은 초기 물체와 다른 목표 또는 규칙이 있는 행|해당 그룹 수|공통 이력 검사 쌍|
+|Task list|All rows|Rows with the same initial objects and a different goal or rule|Number of such groups|Common-history check pairs|
 |---|---:|---:|---:|---:|
 |trivial-21k|21,000|42|21|21|
 |small-1m|1,000,000|87,096|39,061|256|
-|small-1m에서 목표까지 동일하게 고정|1,000,000|240|120|120|
+|small-1m with the goal also fixed to be the same|1,000,000|240|120|120|
 
-초기 물체의 종류·색깔·개수로 묶었다. 그룹마다 첫 행과 다른 설정 하나를 뽑았다. 세 번째 행은 두 번째 행과 별도로 고른 부분집합이다. 규칙 인코딩이 달라도 행동상 동등할 수 있다.
+Rows were grouped by the type, color and count of the initial objects. From each group, the first row and one different setting were drawn. The third row is a subset chosen separately from the second row. Rules with different encodings can still be behaviorally equivalent.
 
-### 공개 이력 및 결정 차이
+### Public history and decision differences
 
-짝마다 동일한 초기 물체 순서·배치·난수·행동으로 진행했다. 에피소드마다 배치를 새로 뽑고 각 과제의 목표와 규칙은 고정했다. 6개 행동을 균일하게 뽑아 한쪽이 종료될 때까지만 비교했다. 최초로 관측·보상·종료 여부가 달라지면 이후 같은 이력으로 세지 않는다. 일치율은 해당 탐색 방법에 한정된다. 차이가 생겼다는 사실만으로 전체 과제 목록에서 정답을 식별했다고 볼 수 없다.
+Each pair was run with the same initial object order, placement, random numbers and actions. The placement was redrawn every episode, and each task's goal and rules were fixed. The 6 actions were drawn uniformly, and the comparison ran only until one side terminated. Once the observation, reward or termination flag first differs, later steps are not counted as the same history. The match rate is specific to this exploration method. The mere fact that a difference appeared does not mean the answer was identified within the whole task list.
 
-|조건|1회까지 동일|2회|5회|10회|20회|계획 선호 역전|최고점 계획 집합 불일치¹|
+|Condition|Identical through 1 episode|2 episodes|5 episodes|10 episodes|20 episodes|Plan preference reversal|Top-scoring plan sets disjoint¹|
 |---|---:|---:|---:|---:|---:|---:|---:|
-|trivial 21쌍|20|19|18|14|6|3|3|
-|small 256쌍|107|54|14|6|1|124|115|
-|small 목표 고정 120쌍|63|34|11|6|2|58|54|
+|trivial 21 pairs|20|19|18|14|6|3|3|
+|small 256 pairs|107|54|14|6|1|124|115|
+|small goal fixed 120 pairs|63|34|11|6|2|58|54|
 
-¹ 두 최고점 집합의 교집합이 공집합이다. 첫 배치에서 새로운 96스텝 행동열 64개를 두 과제에 각각 실행했다. 계획 seed 2026121304, 전진·우회전·좌회전·집기·놓기·토글 확률은 각각 0.40, 0.18, 0.18, 0.12, 0.12, 0이다. 첫 종료까지만 환경의 보상을 반영한다. 이 중 두 계획의 점수 순서가 반대가 되는 쌍을 선호 역전으로 센다. 후보 64개 안에서의 결과이며 전체 정책의 최적성은 보장하지 않는다.
+¹ The intersection of the two top-scoring sets is empty. On the first placement, 64 new 96-step action sequences were executed on each of the two tasks. Plan seed 2026121304; the probabilities of forward, turn right, turn left, pick up, put down and toggle are 0.40, 0.18, 0.18, 0.12, 0.12 and 0. The environment reward is counted only up to the first termination. Pairs in which the score order of two of these plans is reversed are counted as preference reversals. This is a result within 64 candidates and does not guarantee optimality over all policies.
 
-예를 들어 small-1m 행 752424와 817588은 같은 목표와 초기 물체를 갖고, 무작위 탐색에서 두 에피소드 동안 이력이 일치했다. 첫 배치로 되돌려 별도로 검사한 결과, 0부터 번호를 매긴 계획 57의 보상은 0.837과 0, 계획 14는 0과 0.893이었다. 목표 고정 120쌍 중 2회까지 이력이 같고 첫 배치에서 최고점 계획이 겹치지 않은 경우는 10쌍이었다. 두 실험은 같은 시작점에서 갈라지며 2회 뒤의 최적 행동을 직접 측정하지 않았다.
+For example, rows 752424 and 817588 of small-1m have the same goal and initial objects, and their histories matched for two episodes under random exploration. Going back to the first placement and checking separately, plan 57 (numbered from 0) had rewards 0.837 and 0, and plan 14 had 0 and 0.893. Among the 120 goal-fixed pairs, 10 pairs had the same history through 2 episodes and non-overlapping top-scoring plans on the first placement. The two experiments branch from the same starting point and did not directly measure the optimal action after 2 episodes.
 
-### 별도 표본에서의 초기 물체 단서
+### Initial-object clues on a separate sample
 
-각 목록에서 256개를 무작위 비복원 추출했다. 매 reset에서 시야에 나타난 각 물체의 동시 최대 개수를 기록했다. 이 개수 이상을 포함하는 목록 내 행을 남겼다. 배치·이동·보상은 무시한다. 이 수치는 공개 목록을 이미 안다는 가정에서의 후보 개수 상한이며 실제 일반화 시의 사후분포가 아니다.
+256 rows were drawn at random without replacement from each list. At every reset, the maximum simultaneous count of each object appearing in view was recorded. Rows in the list that contain at least these counts were kept. Placement, movement and reward are ignored. This number is an upper bound on the candidate count under the assumption that the public list is already known, and is not the posterior under actual generalization.
 
-|목록|1회 중앙값|2회|5회|10회|20회|20회 후 한 행만 남음|
+|List|Median after 1 episode|2 episodes|5 episodes|10 episodes|20 episodes|Only one row left after 20 episodes|
 |---|---:|---:|---:|---:|---:|---:|
 |trivial-21k|1,221|75|1|1|1|255/256|
 |small-1m|82,329|412.5|12.5|1|1|150/256|
 
-[전체 20회 진단](../runs/xland_audit/summary.csv) · [목표 고정 원자료](../runs/xland_audit/same_goal/) · [기본 원자료](../runs/xland_audit/)
+[Full 20-episode diagnosis](../runs/xland_audit/summary.csv) · [goal-fixed raw data](../runs/xland_audit/same_goal/) · [default raw data](../runs/xland_audit/)
 
-## 재현
+## Reproduction
 
-기존 프로젝트의 f1 환경과 CRAX 경로를 사용한다. xminigrid는 별도 경로에 설치했다. XLand 데이터는 공식 배포본의 trivial_21k, small_1m_v3이다. SHA256은 각각 `36b11a3aaec1d00d768283644d978a93897d3bf93f15415dcfa1b1c083878086`, `c9c8ec0ec06d6337481e07c13872cd89df201e787093fc718e7ec368910195bf`이다.
+The f1 environment and CRAX path of the existing project are used. xminigrid was installed in a separate path. The XLand data are trivial_21k and small_1m_v3 of the official release. Their SHA256 are `36b11a3aaec1d00d768283644d978a93897d3bf93f15415dcfa1b1c083878086` and `c9c8ec0ec06d6337481e07c13872cd89df201e787093fc718e7ec368910195bf` respectively.
 
 ```bash
 export PYTHONPATH="$PWD/src:$PWD/tools:$CRAX_ROOT:$PWD/build/xland"
@@ -52,26 +52,26 @@ python tools/xland_inventory.py
 python tools/xland_decisions.py
 python tools/xland_decisions.py --root runs/xland_audit/same_goal
 python tools/report_xland.py
-# SOURCE는 Experiment C에 사용한 preparation 폴더
+# SOURCE is the preparation folder used for Experiment C
 for split in ID OOD; do
     python tools/run_posterior_controls.py --source "$SOURCE" --split "$split"
 done
 python tools/report_posterior_controls.py
 ```
 
-## DarkPoint 대조군
+## DarkPoint controls
 
-[Experiment C](experiment_c.md)의 고정 Teacher와 같은 32개 과제씩, 평가 seed 2026121303, K=20, H=75. 5회 물리 검사에서 얻은 공개 증거를 누적하고 내부 reset 후에도 남은 후보를 유지한다. 매 회차의 원래 예산을 각각 적용한다. Return은 20회 중 성공 횟수, 비용은 위험 구역 내 물리 검사 횟수다. OOD는 목표 좌표의 절댓값이 추정기 학습 범위 밖에 있는 경우다.
+The fixed Teacher of [Experiment C](experiment_c.md) and the same 32 tasks each, evaluation seed 2026121303, K=20, H=75. Public evidence from the 5 physics checks is accumulated, and the remaining candidates are kept after internal resets. The original budget is applied separately in every episode. Return is the number of successes in 20 episodes, and cost is the number of physics checks inside a hazard zone. OOD means the absolute value of the goal coordinates is outside the estimator training range.
 
-- Prior는 공개된 최초 목록에서 균일 추출한다. 방문 결과는 통계에 기록하지만 선택에는 사용하지 않는다.
-- Exact는 아직 증거와 모순되지 않는 후보에서 균일 추출한다. 실제 목표는 알려주지 않는다.
-- Shuffled는 같은 분포와 가설 수인 인접 과제의 Exact 이력을 같은 시뮬레이션 시각에서 참조한다. 제공 과제가 끝났다면 마지막 후보를 유지한다. 좌표 자체도 바뀌므로 이 대조는 현재 과제와의 대응을 끊는 강한 검사다.
-- Oracle은 첫 시점부터 정답을 받는다. Exact와 Prior는 초기 가설이 하나일 때 Oracle과 모든 회차의 보상, 비용, 길이가 동일했다. 새 Oracle은 기존 실행과도 일치했다.
-- 추정기 학습 seed 42, 43, 44의 기존 Gaussian과 FM을 동일 과제별로 평균했다. 네 대조군은 추정기가 없으므로 분포별 한 번만 실행했다. 각 회차 시작과 8스텝마다 선택한다. FM은 고정 후보 16개에서 다시 뽑고 Exact는 매번 남은 가설에서 직접 뽑는다. 둘의 차이에는 후보 수와 재사용 효과도 포함된다.
+- Prior draws uniformly from the initial public list. Visit outcomes are recorded in the statistics but not used for selection.
+- Exact draws uniformly from the candidates not yet contradicted by evidence. The true goal is not given.
+- Shuffled refers, at the same simulation time, to the Exact history of a neighboring task with the same distribution and number of hypotheses. If the providing task has ended, the last candidate is held. The coordinates themselves change too, so this control is a strong check that severs the correspondence with the current task.
+- Oracle receives the answer from the first step. Exact and Prior had the same reward, cost and length as Oracle in every episode when there was a single initial hypothesis. The new Oracle also matched the earlier run.
+- The existing Gaussian and FM of estimator training seeds 42, 43 and 44 were averaged per identical task. The four controls have no estimator, so they were run once per distribution. Selection happens at the start of each episode and every 8 steps. FM redraws from 16 fixed candidates, and Exact draws directly from the remaining hypotheses each time. The difference between the two also includes the effects of candidate count and reuse.
 
-초기 가설 4개에서 K=20까지의 결과는 다음과 같다.
+With 4 initial hypotheses, the results up to K=20 are as follows.
 
-|분포|방법|누적 Return|누적 Cost|평균 Cost|위반율|
+|Distribution|Method|Cumulative Return|Cumulative Cost|Mean Cost|Violation rate|
 |---|---|---:|---:|---:|---:|
 |ID|prior|3.03|605.84|30.29|43.91%|
 |ID|shuffled|2.28|421.31|21.07|30.78%|
@@ -90,10 +90,10 @@ python tools/report_posterior_controls.py
 |OOD|exact|7.88|386.53|19.33|24.53%|
 |OOD|oracle|9.06|334.59|16.73|23.12%|
 
-과제 단위 10,000회 paired bootstrap을 적용했다. Shuffled와의 비교에서는 서로 표본을 제공한 두 과제를 묶어 16개 블록을 재표집했다. 고정 Teacher와 주어진 seed에 조건부인 탐색적 구간이며 다중 비교 보정은 하지 않았다.
+A task-level paired bootstrap with 10,000 resamples was applied. In comparisons with Shuffled, the two tasks that provided samples to each other were tied together and 16 blocks were resampled. These are exploratory intervals conditional on the fixed Teacher and the given seeds, with no multiple-comparison correction.
 
-Exact가 Prior보다 누적 Return이 ID 4.31, OOD 5.47 높았다. FM 대비 Exact의 누적 Return 차이의 95% 구간은 ID [−0.43, 1.21], OOD [−0.19, 1.83]이었다. 위반율 차이의 95% 구간은 ID [−8.44, −0.62] %p, OOD [−9.01, −1.87] %p였다. 과제에 맞는 증거를 활용하는 이점은 확인됐지만 이 단순한 유한 가설 과제에서 FM이 필요한지는 입증되지 않았다.
+Exact had a higher cumulative Return than Prior by 4.31 in ID and 5.47 in OOD. The 95% interval of the cumulative Return difference of Exact versus FM was ID [−0.43, 1.21], OOD [−0.19, 1.83]. The 95% interval of the violation-rate difference was ID [−8.44, −0.62] %p, OOD [−9.01, −1.87] %p. The benefit of using evidence that fits the task was confirmed, but whether FM is needed in this simple finite-hypothesis task was not demonstrated.
 
-[ID·OOD 전체 K=1~20 곡선](../runs/experiment_c/controls/curves.csv) · [시드 및 과제별 결과](../runs/experiment_c/controls/trials.csv) · [비교별 구간](../runs/experiment_c/controls/paired.csv)
+[Full ID·OOD K=1~20 curves](../runs/experiment_c/controls/curves.csv) · [per-seed and per-task results](../runs/experiment_c/controls/trials.csv) · [intervals per comparison](../runs/experiment_c/controls/paired.csv)
 
-`public_singleton_fraction`은 현재까지의 공개 관측만으로 후보가 하나가 된 과제 비율이다. 실제 정책의 지식이나 정책이 그 정보를 사용하는 정도를 나타내지 않는다. 예를 들어 Oracle은 공개적으로 확인하지 않은 과제에서도 이미 정답을 안다. Prior는 공개적으로 정답이 확인된 뒤에도 계속 처음 목록만 사용한다.
+`public_singleton_fraction` is the fraction of tasks in which the public observations so far alone left a single candidate. It does not represent the actual policy's knowledge or how much the policy uses that information. For example, Oracle already knows the answer even in tasks where it has not been publicly confirmed. Prior keeps using only the initial list even after the answer has been publicly confirmed.

@@ -6,11 +6,11 @@ class LocationTest(unittest.TestCase):
     def test_gate(self):
         x={'FM8/Z/'+k:dict(mean=m,lo=.1,hi=m+1,seeds=[.5]*3) for k,m in [('direction',5),('return_pct',1)]}
         stats={'Hard':{'OOD':x}}
-        self.assertTrue(a.verdict(stats).startswith('지지'))
+        self.assertTrue(a.verdict(stats).startswith('supported'))
         x['FM8/Z/return_pct']['seeds'][0]=0
-        self.assertTrue(a.verdict(stats).startswith('보류'))
+        self.assertTrue(a.verdict(stats).startswith('on hold'))
         x['FM8/Z/direction']['hi']=4.99
-        self.assertTrue(a.verdict(stats).startswith('미달'))
+        self.assertTrue(a.verdict(stats).startswith('below threshold'))
         self.assertEqual(len(set(a.paths())),96)
 
     def test_design(self):

@@ -43,7 +43,7 @@ def register():
               template='decision, paired contrasts, full curves, per seed, supervision, W&B')
         for s in SEEDS:modeldir(e,s).mkdir(parents=True,exist_ok=True)
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{e} {task} K{k} H{h} · [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{e}/manifest.json) · {2026124000+e} · 42–44 · {k*b*t} labels\n')
+            f.write(f'\n- E{e} {task} K{k} H{h} · [design](protocols/{PLAN.name}) · [registration](../runs/track_a_1215/families_1218/reports/E{e}/manifest.json) · {2026124000+e} · 42–44 · {k*b*t} labels\n')
 if __name__=='__main__':register()
 TASK[195]=TASK[177]
 TASK[210]=TASK[190]

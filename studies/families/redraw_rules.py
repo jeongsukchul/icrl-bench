@@ -54,10 +54,10 @@ def verdict(stats):
     def stage(keys):
         o=[h['OOD'][k] for k in keys]
         i=[h['ID'][k] for k in keys]
-        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return '실용 크기 미달'
-        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return '지지'
-        return '보류'
+        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return 'below practical size'
+        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return 'supported'
+        return 'on hold'
     x=stage(['FM8/gain'])
-    y=stage(['FM8-Uniform/redraw','FM8-Point/redraw']) if x=='지지' else '검정 미진입'
-    cap='중단' if h['OOD']['FM8-Uniform/ceiling']['hi']<0 else '미결'
-    return f'FM8 잠재 재추출 {x} · 균등 및 Point 대비 후보 포함 우위 {y} · 동일 묶음 내 의존성 조정 {cap}'
+    y=stage(['FM8-Uniform/redraw','FM8-Point/redraw']) if x=='supported' else 'test not entered'
+    cap='stopped' if h['OOD']['FM8-Uniform/ceiling']['hi']<0 else 'inconclusive'
+    return f'FM8 latent redraw {x} · versus uniform and Point, candidate-inclusion advantage {y} · same-bundle dependence adjustment {cap}'

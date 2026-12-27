@@ -24,8 +24,8 @@ class FeedbackTest(unittest.TestCase):
 
     def test_cutoff(self):
         for mean,lo,hi,seeds,expected in [
-            (7,.1,8,[1,10,10],'지지'),(7,.1,9,[0,10,11],'보류'),
-            (7,0,9,[1,10,10],'보류'),(6,3,6.99,[4,8,6],'기각'),(6,3,7,[4,8,6],'보류')]:
+            (7,.1,8,[1,10,10],'supported'),(7,.1,9,[0,10,11],'on hold'),
+            (7,0,9,[1,10,10],'on hold'),(6,3,6.99,[4,8,6],'rejected'),(6,3,7,[4,8,6],'on hold')]:
             self.assertTrue(verdict(dict(mean=mean,ci=[lo,hi],seeds=seeds)).startswith(expected))
 
 if __name__=='__main__':unittest.main()

@@ -127,7 +127,7 @@ def panels():
     stats=replay(x,v,w,s,split)
     if (D/'replay.json').exists():assert read(D/'replay.json')==stats
     else:write(D/'replay.json',**stats)
-    log('학습·검증 수집 행동 재구성 대조 '+str(stats))
+    log('training/validation collection action reconstruction contrast '+str(stats))
     def build(k,n):
         ids=np.array(split[k])
         hit=(x[ids,:,27]==1)&v[ids]
@@ -181,9 +181,9 @@ def analyze(w,z,y):
     return stat,per,err.mean(1)
 
 def verdict(lo,hi,t):
-    if lo>=t/2:return '같은 수집기에서 절반 이상 유지'
-    if hi<t/2:return '같은 수집기에서도 절반 미만'
-    return '전달 여부 보류'
+    if lo>=t/2:return 'at least half retained with the same collector'
+    if hi<t/2:return 'under half even with the same collector'
+    return 'transfer on hold'
 
 def finish(w,train,y,val,vy,refs):
     a,_,u=analyze(w,train,y)
@@ -194,21 +194,21 @@ def finish(w,train,y,val,vy,refs):
     lo,hi=np.quantile(per[ix].mean(1),[.025,.975])
     dec=verdict(lo,hi,a['R'])
     gap=b['means'][1][0]-a['means'][1][0]
-    rules='수집 [혼합 · 휴리스틱 포함]. [휴리스틱] 실제 지도와 독립인 학습 분포 지도 1024개의 Teacher 코드에서 균일 표집해 전역 8스텝 단위로 유지했다. [휴리스틱] 진단에서만 한 학습 난수가 다른 81쌍을 훈련 직후 전체 18좌표(A) 또는 목표 2좌표(G) 속도 손실이 낮은 쪽으로 선택했다. 동률은 균등 평균하고 선택이 같은 63쌍도 차이 0에 포함했다.'
-    lines=['# E281 · DarkPoint 동일 수집기 검증 지도에서의 순위 전달','','[모델별 전후](E281/cells.md) · [행동 검산](E281/replay.json) · [설계](E281/registered.md)','',rules,'',
-        '오프라인 진단. E30 수집 42, 훈련 표본 키 2026141278, 검증 2026141281, K20 H75 이력 유지. E279 동결 FM 45–47 전 조합 27개. [정답 참조] 실제 xy/1.5 채점, 목표와 위험은 각각 2개와 16개 좌표의 중심 MSE다. 마지막 행동은 다음 행이 없어 [미확인]. 위험 오차는 실제 비용이 아니다.',
-        '',f"훈련 T {a['R']:+.7f}, 절반 {a['R']/2:+.7f}. 검증 R {b['R']:+.7f} [{lo:+.7f}, {hi:+.7f}]. R은 직후 목표 MSE A−G다. 검증 지도 재표집 95% 구간은 모델과 훈련 기준을 고정했다.",
-        '', '|분할|첫 성공 지도|목표 직전|직후|변화|위험 직전|직후|변화|불일치 쌍 G/A 우세|','|---|---|---|---|---|---|---|---|---|---|']
+    rules='Collection [mixed · includes heuristic]. [heuristic] Teacher codes of 1024 training-distribution maps independent of the actual map were sampled uniformly and held in global 8-step units. [heuristic] Only in the diagnostic, the 81 pairs differing in one training random seed were selected toward the lower velocity loss right after training on all 18 coordinates (A) or the 2 goal coordinates (G). Ties are averaged uniformly, and the 63 pairs with the same selection are included as difference 0.'
+    lines=['# E281 · Rank transfer on same-collector validation maps in DarkPoint','','[Before/after per model](E281/cells.md) · [Action verification](E281/replay.json) · [Design](E281/registered.md)','',rules,'',
+        'Offline diagnostic. E30 collection 42, training sample key 2026141278, validation 2026141281, K20 H75 history kept. All 27 combinations of E279 frozen FM 45–47. [ground-truth reference] Scored on actual xy/1.5; goal and hazard are the centered MSE over 2 and 16 coordinates respectively. The last action is [unverified] because there is no next row. Hazard error is not actual cost.',
+        '',f"Training T {a['R']:+.7f}, half {a['R']/2:+.7f}. Validation R {b['R']:+.7f} [{lo:+.7f}, {hi:+.7f}]. R is the just-after goal MSE A−G. The 95% interval from resampling validation maps fixes the models and the training baseline.",
+        '', '|Split|First-success maps|Goal just before|Just after|Change|Hazard just before|Just after|Change|Discordant pairs G/A better|','|---|---|---|---|---|---|---|---|---|---|']
     def row(e):
         (g,h),(x,y)=e
         return '|'.join(f'{r:.7f}' for r in [g,x,x-g,h,y,y-h])
-    for name,n,s in [('훈련','580/648',a),('검증','75/82',b)]:
+    for name,n,s in [('training','580/648',a),('validation','75/82',b)]:
         lines.append(f"|{name}|{n}|"+row(s['means'])+f"|{s['wins']}/{s['losses']}|")
-    lines+=['',f'27개 모델 평균 직후 목표 오차 검증−훈련 {gap:+.7f}. E280의 다른 지도와 다른 수집자 ID 이력에서 평균은 ASTEROIDFull {refs[0]:.7f}, DPTFull {refs[1]:.7f}였다. 수집 방식의 인과 효과는 판정하지 않는다.',
-            '', '과거 다른 진단에 재사용한 검증 분할이다. E280의 실용 기준과 확대 중단 판정은 유지한다. 새 정책 학습·주행 없음.']
+    lines+=['',f'Mean just-after goal error over 27 models, validation−training {gap:+.7f}. On the different maps and different-collector ID histories of E280 the means were ASTEROIDFull {refs[0]:.7f}, DPTFull {refs[1]:.7f}. No verdict is made on the causal effect of the collection scheme.',
+            '', 'This validation split was reused in other past diagnostics. The practical threshold and stop-scaling-up verdict of E280 are kept. No new policy training or rollouts.']
     entries=[]
-    table=['# E281 · 모델별 첫 성공 전후 중심 MSE','',rules,'','[정답 참조] 원래 지도 좌표를 채점에 사용했다.','',
-      '|초기화/질의/잡음|분할|목표 직전|직후|변화|위험 직전|직후|변화|','|---|---|---|---|---|---|---|---|']
+    table=['# E281 · Centered MSE before and after first success per model','',rules,'','[ground-truth reference] The original map coordinates were used for scoring.','',
+      '|Init/query/noise|Split|Goal just before|Just after|Change|Hazard just before|Just after|Change|','|---|---|---|---|---|---|---|---|']
     for n,c in enumerate(CELLS):
         rows=[dict(phase=t) for t in range(2)]
         for name,values in [('Train',u[n]),('Val',v[n])]:
@@ -263,7 +263,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E281','E281')
-        log('발행 완료')
+        log('publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

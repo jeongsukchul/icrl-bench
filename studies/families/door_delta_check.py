@@ -15,11 +15,11 @@ for x in rows:
         q[k]=int(x['success'])
 def fix(path,detail):
     orig=path.read_text()
-    note='**표 정정** DPT·ASTEROID 대비 두 열이 Gaussian·GaussianVerify를 참조해, 저장된 동일 시행으로 DPT·ASTEROID 대비 차이를 다시 계산했다. 성공률과 주판정은 동일하다.'
+    note='**Table correction** The two columns versus DPT·ASTEROID referenced Gaussian·GaussianVerify, so the differences versus DPT·ASTEROID were recomputed from the same saved trials. The success rates and the primary verdict are unchanged.'
     result=[];n=0
     for row in orig.splitlines():
         if row.startswith('## '):sp=row[3:].split()[0]
-        if row.startswith('|') and not row.startswith(('|방법','|---','|:')):
+        if row.startswith('|') and not row.startswith(('|Method','|---','|:')):
             a=row.split('|')
             m=a[1];s=int(a[2]) if detail else None
             r=group[sp,m,s]

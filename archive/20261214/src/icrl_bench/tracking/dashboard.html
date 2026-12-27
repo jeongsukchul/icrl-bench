@@ -1,6 +1,6 @@
 <!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ICRL Bench · 실험 비교</title>
+<title>ICRL Bench · experiment comparison</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#162939;font:14px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header{background:#102839;color:white;padding:20px 4vw;display:flex;align-items:center;gap:18px;flex-wrap:wrap}header b{font-size:20px}header span{font-size:13px;color:#bcd4e3}
@@ -20,42 +20,42 @@ article{min-width:0}article b{display:block;font-size:14px}article small{color:#
 .panel{margin-bottom:14px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:right;padding:8px 11px;border-bottom:1px solid #e5eaf0;white-space:nowrap}th{background:#f3f6fa;position:sticky;top:0}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto;max-height:340px;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}summary{cursor:pointer;font-weight:650}#note{font-size:13px}#legend:empty{margin:0}
 @media(max-width:830px){.layout{grid-template-columns:1fr}#list{max-height:176px}nav label{max-width:100%}.right{margin-left:0}header small{margin-left:0}}
 </style>
-<header><b>ICRL Bench</b><span>실험 비교</span><small id="stamp"></small></header>
+<header><b>ICRL Bench</b><span>Experiment comparison</span><small id="stamp"></small></header>
 <main><nav>
-<label>과제<select id="task"></select></label>
-<label>실험군<select id="study"></select></label><label>데이터<select id="group"></select></label>
-<label>시드<select id="seed"></select></label><button id="save" class="primary right">선택 데이터 CSV</button>
+<label>Task<select id="task"></select></label>
+<label>Study<select id="study"></select></label><label>Data<select id="group"></select></label>
+<label>Seed<select id="seed"></select></label><button id="save" class="primary right">Selected data CSV</button>
 </nav>
-<div class="layout"><aside><div class="line"><strong id="count">실험</strong><button id="clear" class="right">선택 해제</button></div>
-<input id="filter" placeholder="방법 검색" aria-label="방법 검색"><div id="list"></div>
-<p>최대 6개를 비교합니다. 해당 데이터가 없는 실험은 회색으로 표시됩니다.</p></aside>
+<div class="layout"><aside><div class="line"><strong id="count">Experiments</strong><button id="clear" class="right">Clear selection</button></div>
+<input id="filter" placeholder="Search methods" aria-label="Search methods"><div id="list"></div>
+<p>Compare up to 6. Experiments without this data are shown in gray.</p></aside>
 <section><h2 id="title"></h2><p id="note"></p><div id="legend"></div>
 <div id="charts"></div>
-<div class="panel" id="details"><div class="line"><h2>수치와 설정</h2><select id="focus" aria-label="선택한 실험"></select></div>
-<p id="description"></p><div class="scroll" id="rows"></div><details><summary>파라미터 · 데이터 경로 · W&amp;B 기록</summary><pre id="meta"></pre></details></div></section>
+<div class="panel" id="details"><div class="line"><h2>Numbers and settings</h2><select id="focus" aria-label="Selected experiment"></select></div>
+<p id="description"></p><div class="scroll" id="rows"></div><details><summary>Parameters · data path · W&amp;B record</summary><pre id="meta"></pre></details></div></section>
 </div></main><div id="tip"></div>
 <script>
 const runs=__DATA__;
 const $=id=>document.getElementById(id), el=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x}
 const palette=['#1456c0','#d05020','#008166','#8c44c4','#ba3176','#657812']
-const groups={ID:'ID · 에피소드',OOD:'OOD · 에피소드',ID_reset:'ID · 이력 초기화',OOD_reset:'OOD · 이력 초기화',eval_ID:'ID · 학습 진도별 평가',eval_OOD:'OOD · 학습 진도별 평가',train:'학습 · 최적화'}
-const titles={return:'Return',cost:'Cost',violation:'예산 위반율',return_sum:'누적 Return',cost_sum:'누적 Cost',cost_mean:'누적 평균 Cost',violation_prefix:'누적 에피소드 위반율',any_violation:'한 번 이상 위반한 과제 비율',success:'성공률',identified:'목표 식별률',x:'x'}
-const axes={steps:'환경 전이',total_interactions:'총 전이 (준비 비용 포함)',episode:'에피소드 k',updates:'업데이트',update:'업데이트'}
+const groups={ID:'ID · episodes',OOD:'OOD · episodes',ID_reset:'ID · history reset',OOD_reset:'OOD · history reset',eval_ID:'ID · evaluation by training progress',eval_OOD:'OOD · evaluation by training progress',train:'Training · optimization'}
+const titles={return:'Return',cost:'Cost',violation:'Budget violation rate',return_sum:'Cumulative Return',cost_sum:'Cumulative Cost',cost_mean:'Cumulative mean Cost',violation_prefix:'Cumulative episode violation rate',any_violation:'Fraction of tasks with at least one violation',success:'Success rate',identified:'Goal identification rate',x:'x'}
+const axes={steps:'Environment transitions',total_interactions:'Total transitions (including preparation cost)',episode:'Episode k',updates:'Updates',update:'Updates'}
 const pct=new Set(['violation','violation_prefix','any_violation','success','success_rate','identified'])
 const label=r=>r.method+' · '+r.seed, uniq=xs=>[...new Set(xs)]
 function options(id,values,name=x=>x){const s=$(id),old=s.value;s.replaceChildren();for(const v of values)s.add(new Option(name(v),v));if(values.includes(old))s.value=old}
 function fmt(k,v){if(v==null)return '—';if(pct.has(k))return (v*100).toFixed(2)+'%';return Number(v.toPrecision(5)).toLocaleString('en-US',{maximumFractionDigits:7})}
 function tick(v){return Math.abs(v)>=1e6?+(v/1e6).toFixed(2)+'M':Math.abs(v)>=1e3?+(v/1e3).toFixed(1)+'k':+v.toPrecision(3)}
 let pool=[],selected=[],group,axis
-const data=r=>r.series[group],active=r=>data(r)&&($('seed').value==='전체'||$('seed').value===r.seed)
+const data=r=>r.series[group],active=r=>data(r)&&($('seed').value==='All'||$('seed').value===r.seed)
 function choose(){pool=runs.filter(r=>r.study===$('study').value).sort((a,b)=>label(a).localeCompare(label(b)))
 options('group',Object.keys(groups).filter(g=>pool.some(r=>r.series[g])),g=>groups[g])
-options('seed',['전체',...uniq(pool.map(r=>r.seed)).sort()]);$('filter').value='';selected=[];refresh()}
+options('seed',['All',...uniq(pool.map(r=>r.seed)).sort()]);$('filter').value='';selected=[];refresh()}
 function refresh(){group=$('group').value;selected=selected.filter(active)
 if(!selected.length){const ready=pool.filter(active);const first=ready.find(r=>r.method==='fm_sample'||r.method==='fm')||ready[0]
 if(first)selected=[first,...ready.filter(r=>r!==first&&r.seed===first.seed&&r.config[group+'_checkpoint']===first.config[group+'_checkpoint']&&!r.method.endsWith('_set')).slice(0,2)]}
 draw()}
-function list(){const box=$('list');box.replaceChildren();$('count').textContent=selected.length+' / '+pool.length+'개'
+function list(){const box=$('list');box.replaceChildren();$('count').textContent=selected.length+' / '+pool.length
 for(const r of pool){if(!label(r).toLowerCase().includes($('filter').value.toLowerCase()))continue
 const line=el('label'),c=el('input');c.type='checkbox';c.checked=selected.includes(r);c.disabled=!active(r)||(!c.checked&&selected.length>=6)
 c.style.accentColor=palette[selected.indexOf(r)]||'#2257ab';line.append(c,el('span',r.method),el('small',r.seed));box.append(line)
@@ -93,15 +93,15 @@ for(let k of keys)h.append(el('th',k==='x'?axis:titles[k]||k));t.append(h)
 for(const p of data(r)){const tr=el('tr');for(const k of keys)tr.append(el('td',k==='x'?p.x.toLocaleString():fmt(k,p[k])));t.append(tr)}
 $('rows').replaceChildren(t)
 const c=r.config
-$('description').textContent=[c.K&&'K='+c.K,c.H&&'H='+c.H,c[group.replace('eval_','')+'_tasks']||c.tasks?'과제 '+(c[group.replace('eval_','')+'_tasks']||c.tasks):'',group==='train'?'':group.endsWith('_reset')||c.history_retained===false?'이력 초기화':c.history_retained||r.series[group+'_reset']?'이력 유지':'',c.eval_seed&&'평가 시드 '+c.eval_seed,c[group+'_checkpoint']&&'평가 전이 '+c[group+'_checkpoint'].toLocaleString()].filter(Boolean).join(' · ')
+$('description').textContent=[c.K&&'K='+c.K,c.H&&'H='+c.H,c[group.replace('eval_','')+'_tasks']||c.tasks?'tasks '+(c[group.replace('eval_','')+'_tasks']||c.tasks):'',group==='train'?'':group.endsWith('_reset')||c.history_retained===false?'history reset':c.history_retained||r.series[group+'_reset']?'history kept':'',c.eval_seed&&'evaluation seed '+c.eval_seed,c[group+'_checkpoint']&&'evaluation transitions '+c[group+'_checkpoint'].toLocaleString()].filter(Boolean).join(' · ')
 $('meta').textContent=JSON.stringify({source:r.source,wandb:r.wandb,config:r.config},null,2)}
 function draw(){list();$('charts').replaceChildren();$('legend').replaceChildren();$('details').hidden=!selected.length;$('save').disabled=!selected.length
-$('title').textContent=groups[group];$('note').textContent='비교할 실험을 선택하세요.'
+$('title').textContent=groups[group];$('note').textContent='Select experiments to compare.'
 if(!selected.length)return
 axis=selected[0].axes[group]
-$('note').textContent=(group==='train'?'각 학습 로그의 기록 시점 기준입니다.':group.startsWith('eval_')?'체크포인트별 누적 Return, 평균 Cost, 에피소드 위반율입니다.':group.includes('reset')?'에피소드마다 이력을 초기화했습니다.':'마지막으로 저장된 평가입니다. 학습 전이가 다른 실험은 범례를 확인하세요.')+($('study').value.startsWith('xland')?' 비용과 위반율은 해당 없음(NA).':'')
-if(uniq(selected.map(r=>r.config[group+'_checkpoint'])).length>1)$('note').textContent='⚠ 선택한 평가의 학습 전이 수가 다릅니다. '+$('note').textContent
-if(group==='train'&&pool.some(r=>!data(r)))$('note').textContent+=' 학습 이력이 없는 조건은 선택할 수 없습니다.'
+$('note').textContent=(group==='train'?'Based on the logging time of each training log.':group.startsWith('eval_')?'Cumulative Return, mean Cost and episode violation rate per checkpoint.':group.includes('reset')?'History was reset every episode.':'The last saved evaluation. For experiments with different training transitions, check the legend.')+($('study').value.startsWith('xland')?' Cost and violation rate are not applicable (NA).':'')
+if(uniq(selected.map(r=>r.config[group+'_checkpoint'])).length>1)$('note').textContent='⚠ The selected evaluations have different training transition counts. '+$('note').textContent
+if(group==='train'&&pool.some(r=>!data(r)))$('note').textContent+=' Conditions without training history cannot be selected.'
 selected.forEach((r,i)=>{const step=r.config[group+'_checkpoint'];const tag=el('span',label(r)+(step?' @ '+tick(step):''));tag.className='tag';tag.style.borderColor=palette[i];$('legend').append(tag)})
 const keys=fields(selected).filter(k=>k!=='x');const order=['return','return_sum','cost','violation','success','cost_sum','cost_mean','violation_prefix','any_violation','actor_loss','critic_loss','loss','lambda_value','reward','success_rate','kl']
 for(const k of uniq([...order.filter(k=>keys.includes(k)),...keys]))chart(k)
@@ -110,7 +110,7 @@ $('save').onclick=()=>{const keys=fields(selected),q=x=>'"'+String(x??'').replac
 const rows=[['study','method','seed','group','axis',...keys],...selected.flatMap(r=>data(r).map(p=>[r.study,r.method,r.seed,group,axis,...keys.map(k=>p[k])]))]
 const a=el('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
 a.download=$('study').value+'-'+group+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-$('stamp').textContent='OFFLINE · '+runs.length+'개 기록 · __GENERATED__'
+$('stamp').textContent='OFFLINE · '+runs.length+' records · __GENERATED__'
 function listStudies(){
 const studies=uniq(runs.filter(r=>r.labels.task===$('task').value).map(r=>r.study)).sort()
 options('study',studies)

@@ -62,7 +62,7 @@ def register():
           protocol=digest(PLAN),runner=digest(REPO/'studies/families/seed_handoff.py'),
           sources=[digest(out(214)/x) for x in ('check.json','weights.json')],
           tags=['paired-eval','frozen','heuristic-switch','seed-crossover'],
-          heuristic='[혼합 · 휴리스틱 포함] [휴리스틱] 첫 성공 회차 이후 한 번 전환',
+          heuristic='[mixed · includes heuristic] [heuristic] switch once after the first successful episode',
           expected=[dest(*j,sp).name for j in jobs() for sp in SPLITS],trigger='90 arrays + 3 identity checks',
           report='E233.md',wandb='http://127.0.0.1:8080/sukchul/icrl-bench')
     for s,d,m,t in jobs():
@@ -70,7 +70,7 @@ def register():
             for sp in SPLITS:
                 ref=reference(s,d,m,sp)
                 save(s,d,m,t,sp,ref,ref)
-    log('E233 등록 · E214에서 수집 이력별 순위가 달랐다. 같은 방법 안에서 모델만 교체해도 차이가 나는지 검사한다. 기존 54개 검산, 신규 36개 대기. 새 학습 없음.')
+    log('E233 registered · In E214 the ranking differed by collection history. Tests whether swapping only the model within the same method also makes a difference. 54 existing verified, 36 new pending. No new training.')
 
 def run():
     guard()
@@ -113,11 +113,11 @@ def run():
                     np.testing.assert_array_equal(v[select],ref[k][select])
                 if s==t:
                     write(marker,method=m,protocol=guard(),seed=s,split=sp,source=digest(cell(214,s,m,m,sp)))
-                    log(f'E233 {m} 시드 42 ID 256지도 · 동일 모델 전 회차 재생 일치')
+                    log(f'E233 {m} seed 42 ID 256 maps · all-episode replay of the same model matches')
                 else:
                     save(s,m,m,t,sp,ref,data)
                     n=len(list((ROOT/'raw').glob('E233-*Plus*.npz')))
-                    log(f'E233 {n}/36 · {m} {s}→{t} {sp} · 공유 이력 일치 · {time.monotonic()-tic:.1f}초')
+                    log(f'E233 {n}/36 · {m} {s}→{t} {sp} · shared history matches · {time.monotonic()-tic:.1f}Seconds')
 if __name__=='__main__':
     if sys.argv[1]=='register':register()
     elif sys.argv[1]=='1':run()

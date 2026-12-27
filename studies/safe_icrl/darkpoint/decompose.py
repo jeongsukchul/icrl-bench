@@ -51,16 +51,16 @@ def explore():
     save_csv('replay_checks.csv',hashes)
     save_csv('decomposition.csv',parts)
     save_csv('routing.csv',mixtures)
-    lines=['# 같은 이력을 주면 무엇이 달라지는가','',
-           'E07·E08 이후의 사후 분석이다. 42–46, 평가 2026121911, 분할별 256과제, K=20, H=75, 이력 유지. 지표별 오차는 작을수록 좋다. 분산 자체에는 선호 방향이 없다.',
-           '', '후반 16–20회차에 각자 만든 이력에서 FM과 Gaussian의 차이를 두 항으로 나눴다. '
-           '행은 이력 출처, 열은 추정기다. G는 Gaussian, F는 FM이다. 64개 새 표본으로 계산해 실제 행동에 사용된 E05 단일 표본 수치와 차이가 있다.',
-           '', '- 추정기 항 = ((GF − GG) + (FF − FG)) / 2',
-           '- 이력 출처 항 = ((FG − GG) + (FF − GF)) / 2',
-           '- 두 항의 합 = FF − GG. 상호작용을 반씩 나눈 기술 통계다. 경로에 따른 선택 편향이 있어 인과적 매개 효과로 볼 수 없다.',
-           '- 네 출처 열은 GMM1과 GMM4까지 포함한 E07 주 비교다. 괄호는 차이가 음수인 학습 시드 수다.','']
+    lines=['# What changes when the same history is given','',
+           'This is a post-hoc analysis after E07 and E08. 42–46, evaluation 2026121911, 256 tasks per split, K=20, H=75, history kept. For each metric, smaller error is better. Variance itself has no preferred direction.',
+           '', 'The difference between FM and Gaussian on their own histories in the late episodes 16–20 was split into two terms. '
+           'Rows are the history source and columns the estimator. G is Gaussian and F is FM. It is computed with 64 new samples, so it differs from the E05 single-sample numbers used for the actual actions.',
+           '', '- Estimator term = ((GF − GG) + (FF − FG)) / 2',
+           '- History-source term = ((FG − GG) + (FF − GF)) / 2',
+           '- Sum of the two terms = FF − GG. This is a descriptive statistic that splits the interaction in half. Because of path-dependent selection bias, it cannot be regarded as a causal mediation effect.',
+           '- The four-source column is the E07 main comparison including GMM1 and GMM4. Parentheses give the number of training seeds with a negative difference.','']
     for sp in SPLITS:
-        lines.extend(['## '+sp,'','|지표|각자 이력|추정기 항|이력 출처 항|네 출처 평균|',
+        lines.extend(['## '+sp,'','|Metric|Own history|Estimator term|History-source term|Four-source mean|',
                       '|---|---:|---:|---:|---:|'])
         for key in fields:
             records=[r for r in parts if r['split']==sp and r['phase']=='late' and r['metric']==key]
@@ -69,13 +69,13 @@ def explore():
                 y=np.array([r[name] for r in records])
                 cells.append(f'{y.mean():+.4f} ({(y<0).sum()}/5)')
             lines.append('|'+key+'|'+'|'.join(cells)+'|')
-        lines.extend(['','|GMM4|최대 가중치 성분이 최근접인 비율|최근접에 준 확률|가중 MSE|균등 MSE|사후 최솟값|',
+        lines.extend(['','|GMM4|Fraction where the max-weight component is nearest|Probability given to the nearest|Weighted MSE|Uniform MSE|Post-hoc minimum|',
                       '|---|---:|---:|---:|---:|---:|'])
         for phase in ('first','late','late_seen','late_unseen'):
             records=[r for r in mixtures if r['split']==sp and r['phase']==phase and r['n']]
             cells=[f"{np.mean([r[k] for r in records]):.4f}" for k in ('top_hit','mass','weighted','uniform','best')]
             lines.append('|'+phase+'|'+'|'.join(cells)+'|')
         lines.append('')
-    lines.extend(['성분 중심과 정답 사이의 좌표별 제곱오차를 평균했다. 가중 MSE는 성분 중심 MSE의 가중합이다. 균등 무작위 선택의 최근접 적중 확률은 0.25다. 정답 기준의 사후 최소값은 배포할 수 없다. seen은 회차 시작 전 목표에 한 번 이상 도달한 이력이며 분할 후 각 시드 안에서 해당 이력별로 평균했다.',
-                  '', '[시드별 분해](decomposition.csv) · [성분 선택](routing.csv) · [재생 검증](replay_checks.csv)'])
+    lines.extend(['The per-coordinate squared error between component centers and the correct answer was averaged. Weighted MSE is the weighted sum of component-center MSEs. The nearest-hit probability of uniform random selection is 0.25. The post-hoc minimum relative to the correct answer cannot be deployed. seen is history that reached the goal at least once before the episode started, averaged per such history within each seed after splitting.',
+                  '', '[Per-seed decomposition](decomposition.csv) · [Component selection](routing.csv) · [Replay verification](replay_checks.csv)'])
     write('decomposition.md','\n'.join(lines))

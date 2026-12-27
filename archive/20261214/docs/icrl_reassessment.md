@@ -1,48 +1,48 @@
-# 과거의 어떤 정보가 다음 에피소드의 결정을 개선하는가
+# Which past information improves the decisions of the next episode
 
-2026-12-13 · 기존 평가의 사후 분석과 후속 실험 설계
+2026-12-13 · Post-hoc analysis of existing evaluations and design of follow-up experiments
 
-## 연구 질문
+## Research question
 
-서로 다른 행동을 요구하는 여러 과제 가설이 남아 있을 때, 관측으로 반증된 가설을 버리고 유효한 가설을 유지하는 정책이 장기 누적 보상을 개선하는가? OOD에서는 이력의 활용이 오히려 성능을 낮추는 조건을 먼저 분리한다.
+When several task hypotheses that require different actions remain, does a policy that discards hypotheses refuted by observation and keeps the valid ones improve long-run cumulative reward? For OOD, first isolate the conditions under which using history actually lowers performance.
 
 ## XLand
 
-K=20, H=243. ID와 추가 규칙 OOD 각각 256개 과제. 정책 학습 42·43·44, 평가 2026121306, 표본 2026121308. 각 정책은 처음부터 3천만 전이 이상 학습했다. 같은 가중치로 에피소드 간 이력을 유지하거나 초기화했다. 모든 행에서 Cost와 예산 위반율은 정의되지 않는다. Δ는 유지 − 초기화, R은 20개 에피소드 Return 합이다.
+K=20, H=243. 256 tasks each for ID and additional-rule OOD. Policy training 42·43·44, evaluation 2026121306, samples 2026121308. Each policy was trained from scratch for at least 30M transitions. With the same weights, the cross-episode history was either kept or reset. Cost and budget violation rate are undefined in every row. Δ is kept − reset, and R is the sum of Return over 20 episodes.
 
-|정책|ID R 유지|ID Δ|OOD R 유지|OOD Δ|Cost / 위반율 양쪽|
+|Policy|ID R kept|ID Δ|OOD R kept|OOD Δ|Cost / violation rate, both|
 |---|---:|---:|---:|---:|---|
-|직접 h|10.465|+0.685|5.489|−0.036|NA / NA|
-|직접 h + interaction predictor|10.586|+0.359|5.643|−0.346|NA / NA|
-|점 추정|9.125|+0.225|4.182|−0.510|NA / NA|
-|대각 Gaussian|9.255|+0.235|4.547|−0.444|NA / NA|
+|Direct h|10.465|+0.685|5.489|−0.036|NA / NA|
+|Direct h + interaction predictor|10.586|+0.359|5.643|−0.346|NA / NA|
+|Point estimate|9.125|+0.225|4.182|−0.510|NA / NA|
+|Diagonal Gaussian|9.255|+0.235|4.547|−0.444|NA / NA|
 |GMM 4|9.688|+0.442|4.890|−0.224|NA / NA|
 |FM|9.828|+0.226|5.004|−0.508|NA / NA|
 
-직접 h와 FM의 OOD 차이는 초기화 시 0.013, 유지 시 0.485. 두 차이의 차이는 0.472 [0.248, 0.698]. ID는 0.459 [0.298, 0.625]. OOD에서 FM의 Δ는 세 시드에서 각각 −0.360, −0.577, −0.587이다. 초기화 조건은 지난 에피소드 기록을 제거하고 직전 구간 요약 369개 값을 지우며 학습된 위치 임베딩의 인덱스도 0부터 시작한다. 세 효과를 분리해야 한다. z는 구간마다 다시 추정하므로 별도로 남아 있는 z 상태를 초기화할 수 없다.
+The OOD difference between direct h and FM is 0.013 with reset and 0.485 with history kept. The difference of the two differences is 0.472 [0.248, 0.698]. ID is 0.459 [0.298, 0.625]. In OOD, the Δ of FM is −0.360, −0.577 and −0.587 for the three seeds. The reset condition removes the records of past episodes, erases the 369 values of the previous segment summary, and also restarts the index of the learned position embedding from 0. The three effects must be separated. z is re-estimated every segment, so there is no separately persisting z state to reset.
 
-FM은 대각 Gaussian보다 누적 Return이 ID 0.573, OOD 0.457 높다. GMM 대비 차이는 ID 0.140 [−0.029, 0.306], OOD 0.115 [−0.066, 0.303]. FM에 h를 추가한 진단군은 ID 9.793, OOD 4.623, Cost / 위반율 NA / NA다. 기존 HalfCheetah 20M 일부와 DarkPoint SCARED의 h+z 실험은 보조 신호 가치를 검증하는 별도 그룹이다. F1TENTH의 선택기 개선은 독립 시드 재현이 우선이다.
+FM has a higher cumulative Return than diagonal Gaussian by 0.573 in ID and 0.457 in OOD. The difference versus GMM is ID 0.140 [−0.029, 0.306], OOD 0.115 [−0.066, 0.303]. The diagnostic arm that adds h to FM has ID 9.793, OOD 4.623, Cost / violation rate NA / NA. The existing partial HalfCheetah 20M runs and the DarkPoint SCARED h+z experiments are a separate group that verifies the value of an auxiliary signal. For the F1TENTH selector improvement, reproduction on independent seeds comes first.
 
-[입력 경로 감사](xland_history_paths.md) · [에피소드별 전체 곡선](../runs/xland_joint/curves.csv) · [우회 경로 비교](../runs/xland_joint/skip_comparison/curves.csv) · [시드별 차이](../runs/xland_joint/memory_contrasts.csv) · [과제별 원자료](../runs/xland_joint/trials.csv)
+[Input path audit](xland_history_paths.md) · [full per-episode curves](../runs/xland_joint/curves.csv) · [bypass path comparison](../runs/xland_joint/skip_comparison/curves.csv) · [per-seed differences](../runs/xland_joint/memory_contrasts.csv) · [per-task raw data](../runs/xland_joint/trials.csv)
 
-## 통제된 DarkPoint
+## Controlled DarkPoint
 
-K=20, H=75, ID·OOD 각각 32개, 평가 2026121303, 추정기 42·43·44, 공통 Teacher 하나. 에피소드마다 물리와 예산을 초기화하고 생존 마스크를 유지한다. 후보 1·2·4개는 같은 정답과 과제에서 중첩된다. OOD는 추정기 훈련 좌표 범위 기준이다. 각 셀은 누적 Return / 누적 Cost / 에피소드당 평균 Cost / 원래 예산 초과 에피소드 비율이다.
+K=20, H=75, 32 each for ID·OOD, evaluation 2026121303, estimators 42·43·44, one shared Teacher. Physics and budget are reset every episode and the survival mask is kept. The 1, 2 and 4 candidate sets are nested over the same answer and task. OOD is relative to the coordinate range of estimator training. Each cell is cumulative Return / cumulative Cost / mean Cost per episode / fraction of episodes over the original budget.
 
-|분할|후보|대각 Gaussian|FM|
+|Split|Candidates|Diagonal Gaussian|FM|
 |---|---:|---|---|
 |ID|2|6.615 / 348.1 / 17.41 / 21.77%|7.563 / 347.8 / 17.39 / 23.80%|
 |ID|4|6.906 / 395.0 / 19.75 / 25.52%|6.958 / 402.3 / 20.11 / 29.64%|
 |OOD|2|5.896 / 408.1 / 20.40 / 29.90%|7.802 / 395.6 / 19.78 / 28.02%|
 |OOD|4|6.865 / 461.9 / 23.09 / 34.27%|7.115 / 416.9 / 20.84 / 30.00%|
 
-후보 2개에서 FM의 Return 이득은 ID +0.948 [0.188, 1.760], OOD +1.906 [0.594, 3.417]. 2개와 4개의 이득 차이는 ID +0.896 [−0.010, 1.885], OOD +1.656 [0.115, 3.396]. 두 추정기 모두 동일한 좌표와 정확한 생존 마스크를 받는다. 생존 마스크 추론 능력은 이 평가에서 검증되지 않는다. 4개에서 분포 오차 감소와 ID 위반율 증가가 공존한다. 두 환경 모두 구간은 학습 시드를 평균하고 과제를 짝지어 1만 회 재표집한 탐색적 95% 구간이다. 학습 시드와 Teacher 변동, 다중 비교를 보정하지 않았다.
+With 2 candidates, the Return gain of FM is ID +0.948 [0.188, 1.760], OOD +1.906 [0.594, 3.417]. The difference in gain between 2 and 4 is ID +0.896 [−0.010, 1.885], OOD +1.656 [0.115, 3.396]. Both estimators receive the same coordinates and the exact survival mask. The ability to infer the survival mask is not verified by this evaluation. With 4, a decrease in distribution error coexists with an increase in ID violation rate. In both environments, intervals are exploratory 95% intervals obtained by averaging training seeds and resampling paired tasks 10,000 times. Training-seed and Teacher variation and multiple comparisons are not corrected for.
 
-[설정](experiment_c.md) · [전 방법 k=1…20 및 누적 지표](../runs/experiment_c/controls/curves.csv) · [과제별 원자료](../runs/experiment_c/controls/trials.csv) · [시드별 효과와 상호작용](../runs/experiment_c/controls/mode_contrasts.csv)
+[Settings](experiment_c.md) · [k=1…20 and cumulative metrics for all methods](../runs/experiment_c/controls/curves.csv) · [per-task raw data](../runs/experiment_c/controls/trials.csv) · [per-seed effects and interactions](../runs/experiment_c/controls/mode_contrasts.csv)
 
-## 제안 구조
+## Proposed structure
 
-공개 입력 \(o_t^+\), 관측한 전이 이력 \(H_t\), 학습 전용 실제 과제 \(c\).
+Public input \(o_t^+\), observed transition history \(H_t\), training-only true task \(c\).
 
 \[
  z^*=E_T(c),\quad h_t=F_\psi(H_t),\quad
@@ -50,13 +50,13 @@ K=20, H=75, ID·OOD 각각 32개, 평가 2026121303, 추정기 42·43·44, 공�
  B_t=\{(z_t^i,w_t^i)\}_{i=1}^N .
 \]
 
-단일 표본 정책은 \(b_t=z_t^1\). 집합 정책은 \(b_t=\rho(\sum_i w_t^i f(o_t^+,z_t^i))\). actor와 critic은 \(o_t^+, b_t\)만 읽는다. 기본 가중치는 1/N이다. 실제 가설 확률이나 마스크는 통제군에서만 제공한다. Teacher 인코더는 동결하고, 과제 코드에서 진행 상태가 누락되는지 확인하려면 공개 정보로 갱신하는 진행 코드 추가군을 별도로 둔다.
+The single-sample policy is \(b_t=z_t^1\). The set policy is \(b_t=\rho(\sum_i w_t^i f(o_t^+,z_t^i))\). The actor and critic read only \(o_t^+, b_t\). The default weight is 1/N. True hypothesis probabilities or masks are given only in the control arms. The Teacher encoder is frozen; to check whether progress state is missing from the task code, a separate arm adds a progress code updated from public information.
 
-추정기 손실은 MSE, Gaussian·GMM NLL, 조건부 FM 속도 회귀 중 하나를 사용한다. 먼저 추정기를 고정해 정책의 사용 능력을 비교한다. 다음으로 공동 학습 시 정책 손실의 추정기 역전파 허용 여부를 나눈다. IP는 동일하게 켜거나 끈다. 학습 시 privileged 정보·전이·추가 연산이 드는 비용을 별도로 기록한다.
+The estimator loss is one of MSE, Gaussian·GMM NLL, or conditional FM velocity regression. First fix the estimator and compare the policy's ability to use it. Next, in joint training, split on whether the policy loss is allowed to backpropagate into the estimator. IP is turned on or off identically. The costs of privileged information, transitions and extra computation during training are recorded separately.
 
-## 실험 순서와 중단 기준
+## Experiment order and stopping criteria
 
-1. XLand 기존 가중치로 같은 K=20을 유지한다. 전체 이력, 현재 에피소드만 절대 위치 유지, 현재 에피소드만 위치 재시작, 직전 요약만 제거, 위치 고정 후 다른 과제 과거로 교체를 평가한다. 유효 마스크와 구간 길이를 맞춘다. 이어 최근 1·2·5·10·20개 에피소드로 창을 바꾼다. 위치에 민감하면 상대 위치와 이력 길이 무작위화를 먼저 검증한다. 틀린 이력과 진짜 이력의 효과가 같으면 토큰에 과제 단서가 남는지 먼저 검사한다.
-2. DarkPoint 독립 과제에 후보 수, 후보 간 행동 불일치, 단서를 얻는 거리와 위험을 따로 배정한다. 같은 과제에서 정확한 posterior, 고정 prior, 정답 코드, 점, 대각·상관 Gaussian, GMM, FM을 비교한다. 8스텝 재추출과 반증 전까지 유지하는 방식은 후보 식별이 가능한 정확한 필터부터 비교한다. 실제 가설이 바뀌는 횟수, 첫 판별 시간, 후보 사이 표본 비율, 잘못된 선택의 Return 손실을 측정한다. GMM과 동률이면 분포 표현의 가치까지만 주장한다.
-3. 정확한 마스크를 제거하고 동일한 causal Transformer가 공개 전이로 학습하도록 한다. 직접 h, h+IP, 단일 z, 집합 B, 같은 표본의 평균·분산, h+z 진단군을 비교한다. 정책은 각 입력 구조로 새로 학습한다. N개 행동 확률의 평균은 별도 대조군이다. 정답 마스크를 줄 때만 이득이 나면 이력 추론이 우선이다.
-4. 새 평가 시드, 분할별 최소 256개 과제, 학습 시드 5개 이상, 복수 Teacher로 재검증한다. 방법별 환경 전이, 업데이트 비율, 관측, 학습 데이터와 평가 난수를 맞춘다. K=20 누적 Return과 유지 효과를 사전 지정하고 매 k의 Return, Cost, 예산 위반과 누적값을 함께 보존한다. 안전 개선은 별도 기준으로 판정한다. 공개 입력과 평가 조건을 맞춘 SCARED·Safe AD는 안전 과제에서 비교한다. 추가 Teacher 비용을 포함한 총예산 비교도 병기한다.
+1. Keep the same K=20 with the existing XLand weights. Evaluate full history, current episode only with absolute positions kept, current episode only with positions restarted, removal of only the previous summary, and replacement with another task's past at fixed positions. Match the valid mask and segment length. Then change the window to the most recent 1·2·5·10·20 episodes. If it is sensitive to position, verify relative positions and history-length randomization first. If wrong history and true history have the same effect, first check whether task clues remain in the tokens.
+2. In independent DarkPoint tasks, assign separately the number of candidates, the action disagreement between candidates, and the distance and risk of obtaining a clue. On the same tasks, compare the exact posterior, a fixed prior, the answer code, point, diagonal·correlated Gaussian, GMM and FM. Compare 8-step redrawing with holding until refutation, starting from the exact filter where candidates can be identified. Measure the number of times the actual hypothesis changes, the first discrimination time, the sample ratio between candidates, and the Return loss of wrong selections. If it ties with GMM, claim only the value of the distribution representation.
+3. Remove the exact mask and let the same causal Transformer learn from public transitions. Compare direct h, h+IP, a single z, the set B, the mean·variance of the same samples, and the h+z diagnostic arm. The policy is trained anew for each input structure. The mean of N action probabilities is a separate control. If a gain appears only when the answer mask is given, history inference comes first.
+4. Re-verify with new evaluation seeds, at least 256 tasks per split, at least 5 training seeds and multiple Teachers. Match environment transitions, update ratio, observations, training data and evaluation random numbers across methods. Pre-specify the K=20 cumulative Return and the retention effect, and keep the Return, Cost and budget violation at every k together with the cumulative values. Safety improvement is judged by a separate criterion. SCARED·Safe AD with matched public inputs and evaluation conditions are compared on the safety tasks. A total-budget comparison that includes the additional Teacher cost is reported as well.

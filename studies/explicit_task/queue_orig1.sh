@@ -9,7 +9,7 @@ for cfg in navigation-episodic darkroom-easy; do for s in 42 43 44; do for m in 
 for g in ${ONLY:-${gpus[@]}}; do
   nohup setsid bash -c 'here=$1; g=$2; shift 2
     until grep -q INSTALL_OK "$work/orig/install.log" && grep -q "^worker $g done" "$work/out/logs/auto4_$g.log"; do sleep 60; done
-    for job in "$@"; do IFS=: read m cfg s <<< "$job"; until "$work/orig_job.sh" "$g" "$m" "$cfg" "$s"; [ $? != 8 ]; do sleep 60; done; done
+    for job in "$@"; do IFS=: read m cfg s <<< "$job"; until "$here/orig_job.sh" "$g" "$m" "$cfg" "$s"; [ $? != 8 ]; do sleep 60; done; done
     echo "worker $g done"' _ "$here" "$g" ${q[$g]} > "$work/out/logs/orig1${ONLY:+b}_$g.log" 2>&1 < /dev/null &
 done
 echo queued

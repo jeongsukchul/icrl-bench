@@ -239,16 +239,16 @@ def audit(k,w,fn):
         np.testing.assert_allclose(p.sum(-1),1,atol=1.e-6)
         if m in BASE[:3]:eq(p[:,:,0],p[:,:,1])
         result[m]=effects(p,q,shared,diff)
-    log(f'{SPLITS[d]} s{s} 행동·전이·Q·경로 대조 완료')
+    log(f'{SPLITS[d]} s{s} action, transition, Q and path contrasts complete')
     return result
 
 def decision(st):
     z=st['OOD']['FM/Z']
-    if st['OOD']['FM/O']['lo']<.50:return '보류 · 규칙에 따른 행동 가치 차이의 기회 부족'
-    if z['hi']<.05:return '미달 · FM 추정 경로의 규칙별 행동 가치 개선이 실용 기준 미만'
+    if st['OOD']['FM/O']['lo']<.50:return 'on hold · too few opportunities for rule-dependent action-value differences'
+    if z['hi']<.05:return 'below threshold · per-rule action-value improvement of the FM estimated path is under the practical threshold'
     if z['mean']>=.05 and min(z['lo'],*z['seeds'],st['ID']['FM/Z']['mean'])>0:
-        return '후보 · FM 추정 경로의 규칙별 행동 가치 개선'
-    return '보류 · FM 추정 경로의 가치 불확실'
+        return 'candidate · per-rule action-value improvement of the FM estimated path'
+    return 'on hold · value of the FM estimated path uncertain'
 
 def publish(raws):
     ix=np.random.default_rng(BS).integers(G,size=(10000,G))
@@ -270,18 +270,18 @@ def publish(raws):
                     if ref!=m and (k!='Z' or ref=='FM'):q[m+'-'+ref+'/'+k]=stat(x-vals[ref][k])
             def fmt(k):
                 a=q.get(m+'/'+k)
-                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else '해당 없음'
-            brief.append('|'+sp+'|'+m+' [혼합 · 휴리스틱 포함]|'+'|'.join(map(fmt,['Z','Read','Both','TVz','O','queries']))+'|')
+                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else 'not applicable'
+            brief.append('|'+sp+'|'+m+' [mixed · includes heuristic]|'+'|'.join(map(fmt,['Z','Read','Both','TVz','O','queries']))+'|')
         for name,v in q.items():
             pairs.append(f"|{sp}|{name}|{v['mean']:.7f}|[{v['lo']:.7f}, {v['hi']:.7f}]|"+' / '.join(f'{x:.7f}' for x in v['seeds'])+f"|{v['DPT']:.7f}|{v['ASTEROID']:.7f}|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    text='오프라인 진단. 64묶음 1만 회 대응 재표집 95% 구간. 10회차 공통 질의의 국소 가치이며 누적 주행 효과는 측정하지 않았다. 직접 정책은 Z·TVz 해당 없음.'
-    (D/'contrasts.md').write_text('\n'.join(['# E343 · 대응 통계와 수집자별 평균',dec,rules,text,'','|분할|대조|평균|구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|','|---|---|---|---|---|---|---|',*pairs])+'\n')
-    lines=['# E343 · Alchemy 경로가 갈라지기 전 규칙별 행동 가치','',dec,'',rules,'',text,
-        'OOD O 하한 0.50, FM Z 실용 기준 0.05. [시드·대응 차이](E343/contrasts.md) · [통계](E343/statistics.json)','',
-        '|분할|방법|Z|Read|Both|TVz|O|질의 수|','|---|---|---|---|---|---|---|---|',*brief]
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    text='Offline diagnostic. Paired 95% intervals from 10,000 resamples of 64 groups. This is the local value on common queries of episode 10; the cumulative rollout effect was not measured. Z·TVz are not applicable to direct policies.'
+    (D/'contrasts.md').write_text('\n'.join(['# E343 · Paired statistics and per-collector means',dec,rules,text,'','|Split|Contrast|Mean|Interval|52 / 53 / 54|DPT collection|ASTEROID collection|','|---|---|---|---|---|---|---|',*pairs])+'\n')
+    lines=['# E343 · Per-rule action value before paths diverge in Alchemy','',dec,'',rules,'',text,
+        'OOD O lower bound 0.50, FM Z practical threshold 0.05. [Seeds and paired differences](E343/contrasts.md) · [Statistics](E343/statistics.json)','',
+        '|Split|Method|Z|Read|Both|TVz|O|Queries|','|---|---|---|---|---|---|---|---|',*brief]
     for m in BASE:
         for i,s in enumerate(SS):
             row={sp+'/'+k:v['seeds'][i] for sp in SPLITS for name,v in st[sp].items() for method,k in [name.split('/')] if method==m}
@@ -317,7 +317,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E343','E343')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

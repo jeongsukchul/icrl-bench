@@ -160,17 +160,17 @@ def inspect(r,w,s,m,sp):
 
 def decision(st):
     v=st['OOD']['FM/keep_gain']
-    if v['hi']<.5:return '미달 · FM 이력의 수집 가치가 실용 기준 미만'
+    if v['hi']<.5:return 'below threshold · collection value of the FM history is under the practical threshold'
     if not (v['mean']>=.5 and v['lo']>0 and min(v['seeds'])>0 and st['ID']['FM/keep_gain']['mean']>0):
-        return '보류 · FM 이력의 수집 가치 불확실'
+        return 'on hold · collection value of the FM history uncertain'
     a=st['OOD']['FM/Same-Wrong']
     n=st['OOD']['FM/Same-Own']
-    if abs(n['mean'])>.5 or not n['lo']<=0<=n['hi']:return '보류 · 같은 규칙의 이력 교체 대조 미통과'
-    if a['hi']<.5:return '미달 · FM 규칙 일치 효과의 실용 크기 미달'
+    if abs(n['mean'])>.5 or not n['lo']<=0<=n['hi']:return 'on hold · history-swap control under the same rule not passed'
+    if a['hi']<.5:return 'below threshold · FM rule-consistency effect under the practical size'
     if a['mean']>=.5 and a['lo']>0 and min(a['seeds'])>0 and st['ID']['FM/Same-Wrong']['mean']>0:
-        if st['OOD']['FM/Same-Empty']['lo']>0:return '규칙 일치 효과와 이력 자체 이득 후보'
-        return '규칙 일치 효과 후보 · 이력 자체 이득 보류'
-    return '보류 · FM 규칙 일치 효과 불확실'
+        if st['OOD']['FM/Same-Empty']['lo']>0:return 'rule-consistency effect and gain from history itself: candidate'
+        return 'rule-consistency effect candidate · gain from history itself on hold'
+    return 'on hold · FM rule-consistency effect uncertain'
 
 def partition(w,a):
     x=np.repeat(w['stones'][:,0,1],N,axis=0)
@@ -265,10 +265,10 @@ def publish(traces,plans):
                 last[key]=y[:,:,9].reshape(3,G,-1).mean(-1)
                 q[key+'/cumulative']=stat(scores[key])
                 q[key+'/final']=stat(last[key])
-                for seed,curve in zip((*SS,'평균'),[*y.mean(1),y.mean((0,1))]):
+                for seed,curve in zip((*SS,'mean'),[*y.mean(1),y.mean((0,1))]):
                     for h in range(10):
-                        episodes.append(f'|{sp}|{key} [혼합 · 휴리스틱 포함]|{seed}|{h+1}|{curve[h]:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
-                summary.append(f"|{sp}|{key} [혼합 · 휴리스틱 포함]|{last[key].mean():.4f}|{scores[key].mean():.4f}|—|—|")
+                        episodes.append(f'|{sp}|{key} [mixed · includes heuristic]|{seed}|{h+1}|{curve[h]:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
+                summary.append(f"|{sp}|{key} [mixed · includes heuristic]|{last[key].mean():.4f}|{scores[key].mean():.4f}|—|—|")
             for arm in arms(m):
                 if arm!='Same':
                     z=last[m+'/Same']-last[m+'/'+arm]
@@ -286,19 +286,19 @@ def publish(traces,plans):
             paired.append(f"|{sp}|{k}|{v['mean']:.5f}|[{v['lo']:.5f}, {v['hi']:.5f}]|"+' / '.join(f'{x:.5f}' for x in v['seeds'])+'|—|—|')
     dec=decision(stats)
     write(D/'statistics.json',**stats)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    desc='비용·예산·위반율 미정의. 고정 시드 평균 후 64묶음 1만 회 재표집 95% 구간. keep_gain은 Keep−Reset, gap은 Same−Wrong, final은 10회차, cumulative는 누적 Return. 같은 정책 내 개입 차이는 마지막 회차와 누적 차이가 같다.'
-    (D/'episodes.md').write_text('\n'.join(['# E342 · 전 회차','',rules,'',desc,'','|분할|정책|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(['# E342 · 대응 차이','',rules,'',desc,'','|분할|지표|평균|구간|52 / 53 / 54|Cost|위반율|','|---|---|---|---|---|---|---|',*paired])+'\n')
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    desc='Cost, budget and violation rate are undefined. 95% intervals from 10,000 resamples of 64 groups after averaging fixed seeds. keep_gain is Keep−Reset, gap is Same−Wrong, final is episode 10, cumulative is the cumulative Return. For within-policy intervention differences, the last-episode and cumulative differences are equal.'
+    (D/'episodes.md').write_text('\n'.join(['# E342 · All episodes','',rules,'',desc,'','|Split|Policy|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(['# E342 · Paired differences','',rules,'',desc,'','|Split|Metric|Mean|Interval|52 / 53 / 54|Cost|Violation rate|','|---|---|---|---|---|---|---|',*paired])+'\n')
     a=stats['OOD']['FM/Same-Wrong']
-    lines=['# E342 · Alchemy 전체 48개 규칙에서 수집과 활용','',dec,'',
-        f"주대조 OOD FM Same−Wrong {a['mean']:+.5f} [{a['lo']:+.5f}, {a['hi']:+.5f}], 실용 기준 +0.50.",
-        "계획값은 실제 주행 점수와 구분한다. Keep은 Same 수집 정보, Reset은 48개 전체, Known은 정답 제공이다.",
-        rules,desc,'[전 회차](E342/episodes.md) · [대응 차이](E342/contrasts.md)','',
-        '|분할|수집 정책|Keep|Reset|Known|Keep−Reset [95%]|후보 수|','|---|---|---:|---:|---:|---|---:|',
-        *[f"|{sp}|{m} [혼합 · 휴리스틱 포함]|{q[m+'/keep']['mean']:.4f}|{q['Reset']['mean']:.4f}|{q['Known']['mean']:.4f}|{v['mean']:.4f} [{v['lo']:.4f}, {v['hi']:.4f}]|{q[m+'/support']['mean']:.3f}|" for sp,q in stats.items() for m in BASE for v in [q[m+'/keep_gain']]],'',
-        '|분할|정책/조건|10회차 Return|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|',*summary,
-        '','|분할|대응 차이|누적 Return 차이|95% 구간|52 / 53 / 54|Cost|위반율|','|---|---|---|---|---|---|---|',
+    lines=['# E342 · Collection and use under all 48 Alchemy rules','',dec,'',
+        f"Primary contrast OOD FM Same−Wrong {a['mean']:+.5f} [{a['lo']:+.5f}, {a['hi']:+.5f}], practical threshold +0.50.",
+        "Plan values are distinguished from actual rollout scores. Keep is the information collected by Same, Reset is all 48, Known is given the ground truth.",
+        rules,desc,'[All episodes](E342/episodes.md) · [Paired differences](E342/contrasts.md)','',
+        '|Split|Collection policy|Keep|Reset|Known|Keep−Reset [95%]|Candidates|','|---|---|---:|---:|---:|---|---:|',
+        *[f"|{sp}|{m} [mixed · includes heuristic]|{q[m+'/keep']['mean']:.4f}|{q['Reset']['mean']:.4f}|{q['Known']['mean']:.4f}|{v['mean']:.4f} [{v['lo']:.4f}, {v['hi']:.4f}]|{q[m+'/support']['mean']:.3f}|" for sp,q in stats.items() for m in BASE for v in [q[m+'/keep_gain']]],'',
+        '|Split|Policy/condition|Episode-10 Return|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|',*summary,
+        '','|Split|Paired difference|Cumulative Return difference|95% interval|52 / 53 / 54|Cost|Violation rate|','|---|---|---|---|---|---|---|',
         *[v for v in paired if '/Same-' in v or '/gap|' in v]]
     for m in BASE:
         for arm in arms(m):
@@ -340,11 +340,11 @@ def pipeline():
                 for k,m in enumerate(BASE):
                     with np.load(dst(d,s,m)) as f:
                         traces[s,m,sp],masks[:,j,k]=inspect(f,w,s,m,sp)
-                log(f'{sp} s{s} 행동과 공개 정보 검산')
+                log(f'{sp} s{s} actions and public information verified')
             jobs=[(sp,i,w,masks[i],solvers) for i in range(G)]
             with ThreadPoolExecutor(6) as pool:
                 for i,r in enumerate(pool.map(plan,jobs)):plans[sp,i]=r
-            log(f'{sp} 64묶음 적응 계획 검산')
+            log(f'{sp} adaptive plans for 64 groups verified')
         guard(True)
         assert set((ROOT/'raw').glob('E342-*.npz'))==set(paths())
         publish(traces,plans)
@@ -354,7 +354,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E342','E342')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

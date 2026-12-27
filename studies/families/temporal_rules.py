@@ -11,8 +11,8 @@ def verdict(stats):
     z=o['FM8Hold-Base/window']
     x=o['FM8Hold-Base/score']
     y=stats['Hard']['ID']['FM8Hold-Base/score']
-    v='보류'
+    v='on hold'
     if min(o['FM8counts'])>=30 and o['FM8goals']>=20 and z:
-        if z['mean']>=4 and min(z['lo'],*z['seeds'],x['lo'])>0 and y['mean']>=-1:v='지지'
-        elif z['hi']<4 or x['hi']<=0 or y['hi']< -1:v='기각'
-    return v+' · FM8 발견 후 생성 잡음 유지로 Hard OOD 32단계 4점 이상 개선 및 전체 OOD 개선·ID 손실 제한 가설'
+        if z['mean']>=4 and min(z['lo'],*z['seeds'],x['lo'])>0 and y['mean']>=-1:v='supported'
+        elif z['hi']<4 or x['hi']<=0 or y['hi']< -1:v='rejected'
+    return v+' · hypothesis that keeping the generation noise after FM8 discovery improves Hard OOD by 4 points or more at 32 steps, improves overall OOD and limits ID loss'

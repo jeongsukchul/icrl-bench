@@ -49,18 +49,18 @@ def interval(effect,groups):
 def sensitivity(i):
     assert REPEAT
     old=json.loads((original(i)/'check.json').read_text())
-    parts={'기존 3':slice(3),'신규 6':slice(3,None),'전체 9':slice(None)}
+    parts={'original 3':slice(3),'new 6':slice(3,None),'all 9':slice(None)}
     seeds=(*range(42,45),*SEEDS)
-    lines=['','## 학습 시드 민감도','',f'원 판정은 {old["verdict"]}. [기존 E{i}](E{i}.md)와 같은 지도를 사용했다. 신규 6개만 재판정한다. 전체 9개는 기술 통계다. 부호는 양수/음수이며 0은 양쪽에서 제외했다. SD는 시드 간 표본표준편차다.','']
+    lines=['','## Training-seed sensitivity','',f'The original verdict is {old["verdict"]}. The same maps as [original E{i}](E{i}.md) were used. Only the 6 new seeds are re-judged. All 9 are descriptive statistics. Signs are positive/negative, and 0 is excluded from both. SD is the sample standard deviation across seeds.','']
     if i==145:
-        lines+=['|분할|축 Full−Empty FM %p|시드|평균|SD|부호|한 시드 제외 평균 범위|','|'+'---|'*7]
+        lines+=['|Split|Axis Full−Empty FM %p|Seeds|Mean|SD|Signs|Leave-one-seed-out mean range|','|'+'---|'*7]
     else:
-        lines+=['주행 차이는 동일 지도·시드 짝을 유지했다. 95% 구간은 지도만 또는 시드와 지도를 독립 재표집했다. E150은 지도 16개씩 묶었다. 후자는 보조 분석으로 다중비교 보정은 없다.','',
-                 '|분할|비교|시드|Δ Return|SD|부호|한 시드 제외 평균 범위|지도 95%|교차 95%|Δ Cost|Δ 위반 %p|','|'+'---|'*11]
-    pooled=['# HiddenRoute 42~50 전체 9개 시드 · 기술 통계','',
-            '평가 2026123147, ID·OOD 각각 동일 256지도, K20 H75, 회차 간 이력 유지. 매회 예산 0.','',
-            '|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|회차 성공 %|누적 회차 성공 %|한 번 이상 성공 %|','|'+'---|'*13]
-    totals=['|분할|방법|학습 시드|누적 Return|평균 Cost|회차 위반 %|','|'+'---|'*6]
+        lines+=['Rollout differences keep the same map·seed pairs. The 95% intervals resample maps only, or seeds and maps independently. E150 is grouped in blocks of 16 maps. The latter is a secondary analysis with no multiple-comparison correction.','',
+                 '|Split|Comparison|Seeds|Δ Return|SD|Signs|Leave-one-seed-out mean range|Map 95%|Crossed 95%|Δ Cost|Δ violation %p|','|'+'---|'*11]
+    pooled=['# HiddenRoute 42~50, all 9 seeds · descriptive statistics','',
+            'Evaluation 2026123147, the same 256 maps for each of ID·OOD, K20 H75, history kept across episodes. Budget 0 every episode.','',
+            '|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Episode success %|Cumulative episode success %|Succeeded at least once %|','|'+'---|'*13]
+    totals=['|Split|Method|Training seeds|Cumulative Return|Mean Cost|Episode violation %|','|'+'---|'*6]
     for sp in SPLITS:
         data={}
         for m in (('FullFM','EmptyFM') if i==145 else METHODS[i]):
@@ -91,7 +91,7 @@ def sensitivity(i):
                 for name,j in parts.items():
                     totals.append(f'|{sp}|{m}|{name}|'+''.join(f'{v:.4f}|' for v in data[m][j].mean((0,2))))
         if i==145:
-            for k,target in enumerate(('통로','목표 y')):
+            for k,target in enumerate(('corridor','goal y')):
                 for name,j in parts.items():
                     lines.append(f'|{sp}|{target}|{name}|'+spread((data['FullFM']-data['EmptyFM'])[j,k])+'|')
             continue
@@ -107,5 +107,5 @@ def sensitivity(i):
                 lines.append(f'|{sp}|{label}|{name}|'+spread(r.mean(1))+'|'+interval(r,256 if i==146 else 16)+f'|{c.mean():+.4f}|{v.mean():+.4f}|')
     if i!=145:
         (out(i)/'episodes_all.md').write_text('\n'.join(pooled)+'\n')
-        lines+=['','### 시드 집합별 절대값','',f'[전체 9개 시드 회차별 평균](E{report_id(i)}/episodes_all.md)','',*totals]
+        lines+=['','### Absolute values by seed set','',f'[Per-episode means over all 9 seeds](E{report_id(i)}/episodes_all.md)','',*totals]
     return lines

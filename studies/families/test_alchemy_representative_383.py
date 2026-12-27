@@ -37,11 +37,11 @@ class TestRepresentative(unittest.TestCase):
 
     def test_decision(self):
         for n,mean,lo,hi,im,want in [
-            (19,.2,.01,.3,.1,'보류'),(20,.05,.001,.1,.1,'지지'),(20,.049,.03,.051,.1,'보류'),
-            (30,.02,.01,.049,.1,'실용 크기 미달'),(30,.09,0,.1,.1,'보류'),(30,.09,.01,.1,0,'보류')]:
+            (19,.2,.01,.3,.1,'on hold'),(20,.05,.001,.1,.1,'supported'),(20,.049,.03,.051,.1,'on hold'),
+            (30,.02,.01,.049,.1,'practical size below threshold'),(30,.09,0,.1,.1,'on hold'),(30,.09,.01,.1,0,'on hold')]:
             t={s:{k:dict(mean=mean if s=='OOD' else im,lo=lo,hi=hi) for k in ['gain','score_gain']} for s in m.SPLITS}
             for k in ('strict','strict_score'):t['OOD'][k]={'mean':n/m.N}
-            self.assertEqual(m.decide(t),f"반응 대표 제한의 실현 손실 {want} · 점수 대표 제한의 실현 손실 {want if want=='지지' else '검정 미진입'}")
+            self.assertEqual(m.decide(t),f"realized loss of the reaction-representative restriction {want} · realized loss of the score-representative restriction {want if want=='supported' else 'test not entered'}")
             t['OOD']['strict_score']['mean']=0.
-            if want=='지지':self.assertTrue(m.decide(t).endswith('손실 보류'))
+            if want=='supported':self.assertTrue(m.decide(t).endswith('restriction on hold'))
 if __name__=='__main__':unittest.main()

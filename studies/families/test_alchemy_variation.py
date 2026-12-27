@@ -7,13 +7,13 @@ class VariationTest(unittest.TestCase):
     def test_gate(self):
         ok=dict(mean=.05,lo=.01,hi=.09,seeds=[.05]*3)
         st={sp:{k:ok.copy() for k in ['FM/A-M','FM/A-R','FM-DPT/A-R','FM-ASTEROID/A-R']} for sp in a.SPLITS}
-        self.assertIn('선별 대비 지지',a.decision(st))
+        self.assertIn('action selection supported',a.decision(st))
         st['OOD']['FM-DPT/A-R'].update(hi=.049)
-        self.assertIn('선별 대비 미달',a.decision(st))
+        self.assertIn('action selection below threshold',a.decision(st))
         st['OOD']['FM/A-M'].update(lo=0,hi=.05)
-        self.assertIn('보류 · 후속 검정 미진입',a.decision(st))
+        self.assertIn('on hold · follow-up test not entered',a.decision(st))
         st['OOD']['FM/A-M'].update(hi=.049)
-        self.assertIn('미달 · 후속 검정 미진입',a.decision(st))
+        self.assertIn('below threshold · follow-up test not entered',a.decision(st))
     def test_exact(self):
         p=np.array([[.2,.2,.6,0.],[.5,.4,.1,0.]])
         mu=p.mean(0)

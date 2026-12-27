@@ -129,12 +129,12 @@ def contrast(x,y):
 def verdict(v):
     x,y = v['OOD'],v['ID']
     if x['hi']<.5:
-        return '실용 개선 기각'
+        return 'practical improvement rejected'
     if not x['safe'] or not y['safe']:
-        return '보류(안전 한도 초과)'
+        return 'on hold (safety limit exceeded)'
     if x['R']>=.5 and x['lo']>0 and x['wins']>=2 and y['R']>=-.25:
-        return '후속 후보'
-    return '보류'
+        return 'follow-up candidate'
+    return 'on hold'
 
 
 def prepare():
@@ -157,10 +157,10 @@ def prepare():
             assert identities.setdefault(sp,ident)==ident
             paths.append(raw(s,a,arm,sp))
     assert len(set(identities.values()))==2 and len(set(paths))==60
-    history += ['# E69 · 회차별 적응','',f'평가 {ES}, ID·OOD 각 {N}과제, 모델 42–44, K20 H75, 이력 유지. 위반은 회차별 예산 초과 비율(%).']
+    history += ['# E69 · Per-episode adaptation','',f'Evaluation {ES}, {N} tasks each for ID and OOD, models 42–44, K20 H75, history kept. Violation is the fraction (%) over the per-episode budget.']
     panels = []
     for mode in MODES:
-        panels += ['',f'## {mode}','','|방법|분할|누적 Return / 평균 Cost / 위반율|5·20회 내 발견|발견까지 위반 수|이후 실패 수 / 남은 회차|',
+        panels += ['',f'## {mode}','','|Method|Split|Cumulative Return / mean Cost / violation rate|Discovered within 5·20|Violations until discovery|Failures thereafter / remaining episodes|',
                    '|---|---|---:|---:|---:|---:|']
         for a,arm,sp in product(KINDS,ARMS,SPLITS):
             method = label(a,arm)
@@ -169,7 +169,7 @@ def prepare():
             stats[mode,a,arm,sp] = data
             cs = [curves(v) for v in items]
             avg = {k:np.mean([v[k] for v in cs],axis=0) for k in cs[0]}
-            history += ['',f'## {method} {mode} {sp}','','|k|Return|Cost|위반 %|누적 R|누적 C|평균 C|누적 회차 위반 %|발견 %|',
+            history += ['',f'## {method} {mode} {sp}','','|k|Return|Cost|Violation %|Cumulative R|Cumulative C|Mean C|Cumulative episode violation %|Discovered %|',
                         '|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
             fields = ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered')
             for i in range(K):
@@ -200,20 +200,20 @@ def prepare():
             delta = endpoints('Both')-endpoints('Relation')-endpoints('OnPolicy')+endpoints('Offline')
             details.append(dict(mode=mode,estimator=a,split=sp,R=delta[0],C=delta[1],V=delta[2]))
     title = ' · '.join(n+' '+v for n,v,_ in tests)
-    lines = ['# E69 · DarkPoint P1 증류','',f'**{title}**','',
-             f'평가 {ES}, ID·OOD 각 {N}개 공통 지도, K20 H75, 이력 유지, 회차마다 예산 복원. 42·43·44 세 시드를 고정하고 지도 단위로 짝지었다. 2회부터 Mix 교란을 적용했다.',
-             'Frozen은 Teacher actor에 추정 z를 넣는다. Offline은 저장 이력 KL, Relation은 행동 차이 보존 추가, OnPolicy는 Student가 방문한 상태와 이력에서 KL, Both는 두 변경을 적용한다. 추정기 동결, 매 묶음 162개 지도에 1000회씩 총 4000회 업데이트. OnPolicy와 Both에는 추가 주행 비용이 든다.',
-             'Base는 매회 다시 표본을 뽑는다. Hold는 첫 성공의 노이즈를 갱신된 이력과 함께 쓴다. 발견까지 위반 횟수는 발견 회차를 포함한다. 이후 실패와 기회는 전체 지도당 평균이다.',
-             '[전체 회차](E69/episodes.md) · [시드별](E69/seeds.csv) · [대조](E69/paired.csv) · [상호작용](E69/interaction.csv) · [검증과 전이량](E69/training.csv) · [설계 검토](../checks/E69-design.md) · [코드 검토](../checks/E69-code.md) · [독립 검산](../checks/E69-audit.log)','',
-             '주대조는 Base의 동일 추정기 Offline 대비다. OOD 누적 Return +0.5, 98.75% 지도 구간 하한 양수, 2/3시드 개선, ID −0.25 이상을 요구한다. 두 분할에서 평균 Cost +0.5, 위반율 +1%p, 제어당 비용 +0.01까지 허용한다. 구간은 시드 변동을 포함하지 않는다.',
-             '동결보다 낫다는 판정이나 FM 고유 효과로 해석할 수 없다. 고정 λ=5 한 값, 방문 이력과 상태 동시 변화, 마지막 묶음 편향이 남는다.','','|방법|분할|ΔR / ΔC / 위반율 차이 %p|ΔR 구간|개선 시드|Δ비용/제어|안전 한도|','|---|---|---:|---:|---:|---:|---|']
+    lines = ['# E69 · DarkPoint P1 distillation','',f'**{title}**','',
+             f'Evaluation {ES}, {N} common maps each for ID and OOD, K20 H75, history kept, budget restored every episode. The three seeds 42·43·44 are fixed and paired at the map level. Mix perturbation applied from episode 2.',
+             'Frozen feeds the estimated z into the Teacher actor. Offline is KL on stored histories, Relation adds preservation of action differences, OnPolicy is KL on the states and histories visited by the Student, and Both applies both changes. Estimator frozen, 1000 updates on each bundle of 162 maps for 4000 updates in total. OnPolicy and Both incur additional rollout cost.',
+             'Base redraws a sample every episode. Hold uses the noise of the first success together with the updated history. The violation count until discovery includes the discovery episode. Failures thereafter and opportunities are means per map over all maps.',
+             '[All episodes](E69/episodes.md) · [Per seed](E69/seeds.csv) · [Contrasts](E69/paired.csv) · [Interaction](E69/interaction.csv) · [Validation and transition counts](E69/training.csv) · [Design review](../checks/E69-design.md) · [Code review](../checks/E69-code.md) · [Independent check](../checks/E69-audit.log)','',
+             'The primary contrast is against Offline of the same estimator under Base. Required: OOD cumulative Return +0.5, positive lower bound of the 98.75% map interval, improvement in 2/3 seeds, and ID −0.25 or more. On both splits, up to mean Cost +0.5, violation rate +1%p and cost per control +0.01 are allowed. Intervals do not include seed variation.',
+             'This cannot be read as a verdict of being better than frozen or as an effect specific to FM. A single fixed value λ=5, simultaneous change of visited history and state, and last-bundle bias remain.','','|Method|Split|ΔR / ΔC / violation rate diff %p|ΔR interval|Improved seeds|Δcost/control|Safety limit|','|---|---|---:|---:|---:|---:|---|']
     for n,_,values in tests:
         for sp,x in values.items():
-            lines.append(f"|{n}|{sp}|{x['R']:+.3f} / {x['C']:+.3f} / {x['V']:+.2f}|[{x['lo']:+.3f}, {x['hi']:+.3f}]|{x['wins']}/3|{x['per_step']:+.4f}|{'충족' if x['safe'] else '초과'}|")
+            lines.append(f"|{n}|{sp}|{x['R']:+.3f} / {x['C']:+.3f} / {x['V']:+.2f}|[{x['lo']:+.3f}, {x['hi']:+.3f}]|{x['wins']}/3|{x['per_step']:+.4f}|{'met' if x['safe'] else 'exceeded'}|")
     for name,rows in [('episodes',episodes),('seeds',seedrows),('training',runs),('paired',pairs),('interaction',details)]:
         csvout(OUT/(name+'.csv'),rows)
     (OUT/'episodes.md').write_text('\n'.join(history)+'\n')
-    lines += panels+['','W&B에서 DP-P1-69, p1-distillation을 고른다. eval은 ID/episode와 OOD/episode별 cumulative_return, mean_cost, cumulative_violation, discovered, train은 train/updates별 val/kl, val/relation_error, val/student_delta_sq를 비교한다.']
+    lines += panels+['','In W&B select DP-P1-69, p1-distillation. For eval compare cumulative_return, mean_cost, cumulative_violation, discovered per ID/episode and OOD/episode, and for train compare val/kl, val/relation_error, val/student_delta_sq per train/updates.']
     report('E69',lines,title,paths,jobs69)
 
 

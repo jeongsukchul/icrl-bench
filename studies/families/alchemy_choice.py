@@ -170,23 +170,23 @@ def summarize(cells):
     return stats
 def verdict(stats):
     g=stats['OOD_ASTEROID']['G']
-    if g['hi']<.5:return '첫 회차 후보 선별 확대 중단'
+    if g['hi']<.5:return 'stop scaling up first-episode candidate selection'
     if g['mean']>=.5 and g['lo']>0 and min(g['seeds'])>=.25 and min(stats[j]['G']['mean'] for j in ('ID_ASTEROID','OOD_DPT'))>=.25:
-        return '첫 회차 후보 가치 후보'
-    return '첫 회차 후보 가치 보류'
+        return 'first-episode candidate value: candidate'
+    return 'first-episode candidate value: on hold'
 
 def label(m):
-    return m+' [혼합 · 휴리스틱 포함]'+(' [정답 참조]' if m in ('Best8','Near8','Truth','Wrong') else '')
+    return m+' [mixed · includes heuristic]'+(' [ground-truth reference]' if m in ('Best8','Near8','Truth','Wrong') else '')
 def publish(cells):
     stats={sp+'_'+d:summarize([cells[s,sp,d] for s in SS]) for sp,d in itertools.product(SPLITS,DON)}
     dec=verdict(stats)
     write(D/'statistics.json',verdict=dec,stats=stats)
-    rules=PLAN.read_text().split('## 동결 자료와 규칙')[1].split('## 판정과 검산')[0]
-    lines=['# E291 · 공식 Symbolic Alchemy 첫 회차 후보별 행동 가치','',dec,'',
-           '오프라인 진단. 새 주행 성과는 측정하지 않았다. Fable 독립 검토 [미확인].',rules,
-           'L은 고정된 20개 질의에서 국소 손실의 합으로 작을수록 좋다. G는 FMMean−Best8, N은 FMMean−Near8, T는 Wrong−Truth다. TV는 Best8과 평균 행동 분포의 총변동 거리다. 주대조 OOD ASTEROID G, 실용 기준 0.5. 고정 세 시드에서 128개 세계를 1만 번 재표집한 대응 95% 구간이다.',
-           '', '[전체 대응 차이](E291/cells.md) · [검산](E291/check.json) · 분할/수집자/local_loss.',
-           '', '|분할과 이력|방법 또는 대조|평균|95% 구간|52 / 53 / 54|','|---|---|---|---|---|']
+    rules=PLAN.read_text().split('## Frozen data and rules')[1].split('## Verdict and verification')[0]
+    lines=['# E291 · Action value per first-episode candidate in official Symbolic Alchemy','',dec,'',
+           'Offline diagnostic. No new rollout performance was measured. Independent Fable review [unverified].',rules,
+           'L is the sum of local losses over 20 fixed queries; lower is better. G is FMMean−Best8, N is FMMean−Near8, T is Wrong−Truth. TV is the total variation distance between Best8 and the mean action distribution. Primary contrast: OOD ASTEROID G, practical threshold 0.5. Paired 95% intervals from 10,000 resamples of 128 worlds over three fixed seeds.',
+           '', '[All paired differences](E291/cells.md) · [Verification](E291/check.json) · split/collector/local_loss.',
+           '', '|Split and history|Method or contrast|Mean|95% interval|52 / 53 / 54|','|---|---|---|---|---|']
     long=lines[:7]+lines[-3:]
     for k,vals in stats.items():
         for m,v in vals.items():
@@ -236,7 +236,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E291','E291')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

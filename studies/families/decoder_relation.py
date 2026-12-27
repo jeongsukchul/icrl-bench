@@ -9,9 +9,9 @@ def paired(y,a):
     error=(a[i]-a[j])-target[:,None]
     return np.mean(abs(target)),np.mean(abs(error))
 def build():
-    lines=['# 첫 성공 회차에서 두 세계 사이의 행동 차이 판독','',
-           '사후 분석. 같은 평가 질의에서 두 세계의 Teacher 행동 차이와 판독 행동 차이 사이의 MAE다. 성공한 세계를 평가 시드로 한 번 섞고 다음 세계와 순환 짝지었다. 양쪽에 같은 번호의 이력 표본을 사용한다. 동일한 과제·시드·이력 출처 안에서 모든 비교군은 같은 짝을 사용했다. 쌍은 독립적이지 않으며 발견하지 못한 세계는 제외했다. 표본 개별 오차와 정답 코드 오차를 함께 보여준다.','',
-           '|과제|분할|이력|추정기|표현|Teacher 차이 크기|정답 코드 Δ 오차|이력 Δ 오차|42|43|44|','|'+'---|'*11]
+    lines=['# Decoding the action difference between two worlds at the first success episode','',
+           'Post hoc analysis. MAE between the Teacher action difference and the decoded action difference of two worlds on the same evaluation queries. The successful worlds were shuffled once with the evaluation seed and paired cyclically with the next world. History samples with the same index are used on both sides. Within the same task·seed·history source, all comparison arms used the same pairs. The pairs are not independent, and undiscovered worlds were excluded. Per-sample errors and ground-truth code errors are shown together.','',
+           '|Task|Split|History|Estimator|Representation|Teacher difference magnitude|Ground-truth code Δ error|History Δ error|42|43|44|','|'+'---|'*11]
     for e,sp,h in itertools.product(TASK,SPLITS,HEADS):
         ref={}
         for v in CASES:

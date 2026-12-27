@@ -64,7 +64,7 @@ def build(i):
     task,es,n,k,h,_,var=DESIGN[i]
     folder=out(i)
     jobs=[]; paths=[]; anchors={}; data={}
-    train=['|방법|시드|업데이트|초|사용 라벨|고유 과제|기억 노출|전문가 라벨 계산|신규 전이|','|---|---|---|---|---|---|---|---|---|']
+    train=['|Method|Seed|Updates|Seconds|Labels used|Unique tasks|Memory exposure|Expert label computations|New transitions|','|---|---|---|---|---|---|---|---|---|']
     if i in (175,176):
         for s in SEEDS:
             for level in ['Low','High']:
@@ -78,14 +78,14 @@ def build(i):
             row=entry[1][-1]
             a=json.loads((modeldir(i,s)/(m+'.coverage')).read_text()) if i!=173 else {}
             train.append(f"|{m}|{s}|{row['train/updates']}|{row['train/seconds']:.1f}|"+'|'.join(str(a.get(x,'—')) for x in ['labels','unique','known','calculated'])+f"|{row.get('train/fresh_steps','—')}|")
-    if i==174:train=['추가 학습 없이 [E169의 기존 학습량](../E169/training.md)과 원래 평가 배열을 사용했다.']
-    if i==173:train.extend(['','각 모델의 학습 배치는 64다. ASTEROID식은 단계별 32개씩 총 640개 이력에서 명령 시점을 뽑았다. 다른 모델은 고정 과제 1024개에서 지도 신호를 표본화했다.'])
-    if i in (175,176):train.extend(['','고유 과제는 world 기준이다. 전문가 라벨 계산 열은 DPT의 기존 전체 자료, ASTEROID식의 수집 자료를 센다. Replay는 ASTEROIDHigh 자료를 재사용하므로 자체 추가 수집만 0이다. 방문 이력과 상호작용 비용은 다르다.'])
-    follow=['|분할|방법|누적 Return|평균 Cost|위반 %|첫 발견 %|발견 후 성공 %|발견 후 기회 수|','|---'*8+'|']
-    ep=['|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|한 번 이상 성공 %|통로 변경 %|위치 실패 %|활성 %|','|---'*15+'|']
-    top=['|분할|방법|누적 Return|평균 Cost|회차 위반 %|성공 %|한 번 이상 성공 %|','|---'*7+'|']
-    seeds=['|분할|방법|시드|누적 Return|평균 Cost|회차 위반 %|성공 %|한 번 이상 성공 %|','|---'*8+'|']
-    prefix=['|분할|방법|75개 명령 내 완료 회차|누적 Return|평균 Cost|회차 위반 %|','|---'*6+'|']
+    if i==174:train=['No additional training; the [existing training amount of E169](../E169/training.md) and the original evaluation arrays were used.']
+    if i==173:train.extend(['','The training batch of each model is 64. The ASTEROID-style scheme drew command time points from 640 histories in total, 32 per stage. The other models sampled the supervision signal from 1024 fixed tasks.'])
+    if i in (175,176):train.extend(['','Unique tasks are counted by world. The expert label computation column counts the existing full data for DPT and the collected data for the ASTEROID-style scheme. Replay reuses the ASTEROIDHigh data, so only its own additional collection is 0. Visit history and interaction cost differ.'])
+    follow=['|Split|Method|Cumulative Return|Mean Cost|Violation %|First discovery %|Success % after discovery|Opportunities after discovery|','|---'*8+'|']
+    ep=['|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Succeeded at least once %|Corridor changed %|Position failure %|Active %|','|---'*15+'|']
+    top=['|Split|Method|Cumulative Return|Mean Cost|Episode violation %|Success %|Succeeded at least once %|','|---'*7+'|']
+    seeds=['|Split|Method|Seed|Cumulative Return|Mean Cost|Episode violation %|Success %|Succeeded at least once %|','|---'*8+'|']
+    prefix=['|Split|Method|Episodes completed within 75 commands|Cumulative Return|Mean Cost|Episode violation %|','|---'*6+'|']
     def cols(d,fields,t=-1):return fmt(d[key][t] if key in d else np.nan for key in fields.split())
     main='cumulative_return mean_cost cumulative_violation mean_success discovered'
     for m in methods(i):
@@ -119,9 +119,9 @@ def build(i):
             for m in (*BASE,*HEADS,*[x+'Step' for x in DIST]):
                 np.testing.assert_array_equal(data[sp,'L01'+m],data[sp,'L01'+m+'Last'])
             for m in DIST:np.testing.assert_array_equal(data[sp,'L01'+m],data[sp,'L01'+m+'Step'])
-        (folder/'repeat.md').write_text('최초 성공 다음 회차부터 3시드의 기회를 합산했다. 발견된 과제 집합은 방법마다 다르다.\n\n'+'\n'.join(follow)+'\n')
+        (folder/'repeat.md').write_text('Opportunities of the 3 seeds were summed from the episode after the first success. The set of discovered tasks differs per method.\n\n'+'\n'.join(follow)+'\n')
         (folder/'commands.md').write_text('\n'.join(prefix)+'\n')
-    contrasts=['|분할|대조|Δ Return|95%|시드 42 / 43 / 44|Δ Cost|Δ 위반 %p|','|---'*7+'|']
+    contrasts=['|Split|Contrast|Δ Return|95%|Seed 42 / 43 / 44|Δ Cost|Δ violation %p|','|---'*7+'|']
     primary={}; safes=[]
     for sp in SPLITS:
         def val(m):return data[sp,m]
@@ -142,7 +142,7 @@ def build(i):
                 valid=rec['mean'] is not None and rec['valid']>=3800
                 if rec['mean'] is not None:np.testing.assert_allclose(rec['mean'],mean)
                 lo,hi=rec['low'],rec['high']
-            ci=f'{lo:+.3f} ~ {hi:+.3f}' if valid else '위험 일치 불가'
+            ci=f'{lo:+.3f} ~ {hi:+.3f}' if valid else 'risk matching not possible'
             effect=f'{mean:+.3f}' if valid else '—'
             costs=f"{d[1].mean():+.4f}|{100*d[1].mean():+.3f}" if i!=176 else '—|—'
             contrasts.append(f'|{sp}|{title}|{effect}|{ci}|'+ ' / '.join(f'{x:+.3f}' for x in sd)+'|'+costs+'|')
@@ -151,46 +151,46 @@ def build(i):
             def gap(l,suffix=''):
                 p=f'L{l:02d}'
                 return avg([p+m+suffix for m in DIST])-val(p+'Point'+suffix)
-            delta('길이 상호작용 75−1',gap(75)-gap(1),True)
-            delta('마지막만 채점 75−1',gap(75,'Last')-gap(1,'Last'))
+            delta('length interaction 75−1',gap(75)-gap(1),True)
+            delta('last-only scoring 75−1',gap(75,'Last')-gap(1,'Last'))
             for l in sorted(LENS):
                 p=f'L{l:02d}'
-                delta(p+' 분포−Point',gap(l))
+                delta(p+' distribution−Point',gap(l))
                 safes.append(gap(l)[1].mean()<=.01)
-                for b in BASE:delta(p+' 분포−'+b,avg([p+x for x in DIST])-val(p+b))
-                delta(p+' 고정−재추출',avg([p+x for x in DIST])-avg([p+x+'Step' for x in DIST]))
-        elif i==174:delta('분포−Point',avg(['Write'+x for x in DIST])-val('WritePoint'),True)
+                for b in BASE:delta(p+' distribution−'+b,avg([p+x for x in DIST])-val(p+b))
+                delta(p+' fixed−redraw',avg([p+x for x in DIST])-avg([p+x+'Step' for x in DIST]))
+        elif i==174:delta('distribution−Point',avg(['Write'+x for x in DIST])-val('WritePoint'),True)
         else:
             old=val('DPTMemory')-val('ASTEROIDMemory')
             high=val('DPTHigh')-val('ASTEROIDHigh')
-            delta('기존 격차−고예산 격차',old-high,True)
-            delta('기존 DPT−ASTEROID',old)
-            delta('저예산 DPT−ASTEROID',val('DPTLow')-val('ASTEROIDLow'))
-            delta('고예산 DPT−ASTEROID',high)
+            delta('existing gap−high-budget gap',old-high,True)
+            delta('existing DPT−ASTEROID',old)
+            delta('low-budget DPT−ASTEROID',val('DPTLow')-val('ASTEROIDLow'))
+            delta('high-budget DPT−ASTEROID',high)
             delta('Replay−ASTEROID',val('DPTReplay')-val('ASTEROIDHigh'))
             for m in BASE:
                 diff=val(m+'High')-val(m+'Memory')
-                delta(m+' 고예산−기존',diff)
+                delta(m+' high-budget−existing',diff)
                 safes.append(diff[1].mean()<=.01)
     mean,lo,hi,sd,valid=primary['OOD']
     margin=1.5 if i==176 else .5
     good=valid and mean>=margin and lo>0 and min(sd)>0
-    status='지지 후보' if good else '확대 중단' if valid and hi<margin else '보류'
+    status='support candidate' if good else 'expansion stopped' if valid and hi<margin else 'on hold'
     if i==173 and (min(data[sp,f'L{l:02d}Oracle'][0].mean()/20 for sp in SPLITS for l in LENS)<.95 or primary['ID'][0]<-.5):
-        status='보류 (정답 제어기 또는 ID 기준)'
+        status='on hold (ground-truth controller or ID criterion)'
     if i in (175,176) and (data['OOD','DPTMemory'][0]-data['OOD','ASTEROIDMemory'][0]).mean()<=0:
-        status='보류 (기존 격차 비양수)'
-    verdict=f'{status} · OOD {mean:+.3f} [{lo:+.3f}, {hi:+.3f}]' if valid else '보류 · OOD 위험 일치 불가'
-    if safes and i!=176:verdict+=' · 상대 안전 한도 '+('충족' if all(safes) else '초과 조건 있음')
-    notes={173:'분포−Point 차이의 L75−L1. 원본과 별도인 종단 피드백 과제다. 고정은 회차당 한 가설, Step은 매 명령 다시 추출, Last는 마지막 명령만 채점한다. [75명령 예산](E173/commands.md) · [발견과 반복 성공](E173/repeat.md)',
-           174:'세 분포 평균−Point. E169 후향 진단, 전체 회차 위반율 15%에 맞춘 인접 중단 기준의 혼합 기댓값이다. 정지 이후 회차도 분모에 포함한다. 미도달 방법은 원래 값이다. [활성 위반율과 전 곡선](E174/frontier.md)',
-           175:'기존 DPT−ASTEROID 격차에서 고예산 격차를 뺐다. 동일 지도 라벨 수, 방문 이력과 상호작용 비용은 다르다.',
-           176:'기존 DPT−ASTEROID 격차에서 고예산 격차를 뺐다. 48개 규칙 단위 재표집. 유효 선택은 회차당 1개다.'}
+        status='on hold (existing gap not positive)'
+    verdict=f'{status} · OOD {mean:+.3f} [{lo:+.3f}, {hi:+.3f}]' if valid else 'on hold · OOD risk matching not possible'
+    if safes and i!=176:verdict+=' · relative safety limit '+('met' if all(safes) else 'exceeded in some conditions')
+    notes={173:'L75−L1 of the distribution−Point difference. A terminal-feedback task separate from the original. Fixed is one hypothesis per episode, Step redraws at every command, and Last scores only the last command. [75-command budget](E173/commands.md) · [Discovery and repeat success](E173/repeat.md)',
+           174:'Three-distribution mean−Point. E169 retrospective diagnostic, the mixture expectation of adjacent stopping thresholds matched to an overall episode violation rate of 15%. Episodes after stopping are also in the denominator. Methods that do not reach it keep their original values. [Active violation rate and full curves](E174/frontier.md)',
+           175:'The high-budget gap was subtracted from the existing DPT−ASTEROID gap. Same number of map labels; visit history and interaction cost differ.',
+           176:'The high-budget gap was subtracted from the existing DPT−ASTEROID gap. Resampling over 48 rule units. There is 1 valid choice per episode.'}
     lines=[f'# E{i} · {task} · {var}','',verdict,'',notes[i],
-        f'학습 42·43·44, 평가 {es}, ID·OOD 각 {n}, K={k}, H={h if i!=173 else "1·5·10·25·50·75"}. 회차 간 이력 유지. '+('비용과 예산 없음.' if i==176 else '매회 예산 0 복원.'),
-        '대응 4천 회 95% 구간은 학습 시드 변동을 포함하지 않는다. 개발 과제 탐색 결과다.',
-        f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [학습량](E{i}/training.md). W&B에서 config.method로 그룹화하고 OOD/episode에 cumulative_return, mean_cost, cumulative_violation을 비교한다. ID도 동일하다. 주행은 job_type=eval, 학습은 train, E174는 diagnostic을 사용한다.','']
-    if i==174:lines.append('ID는 일부 방법이 원래 15% 미만이어서 같은 위험으로 비교할 수 없다. OOD 유효 재표집 '+str(json.loads((folder/'OOD.json').read_text())['valid'])+'/4000.')
+        f'Training 42·43·44, evaluation {es}, {n} each for ID and OOD, K={k}, H={h if i!=173 else "1·5·10·25·50·75"}. History kept across episodes. '+('No cost or budget.' if i==176 else 'Budget 0 restored every episode.'),
+        'The paired 4,000-draw 95% interval does not include training-seed variation. These are development-task exploration results.',
+        f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [Training amount](E{i}/training.md). In W&B, group by config.method and compare cumulative_return, mean_cost, cumulative_violation on OOD/episode. ID is the same. Use job_type=eval for rollouts, train for training, and diagnostic for E174.','']
+    if i==174:lines.append('On ID some methods are originally below 15%, so they cannot be compared at the same risk. OOD valid resamples '+str(json.loads((folder/'OOD.json').read_text())['valid'])+'/4000.')
     for name,table in [('episodes',ep),('seeds',seeds),('training',train)]:
         (folder/(name+'.md')).write_text('\n'.join(table)+'\n')
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
@@ -198,4 +198,4 @@ def build(i):
     report('E'+str(i),lines+['']+contrasts+['']+top,verdict,paths,lambda:jobs)
     if i!=174:
         draft=folder/'draft.md'
-        draft.write_text(draft.read_text().replace(f'config.experiment_id=E{i}, train을',f'config.experiment_id=E{i}, eval 또는 train을'))
+        draft.write_text(draft.read_text().replace(f'config.experiment_id=E{i}, train,',f'config.experiment_id=E{i}, eval or train,'))

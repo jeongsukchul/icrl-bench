@@ -22,18 +22,18 @@ def launch(i,m,kind,idx):
     if kind=='A6000':return remote(f'bash studies/families/fixed_a6000.sh {idx} {m} {i}')
     return ['bash',str(P/'commit_gpu.sh'),idx,f'E{i}-{900+ARMS.index(m)}','fixed_trial.py',str(i),m]
 def dashboard(state,cfg):
-    rows=['# 메인 연구 진행표','',time.strftime('%F %T KST')+' · [설계](E242/registered.md) · [로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
-          '각 방법은 시드 3×3과 ID·OOD를 모두 포함한다. [혼합 · 휴리스틱 포함] [휴리스틱] 1회차 종료 후 한 번 교체하거나 유지한다. 원격 수는 검산을 위해 전송한 파일 기준이다.','',
-          '|실험|과제|장비|ASTEROID|DPT|FM|원자료|결과|','|---|---|---|---|---|---|---|---|']
+    rows=['# Main study progress table','',time.strftime('%F %T KST')+' · [Design](E242/registered.md) · [Local W&B](http://127.0.0.1:8080/sukchul/icrl-bench)','',
+          'Each method includes all of the 3×3 seeds and ID·OOD. [mixed · includes heuristic] [heuristic] After episode 1 ends, swap once or keep. Remote counts are based on the files transferred for verification.','',
+          '|Experiment|Task|Device|ASTEROID|DPT|FM|Raw data|Result|','|---|---|---|---|---|---|---|---|']
     for i,c in cfg.items():
         def show(m):
-            if out(i).with_suffix('.md').exists():return '검산 완료'
+            if out(i).with_suffix('.md').exists():return 'Verification complete'
             v=state.get(key(i,m),{})
-            return v.get('state','대기')+' '+v.get('device','')
+            return v.get('state','waiting')+' '+v.get('device','')
         count=sum(path(i,m,*q).exists() for m in ARMS for q in pairs(c))
-        flag=f'[보고서](../E{i}.md)' if out(i).with_suffix('.md').exists() else show('report')
+        flag=f'[Report](../E{i}.md)' if out(i).with_suffix('.md').exists() else show('report')
         rows.append('|'+ '|'.join([f'[E{i}](../E{i}/manifest.json)',c['comparison_suite'],c['gpu'],*map(show,ARMS),str(count)+'/54',flag])+'|')
-    rows+=['','Door는 CPU 별도로 [E241](../E241/status.md)에 기록한다. 실행·오류·검토는 [진행 로그](../../../RESEARCH.log)에 남긴다.']
+    rows+=['','Door is recorded separately on CPU in [E241](../E241/status.md). Runs, errors and reviews are left in the [progress log](../../../RESEARCH.log).']
     tmp=D/'status.tmp';tmp.write_text('\n'.join(rows)+'\n');tmp.replace(D/'status.md')
     write(J,**state)
 def run(dry=False):
@@ -50,7 +50,7 @@ def run(dry=False):
         state[key(i,m)]=dict(state=phase,device=device,pid=pid,timestamp=time.time(),elapsed_sec=round(elapsed,2))
         log(f'E{i} {m} {phase} {device} · {elapsed:.0f}s')
         write(J,**state)
-    def failed(i):return any(state.get(key(i,m),{}).get('state')=='격리' for m in (*ARMS,'report'))
+    def failed(i):return any(state.get(key(i,m),{}).get('state')=='quarantined' for m in (*ARMS,'report'))
     def done(i):return out(i).with_suffix('.md').exists()
     def todos(kind):
         for m in ARMS:
@@ -63,13 +63,13 @@ def run(dry=False):
         dashboard(state,cfg);return
     if not (P/'fixed_report.py').is_file():raise RuntimeError('reporter missing')
     for v in state.values():
-        if v['state']=='실행' and v['pid'] and os.path.exists('/proc/'+str(v['pid'])):raise RuntimeError('running child, inspect first')
+        if v['state']=='running' and v['pid'] and os.path.exists('/proc/'+str(v['pid'])):raise RuntimeError('running child, inspect first')
     def start(i,m,args,dev):
         with (L/f'E{i}-pipeline.log').open('a') as f:
             print(time.strftime('%F %T'),m,dev,flush=True,file=f)
             proc=sub.Popen(args,stdout=f,stderr=sub.STDOUT,stdin=sub.DEVNULL)
         active[i,m]=(proc,dev)
-        mark(i,m,'실행',dev,proc.pid)
+        mark(i,m,'running',dev,proc.pid)
     for i in Q:
         ticket=ROOT/f'chat/main-review/E{i}.json'
         if not ticket.exists() and not done(i):sub.run([sys.executable,str(P/'main_review_watch.py'),'enroll',f'E{i}',str(os.getpid())],check=True)
@@ -79,17 +79,17 @@ def run(dry=False):
             if rc is None:continue
             del active[i,m]
             if rc==8 and m!='report':
-                cool[dev]=time.time()+60;mark(i,m,'잠금대기',dev);continue
+                cool[dev]=time.time()+60;mark(i,m,'lock wait',dev);continue
             try:
                 if rc!=0:raise RuntimeError(f'exit {rc}')
                 if m=='report':assert done(i)
                 else:
                     if dev.startswith('A6000'):pull(i,m)
                     assert full(i,m,cfg[i])
-                mark(i,m,'완료',dev)
+                mark(i,m,'complete',dev)
             except Exception:
                 with (L/f'E{i}-pipeline.log').open('a') as f:traceback.print_exc(file=f)
-                mark(i,m,'격리',dev)
+                mark(i,m,'quarantined',dev)
         for i,c in cfg.items():
             if paused(i) or failed(i) or done(i):continue
             if not any(a==i for a,m in active) and all(full(i,m,c) for m in ARMS) and (P/'fixed_report.py').exists() and not any(m=='report' for a,m in active):
@@ -99,7 +99,7 @@ def run(dry=False):
             if not queue:continue
             try:available=list(inventory(kind))
             except Exception as exc:
-                if time.time()-prev.get(kind,0)>300:log(kind+' 조회 실패, 배정 보류 '+str(exc)[:100]);prev[kind]=time.time()
+                if time.time()-prev.get(kind,0)>300:log(kind+' query failed, assignment on hold '+str(exc)[:100]);prev[kind]=time.time()
                 continue
             for idx in available:
                 dev=kind+'-'+idx
@@ -110,7 +110,7 @@ def run(dry=False):
         dashboard(state,cfg)
         if not active and all(done(i) or failed(i) or paused(i) for i in Q):break
         time.sleep(12)
-    log('현재 등록 묶음 종료 · '+str({i:'보고' if done(i) else '격리' if failed(i) else '중단' for i in Q}))
+    log('Current registered batch finished · '+str({i:'reported' if done(i) else 'quarantined' if failed(i) else 'stopped' for i in Q}))
 if __name__=='__main__':
     assert sys.argv[1:] in (['check'],['run'])
     run(sys.argv[1]=='check')

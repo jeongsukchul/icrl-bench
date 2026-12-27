@@ -8,12 +8,12 @@ import numpy as np
 def check():
     x=np.zeros((3,256,3))
     d={key:x for key in s.product(s.RESETS,s.SPLITS)}
-    assert s.judge(d,None)=='기각'
+    assert s.judge(d,None)=='rejected'
     x[:,:,0]=1
-    assert s.judge(d,None)=='통과'
-    assert s.judge(d,{key:.012 for key in d})=='기각'
+    assert s.judge(d,None)=='passed'
+    assert s.judge(d,{key:.012 for key in d})=='rejected'
     x[:,:,0]=.2
-    assert s.judge(d,None)=='미결'
+    assert s.judge(d,None)=='inconclusive'
     def dummy(seed,a,sp,reset):
         metrics={m:{k:np.zeros((256,20)) for k in ('return','cost','violation','discovered','prior_hit','length')}
                  for m in s.ARMS[a]}
@@ -21,7 +21,7 @@ def check():
         return metrics,sp,[dict(stage=stage,reset=reset,split=sp,method=m,seed=seed,episodes=5120 if stage=='all' else 0,
                 reward=0,cost=0,over=0,steps=384000,sigma=0,z_dist_sum=0,post_count=0) for m in metrics for stage in ('all','later','after_safe','after_violation')],sp
     def end(e,lines,verdict,paths,jobs):
-        assert len(paths)==36 and verdict=='기각'
+        assert len(paths)==36 and verdict=='rejected'
         rows=list(jobs())
         assert len(set(m['id'] for m,_ in rows))==66 and all(len(x)==20 for _,x in rows)
     with TemporaryDirectory() as tmp:

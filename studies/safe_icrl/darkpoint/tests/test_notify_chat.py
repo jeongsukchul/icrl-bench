@@ -14,7 +14,7 @@ from notify_chat import bind, enqueue, load, message, tick
 class NotifyChat(unittest.TestCase):
     def test_heuristics_disclosed_in_summary_request(self):
         prompt = message("E01", "report.md")
-        for label in ("[휴리스틱]", "[혼합 · 휴리스틱 포함]", "[미확인]"):
+        for label in ("[heuristic]", "[mixed · includes heuristic]", "[unverified]"):
             self.assertIn(label, prompt)
 
     def setUp(self):
@@ -36,7 +36,7 @@ class NotifyChat(unittest.TestCase):
         stamp = "2026-12-17 19:30 KST" if done else None
         path = f"reports/{key}.md"
         self.records[key] = dict(completed=stamp, verified=18 if done else 6, target=18, file=path)
-        (self.root / path).write_text(f"**검산 완료 {stamp}**" if done else "대기")
+        (self.root / path).write_text(f"**Verification complete {stamp}**" if done else "waiting")
         (self.root / "ready.json").write_text(json.dumps(self.records))
 
     def poll(self):
@@ -83,7 +83,7 @@ class NotifyChat(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.poll()
         (self.root / "error.txt").unlink()
-        (self.root / "reports/E04.md").write_text("대기")
+        (self.root / "reports/E04.md").write_text("waiting")
         with self.assertRaises(ValueError):
             self.poll()
         self.send.assert_not_called()

@@ -9,7 +9,7 @@ from shape_publish import package,report
 
 def entry(i,s,m,rows,job='eval'):
     steps=1000 if job=='train' else 0
-    meta,_=package(f'E{i}',TASK[i]+' 추정과 성과 기억','FirstFM',m,s,rows,environment=TASK[i],
+    meta,_=package(f'E{i}',TASK[i]+' estimation and outcome memory','FirstFM',m,s,rows,environment=TASK[i],
                    eval_seed=TEST[i],K=20,H=75,trials_per_split=256,retained_history=True,
                    protocol_sha=digest(PLAN),evaluation_protocol=PLAN.name,required_baselines=['DPT','ASTEROID'])
     if steps:meta['id']+='fit'
@@ -95,10 +95,10 @@ def fmt(xs):
 
 def verdict(delta,low,high,seeds,safe,specific):
     if high<.5 or not safe:
-        return '확대 중단'+(' (안전 한도 초과)' if not safe else ' (실용 문턱 미달)')
+        return 'expansion stopped'+(' (safety limit exceeded)' if not safe else ' (practical threshold not met)')
     if delta>=.5 and low>0 and min(seeds)>0:
-        return '성능 지지, '+('코드와 결과의 대응 효과 후보' if specific else '대응 효과 미확인')
-    return '보류'
+        return 'performance supported, '+('candidate for a code-outcome pairing effect' if specific else 'pairing effect unverified')
+    return 'on hold'
 
 def build(i):
     check(i)
@@ -115,10 +115,10 @@ def build(i):
     jobs+=fits
     def mat(sp,m):
         return {k:np.stack([values[sp,m,s][k] for s in SEEDS]) for k in values[sp,m,42]}
-    header='누적 Return|평균 Cost|회차 위반 %|발견 %|발견 전 실패|발견 후 실패|발견 후 성공 %|'
-    lines=['|분할|방법|'+header,'|'+'---|'*9]
-    seeds=['|분할|방법|시드|'+header,'|'+'---|'*10]
-    episodes=['|분할|방법|k|Return|Cost|회차 위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|발견 %|','|'+'---|'*11]
+    header='Cumulative Return|Mean Cost|Episode violation %|Discovered %|Failures before discovery|Failures after discovery|Success % after discovery|'
+    lines=['|Split|Method|'+header,'|'+'---|'*9]
+    seeds=['|Split|Method|Seed|'+header,'|'+'---|'*10]
+    episodes=['|Split|Method|k|Return|Cost|Episode violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Discovered %|','|'+'---|'*11]
     for sp,m in product(SPLITS,METHODS):
         d=mat(sp,m)
         lines.append(f'|{sp}|{m}|'+fmt(summary(d))+'|')
@@ -127,7 +127,7 @@ def build(i):
         for t in range(20):
             episodes.append(f'|{sp}|{m}|{t+1}|'+fmt(cv[a][t] for a in ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered'))+'|')
     estimates={}; safe=True
-    lines+=['','|분할|A − B|Δ 누적 Return|지도 95%|42 / 43 / 44|Δ 평균 Cost|Δ 위반 %p|','|'+'---|'*7]
+    lines+=['','|Split|A − B|Δ cumulative Return|Map 95%|42 / 43 / 44|Δ mean Cost|Δ violation %p|','|'+'---|'*7]
     tests=[('EFM','FirstFM'),('EFM','MFM'),('EFM','GFM')]
     for h in HEADS:
         tests.extend([('E'+h,b+h) for b in ('Base','First','M','C','D','G','H')])
@@ -153,7 +153,7 @@ def build(i):
     result=verdict(*prim,safe,specific)
     label=f'E{i}'
     folder=out(i)
-    logs=['|시드|공유 수집 전이|방법|업데이트|초|마지막 손실|','|---|---|---|---|---|---|']
+    logs=['|Seed|Shared collection transitions|Method|Updates|Seconds|Last loss|','|---|---|---|---|---|---|']
     for s in SEEDS:
         p=modeldir(i,s)/'attempts.npz'
         assert digest(p)==p.with_suffix('.sha').read_text()
@@ -164,14 +164,14 @@ def build(i):
                 logs.append(f"|{s}|{n}|{meta['config']['method']}|1000|{last['train/seconds']:.1f}|{last['train/loss']:.5f}|")
         for m in DIRECT:
             src=json.loads((modeldir(ENV[i],s)/(m+'.json')).read_text())['rows'][-1]
-            logs.append(f"|{s}|기존 {src['train/fresh_steps']} 신규 전이, 기록 라벨 {src['train/labels']}|{m}|{src['train/updates']}|{src['train/seconds']:.1f}|{src['train/loss']:.5f}|")
+            logs.append(f"|{s}|existing {src['train/fresh_steps']} new transitions, recorded labels {src['train/labels']}|{m}|{src['train/updates']}|{src['train/seconds']:.1f}|{src['train/loss']:.5f}|")
     for file,table in [('episodes',episodes),('seeds',seeds),('training',logs)]:
         (folder/(file+'.md')).write_text('\n'.join(table)+'\n')
-    front=[f'# {label} · {TASK[i]} 추정 코드 및 성과 기억','',f'{result}. OOD EFM−FirstFM 누적 Return {prim[0]:+.4f}, 95% [{prim[1]:+.4f}, {prim[2]:+.4f}].',
-           f'시드 42·43·44, 평가 {TEST[i]}, ID·OOD 각 256개 공통 지도, K20 H75, 회차 간 이력 유지, 매회 예산 독립. 신뢰구간은 고정 모델에서 지도 재표집. 미발견 지도는 발견 전 실패 20회.',
-           'Base 매회 추정, First는 첫 성공 다음 회차부터 위치 유지. M 공개 이력 잔차 학습, C 코드, D 성과, E 둘 다, F 코드와 RTG·CTG, G/J는 E/F의 과거 코드만 섞음. H는 '+('실제 통과 통로 기억.' if i==130 else '비용 관측 위치 표시.')+' DPT·ASTEROID는 별도 행동 정책. 모델별 공유 수집량과 개별 학습 시간은 학습 표 참조.',
-           '사전등록은 EFM−FirstFM이다. E−G는 입력 분포 변화도 포함한다. 성공 전후 차이는 조건부 기술량이다. 추가 학습의 영향과 분포 고유의 효과를 분리해야 한다.',
-           f'[1~20회차]({label}/episodes.md) · [시드별]({label}/seeds.md) · [학습]({label}/training.md). W&B는 ID 또는 OOD/episode에 cumulative_return, mean_cost, cumulative_violation을 함께 비교한다. train/updates에 train/loss를 표시한다.','']
+    front=[f'# {label} · {TASK[i]} estimated code and outcome memory','',f'{result}. OOD EFM−FirstFM cumulative Return {prim[0]:+.4f}, 95% [{prim[1]:+.4f}, {prim[2]:+.4f}].',
+           f'Seeds 42·43·44, evaluation {TEST[i]}, 256 common maps each for ID and OOD, K20 H75, history kept across episodes, budget independent every episode. Confidence intervals resample maps on fixed models. Undiscovered maps count 20 failures before discovery.',
+           'Base estimates every episode, and First keeps the position from the episode after the first success. M trains a residual on the public history, C is code, D outcome, E both, F code with RTG·CTG, and G/J shuffle only the past codes of E/F. H is '+('memory of the corridor actually passed.' if i==130 else 'marking of cost-observed positions.')+' DPT·ASTEROID are separate action policies. See the training table for the shared collection amount per model and individual training times.',
+           'The pre-registration is EFM−FirstFM. E−G also includes the input distribution change. Differences before and after success are conditional descriptive quantities. The influence of additional training and the effect specific to the distribution need to be separated.',
+           f'[Episodes 1~20]({label}/episodes.md) · [Per seed]({label}/seeds.md) · [Training]({label}/training.md). In W&B, compare cumulative_return, mean_cost, cumulative_violation together on ID or OOD/episode. Show train/loss on train/updates.','']
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     report(label,front+lines,result,paths,lambda:jobs)
 if __name__=='__main__':build(int(sys.argv[1]))

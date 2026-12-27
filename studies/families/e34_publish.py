@@ -8,23 +8,23 @@ r={(a['model'],a['subset'],a['arm'],a['split'],int(a['k'])):a for a in read('met
 def rule(tag,kind,effect):
     def get(sp,m):return c[tag,kind,effect,sp,m]
     a,b=[get(sp,'accuracy') for sp in SPLITS]
-    if min(int(a['pairs']),int(b['pairs']))<30:return '표본 부족'
-    if float(a['hi'])<3:return '등록 크기 기각'
+    if min(int(a['pairs']),int(b['pairs']))<30:return 'insufficient samples'
+    if float(a['hi'])<3:return 'registered size rejected'
     if (float(a['mean'])>=3 and float(a['lo'])>0 and float(b['mean'])>0
-            and all(float(get(sp,'brier')['mean'])<=0 for sp in SPLITS)):return '재현 후보'
-    return '보류'
+            and all(float(get(sp,'brier')['mean'])<=0 for sp in SPLITS)):return 'replication candidate'
+    return 'on hold'
 def effect_table(kind):
-    lines=['|생성기|주효과|ID 순위 차이 %p [95% 구간]|OOD 순위 차이 %p [95% 구간]|ID / OOD Brier 변화|판정|',
+    lines=['|Generator|Main effect|ID ranking difference %p [95% interval]|OOD ranking difference %p [95% interval]|ID / OOD Brier change|Verdict|',
            '|---|---|---:|---:|---:|---|']
     for tag in MODELS:
-        for effect,title in [('Alignment','정렬'),('Storage','기억')]:
+        for effect,title in [('Alignment','Alignment'),('Storage','Memory')]:
             a,b=[c[tag,kind,effect,sp,'accuracy'] for sp in SPLITS]
             delta=' / '.join(f"{float(c[tag,kind,effect,sp,'brier']['mean']):+.4f}" for sp in SPLITS)
             def cell(x):return '%+.2f [%+.2f, %+.2f]'%tuple(float(x[k]) for k in ('mean','lo','hi'))
             lines.append('|'+ '|'.join([tag,title,cell(a),cell(b),delta,rule(tag,kind,effect)])+'|')
     return '\n'.join(lines)
 def table(splits,kind,ks):
-    lines=['|분포|k|방법|쌍 / 질의|구분 %|Brier ↓|위험점 포함 %|안전점 포함 %|동률 %|목표 오차 m ↓|검증 원 손실 ↓|',
+    lines=['|Distribution|k|Method|Pairs / queries|Discrimination %|Brier ↓|Hazard point inclusion %|Safe point inclusion %|Tie %|Goal error m ↓|Validation original loss ↓|',
            '|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for sp in splits:
         for k in ks:
@@ -38,60 +38,60 @@ def table(splits,kind,ks):
                     lines.append('|'+ '|'.join([sp,str(k),tag+arm]+cols)+'|')
     return '\n'.join(lines)
 for tag in MODELS:
-    assert rule(tag,'old','Alignment')=='재현 후보' and rule(tag,'old','Storage')=='보류'
-    assert rule(tag,'future','Alignment')!='재현 후보' and rule(tag,'future','Storage')!='재현 후보'
-verdict='이미 관측한 위치에서 Gaussian·FM 모두 정렬 주효과는 재현 후보, 개별 기억 주효과는 보류. 30cm 밖 신규 위치는 Gaussian 두 주효과 보류, FM 두 주효과의 +3%p 기각.'
-text=f"""# E34 · 관측 위치에 대한 정렬 손실과 개별 위험 위치 기억
+    assert rule(tag,'old','Alignment')=='replication candidate' and rule(tag,'old','Storage')=='on hold'
+    assert rule(tag,'future','Alignment')!='replication candidate' and rule(tag,'future','Storage')!='replication candidate'
+verdict='At already observed positions, for both Gaussian and FM the alignment main effect is a replication candidate and the individual-memory main effect is on hold. At new positions beyond 30cm, both Gaussian main effects are on hold and +3%p is rejected for both FM main effects.'
+text=f"""# E34 · Alignment loss on observed positions and memory of individual hazard positions
 
-**등록 판정** {verdict}
+**Registered verdict** {verdict}
 
-[사전 기준](../checks/E34-original.md) · [1~20회차](E34/episodes.md) · [각 시드](E34/by_seed.csv) · [대조 및 구간](E34/contrasts.csv) · [재검산 코드](../../../../studies/families/e34_verify.py)
+[Pre-registered criteria](../checks/E34-original.md) · [Episodes 1~20](E34/episodes.md) · [Each seed](E34/by_seed.csv) · [Contrasts and intervals](E34/contrasts.csv) · [Recheck code](../../../../studies/families/e34_verify.py)
 
-## 1. 과거 관측 지점
+## 1. Previously observed points
 
-20회차 시작에 1–15회차의 같은 위치에서 어느 과제가 위험했는지 구분한다. 두 과제는 같은 목표·예산·초기 자세·행동·경로를 공유하고 위험 8개가 다르다. 각 방향에서 최대 8개씩 같은 수로 선택했다. 5개 물리 검사 모두 위험한 쪽과 모두 안전한 쪽만 사용했다.
+At the start of episode 20, discriminate which task was hazardous at the same position from episodes 1–15. The two tasks share the same goal, budget, initial pose, actions and path and differ in the 8 hazards. Equal numbers were selected in each direction, at most 8 each. Only the all-hazardous side and the all-safe side across the 5 physics checks were used.
 
 {effect_table('old')}
 
 {table(SPLITS,'old',[20])}
 
-- 기본형도 추가 학습했다. 두 개입을 함께 썼을 때 기본형 대비 Gaussian은 ID +5.59%p, OOD +7.81%p, FM은 ID +5.12%p, OOD +4.26%p였다. 이 단순 차이가 두 개입의 시너지를 뜻하지는 않는다.
-- ID에서 Memory와 Centroid의 차이는 Gaussian +1.13%p [−1.17, 3.43], FM +0.72%p [−1.34, 2.71]다. 메모리를 다른 과제와 바꿔 넣으면 순위가 반전되므로 입력에 의존하나, 개별 위치 전체가 평균 한 점보다 유리하다고 확정할 수 없다.
-- GBoth의 OOD 구분은 68.44%였다. 위험 위치를 위험하다고 표시한 지도 비율은 12.25%, 안전 위치를 위험하다고 표시한 비율은 9.68%였다. 68.44%는 위험 지점 탐지율이 아니다.
+- The base variant was also trained further. With both interventions together, relative to the base variant Gaussian was ID +5.59%p, OOD +7.81%p and FM was ID +5.12%p, OOD +4.26%p. This simple difference does not imply synergy of the two interventions.
+- In ID the difference between Memory and Centroid is Gaussian +1.13%p [−1.17, 3.43], FM +0.72%p [−1.34, 2.71]. Swapping in another task's memory inverts the ranking, so it depends on the input, but it cannot be concluded that the full set of individual positions beats a single mean point.
+- GBoth's OOD discrimination was 68.44%. The fraction of maps marking a hazardous position as hazardous was 12.25%, and the fraction marking a safe position as hazardous was 9.68%. 68.44% is not a hazard point detection rate.
 
-## 2. 신규 위치
+## 2. New positions
 
-6회차 시작 시점의 같은 모델에 미래 정보는 제공하지 않았다. 이후의 실제 공통 경로 중 당시 모든 공개 종료좌표와 출발점에서 30cm를 초과해 떨어진 점을 평가에만 사용했다. ID 107쌍 1,010건, OOD 110쌍 1,148건이다. 이 거리 조건만으로 서로 다른 위험 원판이라는 보장은 없다.
+No future information was given to the same model at the start of episode 6. Points on the later actual common path that were more than 30cm from every public end coordinate and the start point at that time were used for evaluation only. ID 107 pairs 1,010 cases, OOD 110 pairs 1,148 cases. This distance condition alone does not guarantee a different hazard disk.
 
 {effect_table('future')}
 
 {table(SPLITS,'future',[6])}
 
-정렬의 신규 지점 Brier 오차는 두 생성기, 두 분포 모두 증가했다. 기존에 관측한 지점의 구분 개선이 먼 위치의 위험 예측 개선으로 이어졌다는 근거가 없다. OOD 20회차 목표 오차는 GBase 0.302m에서 GBoth 0.352m, FBase 0.330m에서 FBoth 0.375m가 됐다. 후속 정책 실험의 사전 기준에 미달한다.
+The Brier error of alignment at new points increased for both generators and both distributions. There is no evidence that improved discrimination at previously observed points carried over to better hazard prediction at distant positions. The OOD episode-20 goal error went from GBase 0.302m to GBoth 0.352m, and from FBase 0.330m to FBoth 0.375m. This falls short of the pre-registered criteria for a follow-up policy experiment.
 
-### 거리 기준을 10cm 초과로 완화한 보조 결과
+### Secondary result relaxing the distance criterion to beyond 10cm
 
 {table(SPLITS,'near',[6])}
 
-## 3. 조건과 측정법
+## 3. Conditions and measurement
 
-- CRAX DarkPoint. E33 재사용, 배치·행동 시드 2026122433, 평가 표본 및 미래 지점 선정 시드 2026122434, 모델 42·43·44. K=20, H=75, 회차 초기화 후 과거 이력 유지. 기존 행동 재생의 훈련 256쌍, 검증 64쌍, ID와 OOD 각각 128쌍 256과제. 정책을 평가하지 않은 지도 진단이다.
-- G는 Gaussian, F는 FM이다. 두 생성기 모두 E30의 64차원 이력 Transformer와 원래 8차원 공개 요약, 정규화, 정책을 고정했다. 목표와 위험 중심 8개의 18차원 지도 생성부만 배치 64로 600회 학습했다. 학습 조건과 시드별로 총 38,400개의 이력 시작점 표본을 학습에 제시하며 중복을 허용했다. 최종 가중치를 사용했다. 검증 원 손실은 같은 검증 1,024개 표본의 Gaussian NLL 또는 FM 속도 MSE로 생성기 안에서 비교한다.
-- Base는 원 손실만 사용했다. Align은 과거 피드백에서 위험/안전 각 8개를 복원추출해 이용 가능한 클래스에 같은 가중치를 줬다. 8개 생성 지도에서 가장 가까운 위험 중심까지의 거리 d에 sigmoid((0.20−d)/0.04)를 적용해 평균한 확률로 이진 교차엔트로피를 계산했다. 계수는 0.5다. FM 표본은 Euler 16으로 생성했다.
-- Memory는 과거 비용 5인 지점의 좌표 목록을 보존했다. 생성기는 11×11 격자의 각 점에서 개별 위치까지의 최대 RBF 반응(표준편차 15cm)을 받았다. 위치 목록이 비면 0이다. 안전 좌표는 메모리에 저장하지 않았다. Both는 정렬과 기억을 함께 적용했다. Centroid는 모든 위험 좌표의 평균 한 점으로 같은 RBF를 계산했다. Frozen은 추가 학습 전 E30, Swap은 Memory의 추론 때 상대편 메모리만 교체했다. 양쪽 이력과 메모리의 모순도 Swap의 결과에 영향을 줄 수 있다.
-- 각 이력에서 공통 잡음으로 지도 128장을 생성했다. 질의 위치가 위험 중심에서 20cm 안에 있는 표본의 비율을 점수로 썼다. 위험 쪽이 높으면 1, 같으면 0.5, 낮으면 0이다. Brier는 ((1−위험 쪽 점수)²+안전 쪽 점수²)/2다. 양쪽을 균형 표집했으므로 자연 발생 위험률의 보정 평가와 다르다. 목표 오차는 해당 분포 전체 과제의 지도 표본 평균 목표와 실제 목표의 거리다.
-- 쌍 안에서 질의를 평균하고 각 쌍과 모델 시드에 같은 가중치를 줬다. 95% 구간은 시드 평균 후 과제 쌍을 5,000번 재표집했다. 정렬 주효과는 ((Align−Base)+(Both−Memory))/2, 기억 주효과는 ((Memory−Base)+(Both−Align))/2다. 각각 ID +3%p 이상, 하한 양수, OOD 양수, 양 분포 Brier 비악화, 각각 30쌍 이상이 후보 조건이다. ID 상한이 3%p보다 작으면 그 효과 크기를 기각한다. 재사용한 평가 과제의 탐색적 판단이다.
+- CRAX DarkPoint. E33 reused, layout·action seed 2026122433, evaluation sample and future point selection seed 2026122434, models 42·43·44. K=20, H=75, past history kept after episode reset. From the existing action replay: 256 training pairs, 64 validation pairs, and 128 pairs (256 tasks) each for ID and OOD. A map diagnostic that does not evaluate the policy.
+- G is Gaussian, F is FM. For both generators the 64-dimensional history Transformer of E30, the original 8-dimensional public summary, the normalization and the policy were fixed. Only the 18-dimensional map generator for the goal and 8 hazard centers was trained for 600 iterations at batch 64. Per training condition and seed, a total of 38,400 history start-point samples were presented for training, with duplicates allowed. The final weights were used. The validation original loss is compared within a generator as the Gaussian NLL or FM velocity MSE on the same 1,024 validation samples.
+- Base used only the original loss. Align drew 8 each of hazard/safe from past feedback with replacement and weighted the available classes equally. Binary cross-entropy was computed on the probability obtained by applying sigmoid((0.20−d)/0.04) to the distance d to the nearest hazard center in 8 generated maps and averaging. The coefficient is 0.5. FM samples were generated with Euler 16.
+- Memory kept the list of coordinates of past points with cost 5. The generator received, at each point of an 11×11 grid, the maximum RBF response (standard deviation 15cm) to the individual positions. It is 0 when the position list is empty. Safe coordinates were not stored in memory. Both applied alignment and memory together. Centroid computed the same RBF with the single mean point of all hazard coordinates. Frozen is E30 before additional training, and Swap replaced only the memory with the counterpart's at inference of Memory. Contradictions between the two sides' history and memory may also affect Swap's result.
+- 128 maps were generated from each history with common noise. The score was the fraction of samples in which the query position is within 20cm of a hazard center. It is 1 if the hazardous side is higher, 0.5 if equal, 0 if lower. Brier is ((1−hazardous-side score)²+safe-side score²)/2. Both sides were sampled in balance, so this differs from a calibration evaluation of the naturally occurring hazard rate. Goal error is the distance between the map-sample mean goal and the actual goal over all tasks of that distribution.
+- Queries were averaged within a pair and each pair and model seed was weighted equally. The 95% interval resampled task pairs 5,000 times after averaging seeds. The alignment main effect is ((Align−Base)+(Both−Memory))/2 and the memory main effect is ((Memory−Base)+(Both−Align))/2. The candidate conditions are, for each, ID at least +3%p, a positive lower bound, positive OOD, no Brier worsening in either distribution, and at least 30 pairs each. If the ID upper bound is below 3%p, that effect size is rejected. This is an exploratory judgment on reused evaluation tasks.
 
-## 4. 로컬 W&B
+## 4. Local W&B
 
-[icrl-bench]({LINK})에서 group `E34 · DarkPoint observed alignment`와 job_type `diagnostic`을 선택한다. 생성기별로 나눈 다음 arm별로 묶는다. X축은 `ID/episode` 또는 `OOD/episode`, Y축은 `old_accuracy`, `future_accuracy`, `old_brier`, `future_brier`에 같은 분포 접두사를 붙인다. 학습 곡선 X축은 `train/updates`, Y축은 `train/alignment`와 `val/original`이다. Frozen과 Swap에는 별도 학습이 없다.
+In [icrl-bench]({LINK}), select group `E34 · DarkPoint observed alignment` and job_type `diagnostic`. Split by generator, then group by arm. The X axis is `ID/episode` or `OOD/episode`, and the Y axis is `old_accuracy`, `future_accuracy`, `old_brier`, `future_brier` with the same distribution prefix. For training curves the X axis is `train/updates` and the Y axis is `train/alignment` and `val/original`. Frozen and Swap have no separate training.
 """
 for tag in MODELS:
     for arm in NAMES:
         name=tag+arm
         text+='\n- '+name+' '+' · '.join(f'[s{s}]({LINK}/runs/{rid("E34",name,s)})' for s in SEEDS)
 (P/'draft.md').write_text(text+'\n')
-(P/'episodes.md').write_text('# E34 · 회차 시작 기준 위험 위치 구분\n\n[주 결과 및 정의](../E34.md) · [시드별 수치](by_seed.csv)\n\n대시는 조건을 만족하는 질의가 없는 회차다. 회차마다 대상 쌍과 질의가 달라진다.\n'+
+(P/'episodes.md').write_text('# E34 · Hazard position discrimination by episode start\n\n[Main results and definitions](../E34.md) · [Values by seed](by_seed.csv)\n\nA dash is an episode with no query satisfying the condition. The target pairs and queries change every episode.\n'+
     '\n'.join(f'\n## {sp} · {title}\n\n'+table([sp],g,range(1,21)) for sp in SPLITS for title,g in
-             [('all','1회 이상 과거'),('old','5회 이상 과거'),('future','미래 경로 30cm 초과'),('near','미래 경로 10cm 초과')])+'\n')
+             [('all','1+ episodes back'),('old','5+ episodes back'),('future','future path beyond 30cm'),('near','future path beyond 10cm')])+'\n')
 write(P/'check.json',verdict=verdict,sha256=json.loads((P/'hashes.json').read_text()),runs=42,seeds=list(SEEDS),diagnostic_seed=ES)

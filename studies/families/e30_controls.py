@@ -31,13 +31,13 @@ def controls():
                 count+=int(all(score(points,np.zeros(2),b)[0] for b in (.10,.15)))
             rows.append((width,sep,count))
     write(D/'controls.json',seed=seed,stream=902,repetitions=256,xy=rows,slot_shuffle=freq)
-    lines=['# E30 · 추가 검산','',
-        '결과 확인 후 실시한 진단 코드 점검이다. 두 검산 모두 평가 난수 2026122430의 별도 스트림 902를 사용했다. 학습과 주행 판정은 바꾸지 않았다.','',
-        '## 지도 배치 조건','',
-        f"실제 보류 지도 82개와 같은 지도에서 위험 구역 번호를 역순으로 바꾼 82개는 모두 유효했다. 좌표쌍의 주변분포를 그대로 유지하고 9개 위치를 각각 독립적으로 과제 간 재배열했다. 256회 × 82개 중 유효한 지도 비율은 {freq['valid']:.2%}, 위험 구역 간 최소 간격 위반은 {freq['hazard_overlap']:.2%}였다. 이 검사는 실측 좌표를 사용한 주변분포 대조이며 학습 분포나 사후분포의 표본과 구분한다.",'',
-        '## 목표 분리 검출','',
-        '동일한 표준편차의 등방성 정규분포 두 개에서 각각 256개씩 생성했다. 중심 간격 0은 단봉이다. 각 조건을 256회 반복했다. 원래와 동일한 두 평활화 폭과 분리 기준을 적용했다. 이 검사는 2차원 목표 주변 분포에만 해당한다.','',
-        '|군집 내 표준편차 m|목표 중심 간격 m|검출 횟수|검출률|','|---:|---:|---:|---:|']
+    lines=['# E30 · Additional checks','',
+        'A diagnostic code check performed after seeing the results. Both checks used a separate stream 902 of evaluation random seed 2026122430. Training and rollout verdicts were not changed.','',
+        '## Map layout conditions','',
+        f"The 82 actual held-out maps and the 82 maps with the hazard zone numbers reversed on the same maps were all valid. The marginal distribution of coordinate pairs was kept as is and each of the 9 positions was independently permuted across tasks. Over 256 repeats × 82, the fraction of valid maps was {freq['valid']:.2%} and violations of the minimum spacing between hazard zones were {freq['hazard_overlap']:.2%}. This check is a marginal-distribution control using measured coordinates and is distinct from samples of the training distribution or the posterior.",'',
+        '## Goal separation detection','',
+        '256 samples each were generated from two isotropic normal distributions with the same standard deviation. A center spacing of 0 is unimodal. Each condition was repeated 256 times. The same two smoothing widths and separation criteria as the original were applied. This check applies only to the 2D goal marginal distribution.','',
+        '|Within-cluster standard deviation m|Goal center spacing m|Detections|Detection rate|','|---:|---:|---:|---:|']
     for w,s,n in rows:lines.append(f'|{w:.2f}|{s:.2f}|{n}/256|{n/256:.2%}|')
     (D/'controls.md').write_text('\n'.join(lines)+'\n')
     print(freq,rows)

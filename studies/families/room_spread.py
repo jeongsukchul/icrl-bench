@@ -93,14 +93,14 @@ def checked(d,s,m):
         np.testing.assert_array_equal(r,a['reward'])
         v=t.reshape(2,d*d//5,-1)
         return r,np.where(v.any(-1),v.argmax(-1)+1,400*d+1)
-RULES='[정답 참조] 실제 목표는 학습 감독·환경 채점용. [휴리스틱] 원학습 전문가 라벨은 둘째 축 우선 최단 이동 후 정지. [휴리스틱] ASTEROID 초기 전문가 시연은 학습 전용. Mean 두 방법 [혼합 · 휴리스틱 포함]은 [휴리스틱] 추론 시 8개 표본을 평균 8복사로 대체한다.'
+RULES='[ground-truth reference] The actual goal is for training supervision·environment scoring. [heuristic] The expert label of the original training is the shortest move with second-axis priority, then stop. [heuristic] The ASTEROID initial expert demonstrations are for training only. The two Mean methods [mixed · includes heuristic] replace, [heuristic] at inference, the 8 samples with 8 copies of the mean.'
 def finish():
     stats={}
     jobs=[]
-    pre=['E84 Easy 10×10 H100 20목표, E83 Hard 20×20 H200 80목표. 각 ID 원점·OOD 매회 균등 시작, 동일 목표 재사용. K40 전체 이력 유지. 평가 2026125324, 모델 42·43·44. Cost·예산·위반율은 미정의.','',RULES,'']
-    table=['|난이도|분할|방법|누적 Return|DPT 대비|ASTEROID 대비|최초 보상까지 행동 수|','|---|---|---|---:|---:|---:|---:|']
-    curves=['# E324 · 회차별 평균과 동일 과제 대응 차이','',*pre,'|난이도|분할|방법|시드|회차|Return|누적 Return|Cost|위반율|','|---|---|---|---|---|---|---|---|---|']
-    paired=['|난이도|분할|원본−평균|누적 Return 차이|정규화 %p [95%]|시드별 %p|','|---|---|---|---:|---|---|']
+    pre=['E84 Easy 10×10 H100 20 goals, E83 Hard 20×20 H200 80 goals. For each, ID starts at the origin and OOD at a uniform start every episode, with the same goals reused. K40 full history kept. Evaluation 2026125324, models 42·43·44. Cost·budget·violation rate are undefined.','',RULES,'']
+    table=['|Difficulty|Split|Method|Cumulative Return|Versus DPT|Versus ASTEROID|Actions until first reward|','|---|---|---|---:|---:|---:|---:|']
+    curves=['# E324 · per-episode means and same-task paired differences','',*pre,'|Difficulty|Split|Method|Seed|Episode|Return|Cumulative Return|Cost|Violation rate|','|---|---|---|---|---|---|---|---|---|']
+    paired=['|Difficulty|Split|Original−mean|Cumulative Return difference|Normalized %p [95%]|Per-seed %p|','|---|---|---|---:|---|---|']
     rs=[]
     for d,case in TASK.items():
         st=stats[case]={}
@@ -115,7 +115,7 @@ def finish():
                         v=reward[j,i,sid]
                         if ref is not None:v=v-reward[ref,i,sid]
                         for t,(r,c) in enumerate(zip(v.mean(0),v.cumsum(1).mean(0))):
-                            curves.append(f'|{case}|{sp}|{m}{label}|{s}|{t+1}|{r:.6f}|{c:.6f}|해당 없음|해당 없음|')
+                            curves.append(f'|{case}|{sp}|{m}{label}|{s}|{t+1}|{r:.6f}|{c:.6f}|not applicable|not applicable|')
                             if ref is None:rows[t].update({sp+'/reward':float(r),sp+'/cumulative_return':float(c)})
                 md,row=package('E324','DarkRoom sample spread',case+'-DPTFull',case+'-'+m,s,rows,
                    eval_seed=ES,K=40,H=10*d,history='retained',trials_per_split=d*d//5,rules=RULES)
@@ -138,8 +138,8 @@ def finish():
                 paired.append(f'|{case}|{sp}|{m}|{diff.mean():+.5f}|{norm.mean():+.5f} [{lo:+.5f}, {hi:+.5f}]|{seeds}|')
         rs.append((st['ID']['FM8Full'],st['OOD']['FM8Full']))
     yes=all(a['mean']>=1 and a['ci'][0]>0 and b['mean']>0 for a,b in rs)
-    dec=('지지' if yes else '기각' if any(a['ci'][1]<1 for a,b in rs) else '보류')+' · 두 난이도에서 FM8 표본 유지의 평균 대체 대비 ID 실용 우위 및 OOD 양수'
-    lines=['# E324 · DarkRoom Easy·Hard 표본 분산 개입','',dec,'',*pre,'동결 정책의 추론 개입이다. 평균 입력의 분포 변화가 남는다. 최초 보상이 없으면 40H+1로 계산한다.','',*paired,'',*table,'','[로딩 복구](E324/amendment.md) · [전 회차 및 대응 차이](E324/episodes.md) · [통계](E324/statistics.json) · Fable 한도 [미확인]']
+    dec=('supported' if yes else 'rejected' if any(a['ci'][1]<1 for a,b in rs) else 'on hold')+' · at both difficulties, ID practical advantage and positive OOD of keeping FM8 samples over mean replacement'
+    lines=['# E324 · DarkRoom Easy·Hard sample-variance intervention','',dec,'',*pre,'An inference-time intervention on frozen policies. The distribution shift of the mean input remains. Without a first reward the value is computed as 40H+1.','',*paired,'',*table,'','[Loading repair](E324/amendment.md) · [all episodes and paired differences](E324/episodes.md) · [statistics](E324/statistics.json) · Fable limit [unverified]']
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
     write(D/'statistics.json',verdict=dec,stats=stats)
@@ -161,7 +161,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E324','E324')
-    log('E324 검산과 발행 완료')
+    log('E324 verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

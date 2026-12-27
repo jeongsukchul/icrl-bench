@@ -1,34 +1,34 @@
-**결론:** OOD FM−Gaussian "Supported"는 규칙상 맞지만 결정 근거로 쓸 수 없습니다. GMM4 실패는 H2 반증이 아니라 gate 문제일 가능성이 높습니다. E04를 바꿀 근거는 없습니다.
+**Conclusion:** OOD FM−Gaussian "Supported" is correct by the rule but cannot be used as a basis for decisions. The GMM4 failure is likely a gate problem rather than a refutation of H2. There is no basis for changing E04.
 
-## 1. FM vs Gaussian: 실행 불가
-- **판정이 ±0.002에 좌우됩니다.** OOD 시드 44는 −0.0012(4/5 충족), ID 시드 43은 +0.0020(3/5 미달)입니다. 시드×출처 셀로 세면 ID와 OOD 모두 14/20 음수라, OOD 고유 이득의 근거가 아닙니다.
-- **시드 이질성이 큽니다.** OOD는 −0.102 ~ +0.028이고, 시드 5개 t 구간은 약 [−0.108, +0.029]로 0을 포함합니다(cross_paired 값으로 직접 계산). 보고 구간은 과제 재표집뿐입니다.
-- **효과가 작습니다.** −0.040은 수준의 약 2%입니다. 자기 이력 대각선 차이 −0.444 중 공통 이력에 남는 것은 −0.040이므로 대부분 경로·정보량 효과입니다.
-- **점 정확도 이득이 없습니다.** OOD 평균 MSE는 0.2323 vs 0.2370, 표본 MSE는 0.3164 vs 0.3123으로 FM이 나쁩니다. ID는 둘 다 FM이 나쁩니다. 이득은 분산과 포함률(0.71 vs 0.64, 모두 90% 미달)에서 나옵니다.
-- **행동 근거도 없습니다.** 정책은 표본 하나를 실행하는데 행동 MSE는 FM이 OOD +20%, ID +52%입니다. 시작 상태 한 점의 진단이라 해악의 증거도 아닙니다.
+## 1. FM vs Gaussian: not actionable
+- **The verdict hinges on ±0.002.** OOD seed 44 is −0.0012 (4/5 met), and ID seed 43 is +0.0020 (3/5, not met). Counted by seed×source cells, both ID and OOD are 14/20 negative, so this is not evidence of an OOD-specific gain.
+- **Seed heterogeneity is large.** OOD ranges from −0.102 to +0.028, and the 5-seed t interval is about [−0.108, +0.029], which includes 0 (computed directly from cross_paired values). The reported interval is task resampling only.
+- **The effect is small.** −0.040 is about 2% of the level. Of the −0.444 own-history diagonal difference, −0.040 remains on shared history, so most of it is a path/information-amount effect.
+- **There is no point-accuracy gain.** OOD mean MSE is 0.2323 vs 0.2370 and sample MSE is 0.3164 vs 0.3123, where FM is worse. On ID, FM is worse on both. The gain comes from variance and coverage (0.71 vs 0.64, both short of 90%).
+- **There is no action evidence either.** The policy executes one sample, and action MSE for FM is +20% on OOD and +52% on ID. Since it is a diagnostic at a single starting-state point, it is not evidence of harm either.
 
 ## 2. GMM4
-**배제된 설명**
-- 성분 붕괴: 유효 성분 3.9, 최대 가중치 0.33.
-- 입력 이력 열세: 모든 출처에서 최하위이고, GMM4 이력은 다른 추정기에 가장 유익합니다(Gaussian 1.47).
-- 표현 불가: 가장 가까운 성분 MSE 0.068/0.114가 Gaussian 평균 MSE 0.153/0.237보다 낮습니다. 단 정답을 쓴 min-of-4라 낙관적입니다.
-- 이력 정보 부족: 같은 이력에서 Gaussian은 개선됩니다.
+**Explanations ruled out**
+- Component collapse: effective components 3.9, maximum weight 0.33.
+- Disadvantaged input history: it is last for every source, and GMM4 history is the most useful to the other estimators (Gaussian 1.47).
+- Not representable: the nearest-component MSE 0.068/0.114 is lower than the Gaussian mean MSE 0.153/0.237. However, it is a min-of-4 that uses the correct answer, so it is optimistic.
+- Insufficient history information: Gaussian improves on the same history.
 
-**남은 설명**
-- gate가 이력을 반영하지 않음: 가중치가 1회와 16–20회에서 같고, energy가 출처에 둔감합니다(폭 0.11 vs Gaussian 0.48). 가장 유력하나 직접 검정되지 않았습니다.
-- 미수렴 대 목적함수 불일치: 학습 손실 −65%, 검증 energy −9%, 검증은 2회뿐입니다. E08이 구분하겠다던 항목인데 구분되지 않았습니다.
-- E05·E07 공통 표본화 결함: 대각선 검사는 두 경로의 일치만 보장합니다.
+**Remaining explanations**
+- The gate does not reflect history: the weights are the same at episode 1 and at episodes 16–20, and energy is insensitive to source (width 0.11 vs Gaussian 0.48). This is the most likely, but it has not been tested directly.
+- Non-convergence versus objective mismatch: training loss −65%, validation energy −9%, and only 2 validations. This is the item E08 was supposed to separate, but it was not separated.
+- A sampling defect common to E05 and E07: the diagonal check only guarantees that the two paths agree.
 
-## 3. 점수·해석 오류
-- 최대 책임도 0.997은 32차원에서 거의 자동이라 진단력이 없습니다. `32*gaussian_nll`은 차원 평균 반환을 가정하는데 제시된 코드로는 확인할 수 없습니다.
-- E08 "Supported"는 "GMM4가 더 나쁨"의 지지입니다. H2 반증으로 읽으면 안 되고, H4도 고장 난 기준선 대비라 미검정입니다.
-- OOD 시드 46의 gaussian·gmm1 출처에서는 GMM4가 동률입니다(+0.015, +0.087). 평균이 이질성을 가립니다.
-- `clip_rate`는 계산만 하고 보고하지 않았습니다. 포함률은 경계 동률로 부풀 수 있고, GMM4 ID 0.886은 폭이 두 배인 결과입니다.
-- 계획한 조건별 성분 평균·분산이 보고서에 없습니다.
+## 3. Scoring and interpretation errors
+- The maximum responsibility of 0.997 is nearly automatic in 32 dimensions and has no diagnostic power. `32*gaussian_nll` assumes a dimension-mean return, which cannot be confirmed from the code presented.
+- E08 "Supported" is support for "GMM4 is worse". It must not be read as a refutation of H2, and H4 is also untested because it is relative to a broken baseline.
+- For the gaussian and gmm1 sources of OOD seed 46, GMM4 is tied (+0.015, +0.087). The mean hides the heterogeneity.
+- `clip_rate` was only computed and not reported. Coverage can be inflated by boundary ties, and GMM4 ID 0.886 results from a width twice as large.
+- The planned per-condition component means and variances are not in the report.
 
-## 4. 우선 검정 (GPU·재생 불필요)
-저장된 scores npz의 `weight`, `responsibility`로 "책임 성분에 부여된 가중치 평균"을 회차·출처별로 계산합니다.
-- gate 무반응이면 16–20회에도 약 0.25에 머뭅니다.
-- 0.5 이상으로 오르면 가설을 기각하고 성분 평균·분산 쪽을 봅니다(0.5는 제안 기준).
+## 4. Priority test (no GPU or replay needed)
+Using `weight` and `responsibility` from the saved scores npz, compute the "mean weight assigned to the responsible component" per episode and source.
+- If the gate is unresponsive, it stays at about 0.25 even at episodes 16–20.
+- If it rises to 0.5 or above, the hypothesis is rejected and the component means and variances are examined (0.5 is a proposed threshold).
 
-결과 전에는 GMM4 재학습과 H2·H4 결론을 모두 보류합니다.
+Until the results are in, both GMM4 retraining and the H2/H4 conclusions are put on hold.

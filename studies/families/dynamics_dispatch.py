@@ -43,10 +43,10 @@ def run(i):
             if ret is None:continue
             del live[s]
             if ret==8:todo.append(s);continue
-            if ret:bad.append(s);log(f'E{i} s{s} 오류 {ret}');continue
+            if ret:bad.append(s);log(f'E{i} s{s} error {ret}');continue
             if i==253:pull(i,s)
             assert all(f.exists() for f in outputs(i,s))
-            log(f'E{i} s{s} 모델 2개와 분할별 평가 6건 회수')
+            log(f'E{i} s{s} retrieved 2 models and 6 per-split evaluations')
         if paused(i):raise SystemExit(8)
         if todo and not bad:
             avail=set(inventory(kind))-{idx for idx,_ in live.values()}
@@ -54,10 +54,10 @@ def run(i):
                 if idx not in avail or not todo:continue
                 s=todo.pop(0)
                 args=remote(f'bash studies/families/dynamics_a6000.sh {idx} {s}') if i==253 else ['bash',str(P/'commit_gpu.sh'),idx,f'E{i}-{s}','dynamics_study.py',str(i)]
-                log(f'E{i} s{s} {kind}-{idx} 잠금 및 배정 시도')
+                log(f'E{i} s{s} {kind}-{idx} lock and assignment attempt')
                 with (ROOT/f'logs/E{i}-{s}-dynamics.log').open('a') as f:live[s]=idx,sub.Popen(args,stdout=f,stderr=sub.STDOUT)
         if bad and not live:raise RuntimeError(bad)
         if live or todo:time.sleep(10)
     sub.run([sys.executable,str(P/'dynamics_report.py'),str(i)],check=True)
-    log(f'E{i} 보고서 완료')
+    log(f'E{i} report complete')
 if __name__=='__main__':run(int(sys.argv[1]))

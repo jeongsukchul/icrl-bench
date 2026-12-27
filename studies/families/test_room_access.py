@@ -9,16 +9,16 @@ class AccessTest(unittest.TestCase):
         def decide(mean=7, lo=1, hi=9, lower=-2, upper=0, seeds=(1, 10, 10), n=20):
             a=dict(pairs=n, mean=mean, ci=[lo,hi], seeds=seeds)
             b=dict(ci=[lower,upper])
-            return verdict(dict(A=a,B=b)).split()[0]
-        self.assertEqual(decide(), '지지')
-        self.assertEqual(decide(n=19,lower=-4,upper=-3), '보류')
-        self.assertEqual(decide(seeds=(2,None,8),mean=5,hi=6), '보류')
-        self.assertEqual(decide(seeds=(0,2,19)), '보류')
-        self.assertEqual(decide(lo=0), '보류')
-        self.assertEqual(decide(mean=6,hi=7), '보류')
-        self.assertEqual(decide(mean=6,hi=6.99), '기각')
-        self.assertEqual(decide(lower=-4,upper=-2), '보류')
-        self.assertEqual(decide(lower=-4,upper=-2.01), '기각')
+            return verdict(dict(A=a,B=b)).split(' · ')[0]
+        self.assertEqual(decide(), 'supported')
+        self.assertEqual(decide(n=19,lower=-4,upper=-3), 'on hold')
+        self.assertEqual(decide(seeds=(2,None,8),mean=5,hi=6), 'on hold')
+        self.assertEqual(decide(seeds=(0,2,19)), 'on hold')
+        self.assertEqual(decide(lo=0), 'on hold')
+        self.assertEqual(decide(mean=6,hi=7), 'on hold')
+        self.assertEqual(decide(mean=6,hi=6.99), 'rejected')
+        self.assertEqual(decide(lower=-4,upper=-2), 'on hold')
+        self.assertEqual(decide(lower=-4,upper=-2.01), 'rejected')
 
     def test_unbalanced_pairs_with_empty_draw(self):
         ids=np.array([[0,1,0,0,42],[0,1,0,1,43],[0,1,1,0,44]])

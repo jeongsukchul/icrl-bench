@@ -38,12 +38,12 @@ class TestRedraw(unittest.TestCase):
         np.testing.assert_allclose(scores(logits,x,10)['upper'],80)
     def test_rules(self):
         q={sp:{k:dict(mean=2,lo=.1,hi=3,seeds=[1,2,3]) for k in ('FM8/gain','FM8-Uniform/redraw','FM8-Point/redraw','FM8-Uniform/ceiling')} for sp in ('ID','OOD')}
-        self.assertTrue(verdict({'Hard':q}).endswith('우위 지지 · 동일 묶음 내 의존성 조정 미결'))
+        self.assertTrue(verdict({'Hard':q}).endswith('advantage supported · same-bundle dependence adjustment inconclusive'))
         q['OOD']['FM8/gain']['seeds'][0]=0
-        self.assertIn('보류',verdict({'Hard':q}))
+        self.assertIn('on hold',verdict({'Hard':q}))
         q['OOD']['FM8/gain']['hi']=1.9
-        self.assertIn('미달',verdict({'Hard':q}))
-        self.assertIn('미진입',verdict({'Hard':q}))
+        self.assertIn('below',verdict({'Hard':q}))
+        self.assertIn('not entered',verdict({'Hard':q}))
 
 class RedrawDirect(unittest.TestCase):
     def test_direct_policy_draw_preserves_batch(self):

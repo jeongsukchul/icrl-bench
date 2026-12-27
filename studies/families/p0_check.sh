@@ -17,7 +17,7 @@ done
         grep 'FM|' "$d/draft.md"|head -16
     else
         sed -n '17,74p' "$p/p0_route.py"
-        grep -E '^\|(ID|OOD)\|.*(−|평균)' "$d/draft.md" |head -22
+        grep -E '^\|(ID|OOD)\|.*(−|Mean)' "$d/draft.md" |head -22
     fi
 } | timeout 125 claude -p --model fable --effort high --tools "" >"$res/checks/E$id-review.md" 2>"$res/checks/E$id-review.err" || echo 'Fable unavailable'
 wait

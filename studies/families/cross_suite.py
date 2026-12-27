@@ -17,15 +17,15 @@ BASES=dict(enumerate((177,178,179,180,181,185,190,191,192,193,194),212))
 PLAN=REPO/'research/protocols/20261221_cross_suite.md'
 CASES=list(product(METHODS,METHODS,SEEDS))
 EXPERT={
-177:'[훈련 전용 정답 참조] 알려진 규칙과 남은 재고에 대한 계획 전문가. 공개 슬롯 유효성 제약을 적용했다. [휴리스틱] +15 제출을 회차 성공으로 정의했다.',
-178:'[훈련 전용 정답 참조] 목표와 위험 8개를 아는 고정 Teacher. 공개 센서와 예산만 사용한다.',
-179:'[훈련 전용 정답 참조] 전체 지도를 아는 고정 Teacher. 목표 절댓값과 위험 8개 좌표도 공통 공개한다.',
-180:'[휴리스틱] 훈련 시 순서와 목표를 아는 PD 전문가를 사용했다. 평가 성공은 모든 목표 완주다.',
-190:'[훈련 전용 정답 참조] 지도를 아는 최단 경로 전문가.',
-191:'[훈련 전용 정답 참조] 기존 PPO Teacher가 숨은 규칙을 이용했다. 별도 분할 전에 학습된 모델이다.',
-192:'[휴리스틱] 훈련 전문가는 목표를 향해 y축부터 맞춘다.',
-193:'[휴리스틱] 훈련용 SawyerPushV3Policy가 정답 목표를 사용했다. [정답 참조] 평가 전환기는 환경의 info.success를 보며 Student 입력에 추가하지 않는다.',
-194:'[휴리스틱] 훈련 전문가는 목표 반경 안에서 멈추고 밖에서 목표와 내적이 가장 큰 방향을 택한다. [휴리스틱] 학습 라벨 시점 중복을 보정했다.'}
+177:'[training-only ground-truth reference] Planning expert over the known rules and remaining stock. The public slot validity constraint was applied. [heuristic] A +15 submission was defined as episode success.',
+178:'[training-only ground-truth reference] Fixed Teacher that knows the goal and the 8 hazards. Uses only public sensors and the budget.',
+179:'[training-only ground-truth reference] Fixed Teacher that knows the whole map. The absolute goal value and the coordinates of the 8 hazards are also made public to all.',
+180:'[heuristic] A PD expert that knows the order and the goals was used in training. Evaluation success is completing all goals.',
+190:'[training-only ground-truth reference] Shortest-path expert that knows the map.',
+191:'[training-only ground-truth reference] The existing PPO Teacher exploited the hidden rules. The model was trained before the separate split.',
+192:'[heuristic] The training expert aligns the y axis first toward the goal.',
+193:'[heuristic] The training SawyerPushV3Policy used the ground-truth goal. [ground-truth reference] The evaluation switcher looks at info.success of the environment and does not add it to the Student input.',
+194:'[heuristic] The training expert stops inside the goal radius and outside it picks the direction with the largest inner product with the goal. [heuristic] Duplicate training label time points were corrected.'}
 EXPERT[181]=EXPERT[185]=EXPERT[180]
 
 
@@ -56,7 +56,7 @@ def register():
               template='verdict, full curves, paired comparisons, safety, overlap and W&B',
               trigger='suite_report.py after 216 split files and hash checks',expert=EXPERT[e])
         with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-            f.write(f'\n- E{i} {label(i)} · E{e} 기준 · [설계](protocols/{PLAN.name}) · [등록](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · 42–44 · 평가 {evaluation_seed(e)} · K{k} H{h} · 동결\n')
+            f.write(f'\n- E{i} {label(i)} · based on E{e} · [Design](protocols/{PLAN.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E{i}/manifest.json) · 42–44 · evaluation {evaluation_seed(e)} · K{k} H{h} · frozen\n')
 
 
 def guard(i):

@@ -7,10 +7,10 @@ from parity_spec import *
 def run():
     from prefix_run import archive
     from parity_world import make
-    lines=['# E210 · 훈련 질의 전에 성공을 한 번이라도 본 경우','',
-           '사후 기술 통계. 640개 라벨의 시점보다 앞선 유효 전이에 목표 도달이 있었는지 센다. '
-           '현재 정답 행동의 결과 및 이후 전이는 제외했다. E190 고정 자료는 생성 시드로 재구성해 전이 수와 배치 배정을 대조했다. '
-           '이 수치는 평가 점수나 인과 효과를 뜻하지 않는다.','','|시드|E190 무작위 행동|E210 ASTEROID|','|---|---:|---:|']
+    lines=['# E210 · Cases that saw a success at least once before the training query','',
+           'Post-hoc descriptive statistics. Counts whether a goal reach occurred in the valid transitions before the time point of the 640 labels. '
+           'The outcome of the current correct action and later transitions were excluded. The E190 fixed data were reconstructed from the generation seed and checked against transition counts and batch assignment. '
+           'These numbers do not indicate evaluation scores or causal effects.','','|Seed|E190 random actions|E210 ASTEROID|','|---|---:|---:|']
     for s in SEEDS:
         ref=source(s)
         g=make(190,s)

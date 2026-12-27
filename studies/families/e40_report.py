@@ -96,35 +96,35 @@ def collect():
     scores = {m:t[:,1,1:,0].mean(1) for m,t in a.items()}
     gain = scores['VAE']-scores['History']
     swap = scores['VAE']-scores['Swap']
-    verdict = '미결'
+    verdict = 'inconclusive'
     if gain.mean()>=.02 and min(gain)>0 and swap.mean()>=.01:
-        verdict = '이동 과제 재검증 후보'
+        verdict = 'candidate for re-validation on locomotion tasks'
     elif max(gain)<=0:
-        verdict = '이 설정의 VAE 우위 기각'
+        verdict = 'VAE advantage rejected for this setting'
     lines = [f'# E40 · Two-region Darkroom · {verdict}','',
-             f'1차 OOD 가중·반복 조건 동일 가중. VAE−History {100*gain.mean():+.3f}%p, VAE−Swap {100*swap.mean():+.3f}%p. 시드별 VAE−History '+', '.join(f'{100*x:+.3f}' for x in gain)+'%p.',
-             '', '평가 시드 2026122440. 각 조건 128개 좌우 쌍, 분할별 768개 이력. ID의 방문 순서를 OOD에서 구역별로 묶었다. 동일 8번의 실패 후 한 번의 선택을 채점했다. 표는 목표 16개를 적분한 성공 확률과 양쪽 모두 최적인 쌍의 비율(%)이다. 누적 주행, 비용, 예산은 정의하지 않았다.',
-             '', 'Clock은 좌측 고정, Count는 미방문 수, Exact는 수식으로 선택한다. History는 이력 Transformer, VAE는 관측 보상 복원 토큰 추가, Swap은 동일 VAE 정책에서 토큰을 규칙 내 섞은 대조, Posterior는 계산한 16칸 사후확률을 추가한 학습 정책이다. 세 정책은 같은 공개 정보 기반 Teacher의 최적 선택을 모방한다. 실제 목표를 감독 신호로 쓰지 않는다.']
+             f'Primary: OOD weighted·repeat conditions, equally weighted. VAE−History {100*gain.mean():+.3f}%p, VAE−Swap {100*swap.mean():+.3f}%p. VAE−History by seed '+', '.join(f'{100*x:+.3f}' for x in gain)+'%p.',
+             '', 'Evaluation seed 2026122440. 128 left-right pairs per condition, 768 histories per split. The ID visit order was grouped by region in OOD. One choice after the same 8 failures was scored. The table shows the success probability integrated over the 16 goals and the fraction (%) of pairs optimal on both sides. Cumulative rollouts, cost and budget are not defined.',
+             '', 'Clock is fixed to the left, Count uses the unvisited count, and Exact chooses by formula. History is a history Transformer, VAE adds an observed-reward reconstruction token, Swap is a control that shuffles the token within the rule under the same VAE policy, and Posterior is a trained policy that adds the computed 16-cell posterior. The three policies imitate the optimal choice of the same public-information Teacher. The actual goal is not used as a supervision signal.']
     with (D/'by_seed.csv').open('w') as f:
         w=csv.writer(f)
         w.writerow(['seed','method','split','rule','success','paired'])
         for i,sp in enumerate(SPLITS):
-            lines += ['',f'## {sp}','','|방법|균일 성공 / 쌍|가중 성공 / 쌍|반복 성공 / 쌍|가중·반복 성공|','|---|---:|---:|---:|---:|']
+            lines += ['',f'## {sp}','','|Method|Uniform success / pairs|Weighted success / pairs|Repeat success / pairs|Weighted·repeat success|','|---|---:|---:|---:|---:|']
             for m,t in a.items():
                 for s,data in zip(SEEDS,t):
                     for j,rule in enumerate(RULES):
                         w.writerow([s,m,sp,rule,*data[i,j]])
                 v=t[:,i].mean(0)*100
                 lines.append('|'+m+'|'+''.join(f'{b:.3f} / {c:.2f}|' for b,c in v)+f'{v[1:,0].mean():.3f}|')
-    lines += ['', '[시드별 결과](E40/by_seed.csv) · [등록 원문](E40/registered.md) · [로컬 W&B]('+LINK+')',
-              '', 'E40 그룹을 필터링하고 method로 묶는다. OOD/primary_success, ID/Weighted_success, OOD/Repeat_paired, train/bc를 비교한다. 학습 가로축은 train/updates다.']
+    lines += ['', '[By seed results](E40/by_seed.csv) · [Registered original](E40/registered.md) · [Local W&B]('+LINK+')',
+              '', 'Filter the E40 group and group by method. Compare OOD/primary_success, ID/Weighted_success, OOD/Repeat_paired, train/bc. The training horizontal axis is train/updates.']
     for m in METHODS:
         lines.append('- '+m+' '+ ' '.join(f'[s{s}]({LINK}/runs/{rid("E40",m,s)})' for s in SEEDS))
     text='\n'.join(lines)+'\n'
     (D/'draft.md').write_text(text)
     hashes = {f'E40-{s}.npz':hashlib.sha256((ROOT/f'raw/E40-{s}.npz').read_bytes()).hexdigest() for s in SEEDS}
     write(D/'check.json',verdict=verdict,runs=len(list(jobs40())),sha256=hashes)
-    print(text.split('[시드별')[0])
+    print(text.split('[By seed')[0])
 
 
 if __name__=='__main__':

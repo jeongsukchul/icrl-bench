@@ -91,12 +91,12 @@ def batch(d,s,m):
 
 def verdict(fm,uniform,ident):
     mean,lo,hi,*seeds=fm
-    if not uniform[1]<=0<=uniform[2]:return '보류 · 균등 대조 구간에 0 미포함'
-    if mean>=2 and min(lo,*seeds)>0 and ident[0]>=0:return '지지 · FM8 첫 목표 인접 시 방향·순서 손실'
-    if hi<2:return '실용 크기 미달 · FM8 첫 목표 인접 시 방향·순서 손실'
-    return '보류 · FM8 첫 목표 인접 시 방향·순서 손실'
+    if not uniform[1]<=0<=uniform[2]:return 'on hold · 0 not contained in the uniform-control interval'
+    if mean>=2 and min(lo,*seeds)>0 and ident[0]>=0:return 'supported · FM8 direction·order loss when adjacent to the first goal'
+    if hi<2:return 'below practical size · FM8 direction·order loss when adjacent to the first goal'
+    return 'on hold · FM8 direction·order loss when adjacent to the first goal'
 
-def label(m):return ('[휴리스틱] ' if m=='Uniform' else '[혼합 · 휴리스틱 포함] ')+m
+def label(m):return ('[heuristic] ' if m=='Uniform' else '[mixed · includes heuristic] ')+m
 def publish(rows):
     jobs=[];stats={};seedvals=[]
     for d,title in [(20,'Hard'),(10,'Easy')]:
@@ -119,11 +119,11 @@ def publish(rows):
                     ci=np.percentile(v[indices].mean(1),[2.5,97.5],axis=0)
                     stats[title,sp,tag]=np.column_stack([v.mean(0),ci.T,x.mean(1).T])
     dec=verdict(*(stats['Hard',sp,label(m)][8] for sp,m in [('OOD','FM8'),('OOD','Uniform'),('ID','FM8')]))
-    rules=PLAN.read_text().split('## 범위와 처리\n')[1].split('## 판정과 발행')[0].strip()
-    lines=['# E381 · DarkRoom 첫 목표 인접 시 방향과 순서','',dec,'',rules,'',
-           '[시드와 대응 차이, 목표별 재표집 구간](E381/contrasts.md). 전체 경로 기준 %, 차이는 %p. gap=P−A, order=A−R, identity=R−P, availability=P−B, count=B−Q. miss_far는 적격 기회 없는 실패다. Fable 한도 [미확인].','',
-           '|환경|분할|방법|'+'|'.join(COLS)+'|','|---|---|---|'+'---|'*len(COLS)]
-    cells=['# E381 · 전체 시드와 대응 진단 (% 또는 %p)',rules,'','|환경|분할|방법|항목|평균|하한|상한|42|43|44|','|---|---|---|---|---|---|---|---|---|---|']
+    rules=PLAN.read_text().split('## Scope and handling\n')[1].split('## Verdict and publishing')[0].strip()
+    lines=['# E381 · DarkRoom direction and order when adjacent to the first goal','',dec,'',rules,'',
+           '[Seeds and paired differences, per-goal resampling intervals](E381/contrasts.md). % relative to all paths, differences in %p. gap=P−A, order=A−R, identity=R−P, availability=P−B, count=B−Q. miss_far is a failure without an eligible opportunity. Fable limit [unverified].','',
+           '|Environment|Split|Method|'+'|'.join(COLS)+'|','|---|---|---|'+'---|'*len(COLS)]
+    cells=['# E381 · all seeds and paired diagnostics (% or %p)',rules,'','|Environment|Split|Method|Item|Mean|Lower|Upper|42|43|44|','|---|---|---|---|---|---|---|---|---|---|']
     for (task,sp,m),v in stats.items():
         prefix=f'|{task}|{sp}|{m}|'
         if ' − ' not in m:lines.append(prefix+'|'.join(f'{z:.4f}' for z in v[:,0])+'|')
@@ -141,7 +141,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E381-*.npz'))==set(dst(*j) for j in JOBS)
@@ -150,11 +150,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verified report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E381','E381')
-    log('발행 완료')
+    log('publishing complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

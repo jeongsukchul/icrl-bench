@@ -2,8 +2,8 @@ from residual_spec import *
 import json,fcntl,sys
 def record(i,msg):
     p=out(i).parent/f'E{i}.md'
-    assert p.exists() and '검산 완료' in p.read_text() and len(msg)>80
-    section=f"## E{i} · [판정과 한계](../runs/track_a_1215/families_1218/reports/E{i}.md) · 2026-12-20\n\n{msg.strip()}\n"
+    assert p.exists() and 'Verification complete' in p.read_text() and len(msg)>80
+    section=f"## E{i} · [Verdict and limitations](../runs/track_a_1215/families_1218/reports/E{i}.md) · 2026-12-20\n\n{msg.strip()}\n"
     with (ROOT/'refresh.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         for name in ['RESEARCH_TREE','SYNTHESIS','EXPERIMENT_REGISTRY','DECISION_LOG']:
@@ -11,7 +11,7 @@ def record(i,msg):
             txt=path.read_text()
             if section in txt:continue
             if name in ('RESEARCH_TREE','SYNTHESIS'):
-                pos=txt.index('**판정 반영** ')
+                pos=txt.index('**Verdict reflected** ')
                 end=txt.index('\n',pos)
                 current=txt[pos:end]
                 assert f'E{i}' not in current

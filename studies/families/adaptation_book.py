@@ -32,19 +32,19 @@ def usable(e,row):
         return e=='E12' or row['mode'] in ('ppo','bc','oracle')
     return True
 R['3D']=REPO/'runs/darkpoint_phase3cd_1215/general.md'
-missing={'E21':'대규모 확장 보류','E25':'SafeCar 검산 보류','E29':'목표 좌표 전용 중단 · 3,720,262 전이','E61':'Meta-World Push 검산 대기'}
+missing={'E21':'large-scale expansion on hold','E25':'SafeCar verification on hold','E29':'goal-coordinate-only run stopped · 3,720,262 transitions','E61':'Meta-World Push verification pending'}
 B={};data=[];index=[];flat=[];diag=[]
 for e in ['3D']+[f'E{i:02d}' for i in range(1,76) if i!=70]:
     if e not in R:
         if e in missing:
             index.append(f'|{e}|{missing[e]}|—|')
-            B[e]=dict(title=e+' · '+missing[e],comment='완료 판정 없음',graphs={},excerpt='')
+            B[e]=dict(title=e+' · '+missing[e],comment='no completed verdict',graphs={},excerpt='')
         continue
     r=R[e];text=r.read_text();f=curve(e)
     keylines=text.splitlines()[1:]
-    comments=[l for l in keylines if l and not l.startswith(('|','#','[','- ','**검산 완료')) and any(x in l for x in ('기각','보류','충족','기준 통과','판정','미결','Supported','Inconclusive','Rejected','주 비교','평가 시드','평가 2026','학습 42'))]
+    comments=[l for l in keylines if l and not l.startswith(('|','#','[','- ','**Verification complete')) and any(x in l for x in ('rejected','on hold','satisfied','threshold passed','verdict','inconclusive','Supported','Inconclusive','Rejected','primary comparison','evaluation seed','evaluation 2026','training 42'))]
     desc='\n'.join(clean(x)[:340] for x in comments[:5])
-    excerpt='\n'.join(clean(l) for l in keylines if not l.startswith(('- [','[로컬 W&B','**검산 완료','## W&B','## 로컬 W&B')) and 'http' not in l)[:7000]
+    excerpt='\n'.join(clean(l) for l in keylines if not l.startswith(('- [','[Local W&B','**Verification complete','## W&B','## Local W&B')) and 'http' not in l)[:7000]
     b=B[e]=dict(title=title(e),comment=desc,excerpt=excerpt,graphs={},report=link(r))
     vals=defaultdict(list)
     if f:
@@ -79,8 +79,8 @@ for e in ['3D']+[f'E{i:02d}' for i in range(1,76) if i!=70]:
         for sp,dd in b['graphs'].items():
             for m,line in dd.items():
                 flat.append(dict(experiment=e,split=sp,method=m,K=len(line),R=line[-1][4],C=line[-1][6],V_pct=line[-1][7]))
-        info=' · '.join(f'{s} {len(d)}종 × {max(map(len,d.values()))}회' for s,d in b['graphs'].items())
-    else:info='원문 표 및 진단'
+        info=' · '.join(f'{s} {len(d)} kinds × {max(map(len,d.values()))} episodes' for s,d in b['graphs'].items())
+    else:info='original tables and diagnostics'
     index.append(f'|{e}|[{title(e)}]({link(r)})|{info}|')
 save('curves.csv',data);save('endpoints.csv',flat)
 for i in range(71,76):
@@ -88,7 +88,7 @@ for i in range(71,76):
     if not p.exists():continue
     for row in rows(p):diag.append(dict(e=i,**row))
 save('diagnostics.csv',diag)
-(D/'INDEX.md').write_text('# 과제와 원문 판정 색인\n\n[비교 화면](adaptation.html) · [모든 회차](curves.csv) · [최종 누적값](endpoints.csv) · [신규 진단](diagnostics.csv)\n\n회차가 있는 주행 자료는 원자료의 학습 시드별 평균 또는 보고된 집계값이다. E07·E08은 E05를 재사용한 진단이다. E11·E12는 공유 자료다. E70 별도 진행분은 범위 밖이다. 미측정을 0으로 대체하지 않았다.\n\n|번호|원문|수록 범위|\n|---|---|---|\n'+'\n'.join(index)+'\n')
+(D/'INDEX.md').write_text('# Index of tasks and original verdicts\n\n[Comparison view](adaptation.html) · [All episodes](curves.csv) · [Final cumulative values](endpoints.csv) · [New diagnostics](diagnostics.csv)\n\nRollout data with episodes are per-training-seed means of the raw data or the reported aggregates. E07·E08 are diagnostics that reuse E05. E11·E12 are shared data. The separately run part of E70 is out of scope. Unmeasured values were not replaced with 0.\n\n|No.|Source|Coverage|\n|---|---|---|\n'+'\n'.join(index)+'\n')
 print('entries',len(B),'graphs',sum(bool(x['graphs']) for x in B.values()),len(data),len(flat))
 print('no curve',[e for e,b in B.items() if not b['graphs']])
 template=(REPO/'studies/families/adaptation.html.in')

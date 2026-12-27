@@ -202,7 +202,7 @@ def worker(s):
                     validate(temp,{**info,**extra},code,a['reset'])
                     temp.replace(dest)
                 validate(dest,{**info,**extra},code,a['reset'])
-                log(f's{s} {sp} {d} {m} 검산 {n}')
+                log(f's{s} {sp} {d} {m} check {n}')
 
 def paired(arr):
     # Same map resampled across seeds, missing rows only if donor never hit before K.
@@ -218,14 +218,14 @@ def paired(arr):
     return dict(n=n.tolist(),seeds=seeds.tolist(),mean=seeds.mean(0).tolist(),lo=lo,hi=hi)
 def decide(c):
     x=c['OOD']['center']
-    if min(x['n'])<20:return '표본 부족 보류'
-    if x['hi']<.05:return 'Gaussian 중심의 +5%p 이득 주장 중단'
+    if min(x['n'])<20:return 'on hold for insufficient samples'
+    if x['hi']<.05:return 'stop claiming a +5%p gain from the Gaussian center'
     if (x['mean'][0]>=.05 and x['lo']>0 and min(v[0] for v in x['seeds'])>0
         and min(c['OOD'][b]['mean'][0] for b in ('F','G'))>0
         and all(a['center']['mean'][1]<=1 and a['center']['mean'][2]<=.01 for a in c.values())):
-        return '안전 한도 내 목표 중심 교환 후속 후보'
-    return '보류'
-def label(m):return m if m in METHODS[:2] else m+' [혼합 · 휴리스틱 포함]'
+        return 'follow-up candidate for goal center swap within the safety limit'
+    return 'on hold'
+def label(m):return m if m in METHODS[:2] else m+' [mixed · includes heuristic]'
 def cell(v):return f'{v[0]:.4f} / {v[1]:.4f} / {100*v[2]:.3f}%'
 def check_group(s,sp,d):
     a=history(s,sp,d)
@@ -275,10 +275,10 @@ def curves(v):
 def finish():
     from shape_publish import report,package
     entries=[];paths=[];stats={};lines=[];records={}
-    guide='분기 한 회차 Return / 평균 Cost / 회차 위반율. 차이의 위반율 단위는 %p다.'
-    epi=['# E276 · 첫 성공 후 한 회차까지','', '[자료와 규칙](registered.md). 해당 k까지 관측된 사례만 집계하므로 분모가 변한다. 분기 이전은 수집자 기록이다. 셀은 Return / Cost / 회차 위반율이며 누적의 Cost는 회차 평균이다.','',
-         '|수집|분할|시드|방법|k|관측 수|해당 회차|누적 기준|누적 Cost|분기 수|분기만|','|---|---|---|---|---|---|---|---|---|---|---|']
-    seedrows=['# E276 · 짝 비교','',guide,'','|수집|분할|시드|방법|분기 수|성과|Δ DPT|Δ ASTEROID|','|---|---|---|---|---|---|---|---|']
+    guide='Branch single-episode Return / mean Cost / episode violation rate. The violation rate unit of differences is %p.'
+    epi=['# E276 · Up to one episode after the first success','', '[Data and rules](registered.md). Only cases observed up to the given k are aggregated, so the denominator changes. Before the branch it is the collector record. Cells are Return / Cost / episode violation rate, and the cumulative Cost is the episode mean.','',
+         '|Collection|Split|Seed|Method|k|Observed count|This episode|Cumulative basis|Cumulative Cost|Branch count|Branch only|','|---|---|---|---|---|---|---|---|---|---|---|']
+    seedrows=['# E276 · Paired comparison','',guide,'','|Collection|Split|Seed|Method|Branch count|Outcome|Δ DPT|Δ ASTEROID|','|---|---|---|---|---|---|---|---|']
     for d in DON:
         stats[d]={}
         for sp in SPLITS:
@@ -306,14 +306,14 @@ def finish():
             F=y['FG']-y['FF'];G=y['GG']-y['GF']
             contrasts={'center':(F+G)/2,'F':F,'G':G,'interaction':G-F,'background':(y['GF']+y['GG']-y['FF']-y['FG'])/2}
             c=stats[d][sp]={k:paired(v) for k,v in contrasts.items()}
-            lines+=['',f'## {d} · {sp}', '',guide+f" 적격 수 {c['center']['n']} (시드 42·43·44).",'',
-                    '|방법|성과|Δ DPT|Δ ASTEROID|목표 좌표 ±1 밖|','|---|---|---|---|---|']
+            lines+=['',f'## {d} · {sp}', '',guide+f" Eligible count {c['center']['n']} (seeds 42·43·44).",'',
+                    '|Method|Outcome|Δ DPT|Δ ASTEROID|Goal coordinate outside ±1|','|---|---|---|---|---|']
             a={m:np.nanmean(v,axis=1).mean(0) for m,v in y.items()}
             for m,v in a.items():
                 rate=f'{np.mean(outside[m]):.3%}' if m in outside else '—'
                 lines.append(f"|{label(m)}|{cell(v)}|{cell(v-a['DPT'])}|{cell(v-a['ASTEROID'])}|{rate}|")
-            lines+=['','[혼합 · 휴리스틱 포함] 분기 대조. 95% 구간은 Return 차이에만 해당한다.','',
-                    '|대조|차이|구간|시드별 Return 차이|','|---|---|---|---|']
+            lines+=['','[mixed · includes heuristic] Branch contrast. The 95% interval applies only to the Return difference.','',
+                    '|Contrast|Difference|Interval|Return difference by seed|','|---|---|---|---|']
             for k,z in c.items():
                 lines.append(f"|{k}|{cell(z['mean'])}|[{z['lo']:+.4f}, {z['hi']:+.4f}]|"+' / '.join(f'{x[0]:+.4f}' for x in z['seeds'])+'|')
     for (s,d,m),rows in records.items():
@@ -323,10 +323,10 @@ def finish():
         entries.append((cfg,rows))
     assert len(entries)==42 and len(paths)==84
     verdict=decide(stats['ASTEROIDFull'])
-    text=['# E276 · DarkPoint 동일 이력에서 추정 중심만 교환','',f'**{verdict}**','',
-      '첫 성공 다음 한 회차의 분기 평가다. [전 회차](E276/episodes.md) · [시드별](E276/seeds.md) · [설계](E276/registered.md) · [검산](E276/check.json)','',
-      '주대조 ASTEROIDFull OOD center. F는 FG−FF, G는 GG−GF, center는 두 차이의 평균이다. interaction은 G−F, background는 (GF+GG−FF−FG)/2다. 분할별 적격 지도 평균 후 세 시드를 균등 평균했다.',
-      '',*lines,'',PLAN.read_text().split('## 추정과 실행')[1].split('## 발행')[0]]
+    text=['# E276 · DarkPoint swapping only the estimated center on the same history','',f'**{verdict}**','',
+      'Branch evaluation of the one episode after the first success. [All episodes](E276/episodes.md) · [By seed](E276/seeds.md) · [Design](E276/registered.md) · [Check](E276/check.json)','',
+      'Primary contrast ASTEROIDFull OOD center. F is FG−FF, G is GG−GF, and center is the mean of the two differences. interaction is G−F, background is (GF+GG−FF−FG)/2. Eligible maps were averaged per split and then the three seeds were equally averaged.',
+      '',*lines,'',PLAN.read_text().split('## Estimation and execution')[1].split('## Publication')[0]]
     (D/'episodes.md').write_text('\n'.join(epi)+'\n')
     (D/'seeds.md').write_text('\n'.join(seedrows)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,ensure_ascii=False,allow_nan=False))
@@ -350,9 +350,9 @@ def pipeline():
                 jobs=[pool.submit(launch,j) for j in enumerate(SEEDS)]
                 while True:
                     n=sum(path(s,sp,d,m).is_file() for s,sp,d,m in itertools.product(SEEDS,SPLITS,DON,METHODS))
-                    state=f'{n}/84 신규 배열 · 시드 작업 {sum(not j.done() for j in jobs)}개 진행'
+                    state=f'{n}/84 new arrays · {sum(not j.done() for j in jobs)} seed jobs in progress'
                     log(state)
-                    (D/'status.md').write_text('# E276\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[설계](registered.md)\n')
+                    (D/'status.md').write_text('# E276\n\n'+time.strftime('%F %T KST')+' · '+state+'\n\n[Design](registered.md)\n')
                     if all(j.done() for j in jobs):break
                     wait(jobs,timeout=30)
             guard(True)
@@ -364,7 +364,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E276','E276')
-        log('보고서 발행 완료')
+        log('Report publication complete')
 if __name__=='__main__':
     arg=sys.argv[1]
     if arg=='register':

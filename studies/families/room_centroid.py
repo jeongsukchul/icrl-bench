@@ -8,7 +8,7 @@ import room_spread as old
 E='E331'
 D=out(331)
 PLAN=REPO/'research/protocols/20261222_room_centroid.md'
-RULES=PLAN.read_text().split('## 입력과 규칙')[1].split('## 측정과 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and rules')[1].split('## Measurement and verdict')[0].strip()
 GPU=P/'centroid_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_331'
@@ -133,8 +133,8 @@ def contrasts(a,v,goals,seeds,boot,n):
         goals=int((c>0).sum()),rows=len(diff))
 def finish():
     stats={};jobs=[];counts=[]
-    table=['|난이도|분할|수집자|방법|다음 보상 확률 %|정지 확률 %|DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---:|---:|---:|---:|']
-    effects=['|난이도|분할|수집자|차이|다음 보상 차이 %p [95%]|시드별 %p|목표|행|','|---|---|---|---|---:|---|---:|---:|']
+    table=['|Difficulty|Split|Collector|Method|Next-reward probability %|Stop probability %|Versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---:|---:|---:|---:|']
+    effects=['|Difficulty|Split|Collector|Difference|Next-reward difference %p [95%]|Per-seed %p|Goals|Rows|','|---|---|---|---|---:|---|---:|---:|']
     for d,case in TASK.items():
         data=[checked(d,s) for s in SEEDS]
         n=d*d//5
@@ -173,21 +173,21 @@ def finish():
                     key=k+a+'-'+b
                     c=result[key]=contrasts(scores[:,ARMS.index(k+a)],scores[:,ARMS.index(k+b)],ids[ix,2],ids[ix,3],draw,n)
                     l,h=c['ci']
-                    means=', '.join(f'{m:+.4f}' if m is not None else '누락' for m in c['seeds'])
+                    means=', '.join(f'{m:+.4f}' if m is not None else 'missing' for m in c['seeds'])
                     effects.append(f"|{case}|{sp}|{donor}|{key}|{c['mean']:+.4f} [{l:+.4f}, {h:+.4f}]|{means}|{c['goals']}|{c['rows']}|")
     q=stats['Hard']['OOD']['Gaussian8Full']['Gaussian8Full-Mean']
-    dec='보류'
+    dec='on hold'
     if q['goals']>=30 and None not in q['seeds']:
-        if q['mean']>=1 and q['ci'][0]>0 and min(q['seeds'])>0:dec='지지'
-        elif q['ci'][1]<1:dec='기각'
-    dec+=' · Hard OOD Gaussian8의 평균 고정 시 표본 퍼짐이 발견 직후 다음 보상 확률을 1%p 이상 높인다는 가설'
-    lines=['# E331 · DarkRoom 동일 이력에서 중심과 퍼짐 분리','',dec,'',RULES,'',
-        '오프라인 행동 확률만 측정했다. 다음 보상 확률에는 경계에서 이동하지 못하는 행동도 포함한다. 시드는 42·43·44 순이다. 기존 지도 재사용이며 현재 질의의 조건부 비교다.','',
-        *effects,'',*table,'','|격자|시드|분할|수집자|미발견|회차 끝 발견|사용|','|---|---|---|---|---|---|---|']
+        if q['mean']>=1 and q['ci'][0]>0 and min(q['seeds'])>0:dec='supported'
+        elif q['ci'][1]<1:dec='rejected'
+    dec+=' · hypothesis that on Hard OOD, with the Gaussian8 mean fixed, sample spread raises the next-reward probability right after discovery by at least 1%p'
+    lines=['# E331 · DarkRoom separating center and spread on the same history','',dec,'',RULES,'',
+        'Only offline action probabilities were measured. The next-reward probability also includes actions that cannot move at the boundary. Seeds are in the order 42·43·44. Existing maps are reused, and this is a conditional comparison on the current queries.','',
+        *effects,'',*table,'','|Grid|Seed|Split|Collector|Undiscovered|Discovered at episode end|Used|','|---|---|---|---|---|---|---|']
     for d,s,rows in counts:
         for sid,j,m,end,used in rows:
             lines.append(f'|{d}|{s}|{SPLITS[sid]}|{DONORS[j]}|{m}|{end}|{used}|')
-    lines+=['','[기존 수집 전 회차](E324/episodes.md) · [통계](E331/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','[All episodes of the existing collection](E324/episodes.md) · [statistics](E331/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==78
     write(D/'statistics.json',verdict=dec,stats=stats,counts=counts)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -209,7 +209,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

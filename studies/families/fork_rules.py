@@ -106,9 +106,9 @@ def verdict(stats):
     def stage(keys):
         o=[h['OOD'][k] for k in keys]
         i=[h['ID'][k] for k in keys]
-        if min(v['hi'] for v in o)<.08 or min(v['hi'] for v in i)<-.04:return '실용 크기 미달'
-        if min(v['mean'] for v in i)>=-.04 and all(v['mean']>=.08 and min(v['lo'],*v['seeds'])>0 for v in o):return '지지'
-        return '보류'
+        if min(v['hi'] for v in o)<.08 or min(v['hi'] for v in i)<-.04:return 'below practical size'
+        if min(v['mean'] for v in i)>=-.04 and all(v['mean']>=.08 and min(v['lo'],*v['seeds'])>0 for v in o):return 'supported'
+        return 'on hold'
     x=stage(['FM8/gain','FM8-Uniform/own'])
-    y=stage(['FM8-'+m+'/own' for m in ('Degree','Point','Gaussian8','DPT','ASTEROID')]) if x=='지지' else '검정 미진입'
-    return f'FM8 이력 구별의 실용 가치 {x} · 동일 후보에서 후속 탐색 우위 {y}'
+    y=stage(['FM8-'+m+'/own' for m in ('Degree','Point','Gaussian8','DPT','ASTEROID')]) if x=='supported' else 'test not entered'
+    return f'Practical value of FM8 history discrimination {x} · on the same candidates, follow-up search advantage {y}'

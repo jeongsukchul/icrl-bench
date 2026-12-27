@@ -3,13 +3,13 @@ from shape_publish import package,report
 
 def rule(r,key,extra=False):
     x=r['OOD/'+key]
-    if x['hi']<2:return '기각'
+    if x['hi']<2:return 'rejected'
     if x['mean']>=2 and min(x['lo'],r['ID/'+key]['mean'],np.mean(x['seeds'][:4]),np.mean(x['seeds'][4:]))>0:
-        if not extra or r['OOD/Full-Rank']['lo']>0:return '지지'
-    return '보류'
+        if not extra or r['OOD/Full-Rank']['lo']>0:return 'supported'
+    return 'on hold'
 
 def decision(r):
-    return rule(r,'Full-Fixed40',True)+' · 공개 이력 보정의 OOD 2%p 추가 성공 이득'
+    return rule(r,'Full-Fixed40',True)+' · additional 2%p OOD success gain from public-history correction'
 
 def secondary(r):
     return rule(r,'Fixed40-CmdPair40_oracle2')
@@ -36,11 +36,11 @@ def pairing(trace):
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E366 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E366 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|[정답 참조] 두 후보 포함 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. First contact is center 6 in both splits. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E366 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E366 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|90 / 91 / 92 / 93 / 94 / 95|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|[ground-truth reference] Both candidates included %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
     counts={};arrays={};banks={}
     with np.load(INPUT) as datafile:
@@ -98,7 +98,7 @@ def publish():
                     jobs.append((fit,trace))
                 jobs.append((md,rec))
     write(D/'outcomes.npz',**arrays)
-    diag=['|분할|대조 (%p 또는 누적 Return 차이)|평균|95% 구간|V100|A6000|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|']
+    diag=['|Split|Contrast (%p or cumulative Return difference)|Mean|95% interval|V100|A6000|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027810366+pos).integers(256,size=(10000,256))
         w=np.stack([np.bincount(v,minlength=256) for v in ix])/256
@@ -121,12 +121,12 @@ def publish():
                 if (n,m) in shown:m,n=n,m
                 add(m+'-'+n+suffix,v[m][:,:,j]-v[n][:,:,j],w,(m,n) in shown)
     verdict=decision(stats)
-    lines=['# E366 · Push Bar 두 후보의 포함률과 실제 선택','',verdict,'',desc,'',rules,
-           '[전 회차](E366/episodes.md) · [대응 대조](E366/contrasts.md)','',
-           '주대조 Full−Fixed40. OOD 성공률 +2%p 이상과 사전 하한 및 방향 조건. 6시드 고정, 기하 256개 단위 1만 회 재표집.',
-           '[정답 참조] 보조 Fixed40−CmdPair40 두 후보 포함률 2%p 판정 '+secondary(stats),
-           '[정답 참조] _oracle2는 후보 포함률 차이이며 실제 접촉은 첫 실패 후 한 번이다. _return은 누적 Return 차이다.',
-           '',*diag,'',*table,'','W&B eval ID·OOD/episode, cumulative_success, cumulative_return, oracle2. W&B train은 Fit 접미사, solve, mse.']
+    lines=['# E366 · Push Bar inclusion rate of two candidates and actual selection','',verdict,'',desc,'',rules,
+           '[All episodes](E366/episodes.md) · [Paired contrasts](E366/contrasts.md)','',
+           'Primary contrast Full−Fixed40. OOD success rate at least +2%p plus the pre-registered lower-bound and direction conditions. 6 fixed seeds, 10,000 resamples in units of 256 geometries.',
+           '[ground-truth reference] Secondary Fixed40−CmdPair40 verdict on the 2%p two-candidate inclusion rate '+secondary(stats),
+           '[ground-truth reference] _oracle2 is the candidate inclusion-rate difference, and actual contact happens once after the first failure. _return is the cumulative Return difference.',
+           '',*diag,'',*table,'','W&B eval ID·OOD/episode, cumulative_success, cumulative_return, oracle2. W&B train uses the Fit suffix, solve, mse.']
     write(D/'counts.json',**counts)
     guard()
     write(D/'statistics.json',**stats)

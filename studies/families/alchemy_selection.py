@@ -224,14 +224,14 @@ def diagnostic(z,D,base,m):
 def decision(st):
     def rule(k):
         r=st['OOD']['FM/'+k]
-        if r['hi']<.05:return '미달'
-        if r['mean']>=.05 and min(*r['seeds'],r['lo'],st['ID']['FM/'+k]['mean'])>0:return '지지'
-        return '보류'
-    if rule('O-U')=='미달':return '미달 · FM 후보의 가치 상한 부족'
+        if r['hi']<.05:return 'below threshold'
+        if r['mean']>=.05 and min(*r['seeds'],r['lo'],st['ID']['FM/'+k]['mean'])>0:return 'supported'
+        return 'on hold'
+    if rule('O-U')=='below threshold':return 'below threshold · insufficient value upper bound of FM candidates'
     checks=[rule(k) for k in ('A-U','A-W')]
-    if '미달' in checks:return '미달 · FM 공개 반응 선별 기준 미충족 · 추정 이력 검정 미진입'
-    if '보류' in checks:return '보류 · FM 공개 반응 선별 불확실 · 추정 이력 검정 미진입'
-    return 'FM 공개 반응 선별 지지 · 추정 이력 추가 기여 '+rule('A-Z')
+    if 'below threshold' in checks:return 'below threshold · FM public-reaction selection threshold not met · estimated-history test not entered'
+    if 'on hold' in checks:return 'on hold · FM public-reaction selection uncertain · estimated-history test not entered'
+    return 'FM public-reaction selection supported · additional contribution of estimated history '+rule('A-Z')
 
 def audit(k,w,D):
     guard(True)
@@ -248,7 +248,7 @@ def audit(k,w,D):
         else:
             for name in ('action','reward','uuid'):eq(z[name],ref[name])
         result[m]=diagnostic(z,D,base,m)
-    log(f'{SPLITS[d]} s{s} 관측·표본·확률·가치 검산')
+    log(f'{SPLITS[d]} s{s} observations, samples, probabilities and values verified')
     return result
 
 def publish(raws):
@@ -270,18 +270,18 @@ def publish(raws):
                     if ref!=m and k in vals[ref]:q[m+'-'+ref+'/'+k]=stat(x-vals[ref][k])
             def fmt(k):
                 a=q.get(m+'/'+k)
-                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else '해당 없음'
-            brief.append('|'+sp+'|'+m+' [혼합 · 휴리스틱 포함]|'+'|'.join(map(fmt,['U','A','W','Z','O','A-U','A-W','A-Z','O-U']))+'|')
+                return f"{a['mean']:+.6f} [{a['lo']:+.6f}, {a['hi']:+.6f}]" if a else 'not applicable'
+            brief.append('|'+sp+'|'+m+' [mixed · includes heuristic]|'+'|'.join(map(fmt,['U','A','W','Z','O','A-U','A-W','A-Z','O-U']))+'|')
         for name,v in q.items():
             pairs.append(f"|{sp}|{name}|{v['mean']:.7f}|[{v['lo']:.7f}, {v['hi']:.7f}]|"+' / '.join(f'{x:.7f}' for x in v['seeds'])+f"|{v['DPT']:.7f}|{v['ASTEROID']:.7f}|")
     dec=decision(st)
     write(D/'statistics.json',**st)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    text='오프라인 진단. 표본 균등 U, 자체 반응 A, 짝 반응 W, 짝 추정 Z, [정답 참조] 최선 O. 실제 Q 기대값과 묶음별 대응 95% 구간.'
-    (D/'contrasts.md').write_text('\n'.join(['# E345 · 대응 통계와 수집자별 평균',dec,rules,text,'','|분할|대조|평균|구간|52 / 53 / 54|DPT 수집|ASTEROID 수집|','|---|---|---|---|---|---|---|',*pairs])+'\n')
-    lines=['# E345 · Alchemy 공개 물약 반응과 표본 선택','',dec,'',rules,'',text,
-        'OOD FM A−U 및 A−W 기준 각 0.05. [시드·대응 차이](E345/contrasts.md) · [통계](E345/statistics.json)','',
-        '|분할|방법|U|A|W|Z|O|A−U|A−W|A−Z|O−U|','|'+'---|'*11,*brief]
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    text='Offline diagnostic. Sample-uniform U, own reaction A, pair reaction W, pair estimate Z, [ground-truth reference] best O. Actual Q expectations and paired 95% intervals per group.'
+    (D/'contrasts.md').write_text('\n'.join(['# E345 · Paired statistics and per-collector means',dec,rules,text,'','|Split|Contrast|Mean|Interval|52 / 53 / 54|DPT collection|ASTEROID collection|','|---|---|---|---|---|---|---|',*pairs])+'\n')
+    lines=['# E345 · Public potion reactions and sample selection in Alchemy','',dec,'',rules,'',text,
+        'OOD FM A−U and A−W thresholds 0.05 each. [Seeds and paired differences](E345/contrasts.md) · [Statistics](E345/statistics.json)','',
+        '|Split|Method|U|A|W|Z|O|A−U|A−W|A−Z|O−U|','|'+'---|'*11,*brief]
     for m in BASE:
         for i,s in enumerate(SS):
             row={sp+'/'+k:v['seeds'][i] for sp in SPLITS for name,v in st[sp].items() for method,k in [name.split('/')] if method==m}
@@ -319,7 +319,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E345','E345')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

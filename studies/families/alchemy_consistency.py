@@ -199,12 +199,12 @@ def inspect(r,w,s,m,sp):
 def decision(st):
     a=st['OOD']['FM/Same-Wrong']
     n=st['OOD']['FM/Same-Own']
-    if abs(n['mean'])>.5 or not n['lo']<=0<=n['hi']:return '보류 · 같은 규칙의 이력 교체 대조 미통과'
-    if a['hi']<.5:return '미달 · FM 규칙 일치 효과의 실용 크기 미달'
+    if abs(n['mean'])>.5 or not n['lo']<=0<=n['hi']:return 'on hold · history-swap control under the same rule not passed'
+    if a['hi']<.5:return 'below threshold · FM rule-consistency effect under the practical size'
     if a['mean']>=.5 and a['lo']>0 and min(a['seeds'])>0 and st['ID']['FM/Same-Wrong']['mean']>0:
-        if st['OOD']['FM/Same-Empty']['lo']>0:return '규칙 일치 효과와 이력 자체 이득 후보'
-        return '규칙 일치 효과 후보 · 이력 자체 이득 보류'
-    return '보류 · FM 규칙 일치 효과 불확실'
+        if st['OOD']['FM/Same-Empty']['lo']>0:return 'rule-consistency effect and gain from history itself: candidate'
+        return 'rule-consistency effect candidate · gain from history itself on hold'
+    return 'on hold · FM rule-consistency effect uncertain'
 
 def publish(traces):
     ix=np.random.default_rng(BS).integers(G,size=(10000,G))
@@ -223,7 +223,7 @@ def publish(traces):
                 last[key]=y[:,:,9].reshape(3,G,-1).mean(-1)
                 q[key+'/cumulative']=stat(scores[key])
                 q[key+'/final']=stat(last[key])
-                for seed,curve in zip((*SS,'평균'),[*y.mean(1),y.mean((0,1))]):
+                for seed,curve in zip((*SS,'mean'),[*y.mean(1),y.mean((0,1))]):
                     for h in range(10):
                         episodes.append(f'|{sp}|{key}|{seed}|{h+1}|{curve[h]:.5f}|—|—|{curve[:h+1].sum():.5f}|—|—|—|')
                 summary.append(f"|{sp}|{key}|{last[key].mean():.4f}|{scores[key].mean():.4f}|—|—|")
@@ -243,16 +243,16 @@ def publish(traces):
             paired.append(f"|{sp}|{k}|{v['mean']:.5f}|[{v['lo']:.5f}, {v['hi']:.5f}]|"+' / '.join(f'{x:.5f}' for x in v['seeds'])+'|—|—|')
     dec=decision(stats)
     write(D/'statistics.json',**stats)
-    rules=PLAN.read_text().split('## 자료와 예산')[1].split('## 판정')[0].strip()
-    desc='비용·예산·위반율 미정의. 고정 시드 평균 후 24쌍 1만 회 재표집 95% 구간. gap은 Same−Wrong, final은 10회차, cumulative는 누적 Return. 같은 정책 내 개입 차이는 마지막 회차와 누적 차이가 같다.'
-    (D/'episodes.md').write_text('\n'.join(['# E298 · 전 회차','',rules,'',desc,'','|분할|정책|시드|회차|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
-    (D/'contrasts.md').write_text('\n'.join(['# E298 · 대응 차이','',rules,'',desc,'','|분할|지표|평균|구간|52 / 53 / 54|Cost|위반율|','|---|---|---|---|---|---|---|',*paired])+'\n')
+    rules=PLAN.read_text().split('## Data and budget')[1].split('## Verdict')[0].strip()
+    desc='Cost, budget and violation rate are undefined. 95% intervals from 10,000 resamples of 24 pairs after averaging fixed seeds. gap is Same−Wrong, final is episode 10, cumulative is the cumulative Return. For within-policy intervention differences, the last-episode and cumulative differences are equal.'
+    (D/'episodes.md').write_text('\n'.join(['# E298 · All episodes','',rules,'',desc,'','|Split|Policy|Seed|Episode|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|',*episodes])+'\n')
+    (D/'contrasts.md').write_text('\n'.join(['# E298 · Paired differences','',rules,'',desc,'','|Split|Metric|Mean|Interval|52 / 53 / 54|Cost|Violation rate|','|---|---|---|---|---|---|---|',*paired])+'\n')
     a=stats['OOD']['FM/Same-Wrong']
-    lines=['# E298 · Alchemy 실제 정책의 규칙 일치 대조','',dec,'',
-        f"주대조 OOD FM Same−Wrong {a['mean']:+.5f} [{a['lo']:+.5f}, {a['hi']:+.5f}], 실용 기준 +0.50.",
-        rules,desc,'[전 회차](E298/episodes.md) · [대응 차이](E298/contrasts.md)','',
-        '|분할|정책/조건|10회차 Return|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|',*summary,
-        '','|분할|대응 차이|누적 Return 차이|95% 구간|52 / 53 / 54|Cost|위반율|','|---|---|---|---|---|---|---|',
+    lines=['# E298 · Rule-consistency control for the actual Alchemy policy','',dec,'',
+        f"Primary contrast OOD FM Same−Wrong {a['mean']:+.5f} [{a['lo']:+.5f}, {a['hi']:+.5f}], practical threshold +0.50.",
+        rules,desc,'[All episodes](E298/episodes.md) · [Paired differences](E298/contrasts.md)','',
+        '|Split|Policy/condition|Episode-10 Return|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|',*summary,
+        '','|Split|Paired difference|Cumulative Return difference|95% interval|52 / 53 / 54|Cost|Violation rate|','|---|---|---|---|---|---|---|',
         *[v for v in paired if '/Same-' in v or '/gap|' in v]]
     for m in BASE:
         for arm in arms(m):
@@ -295,7 +295,7 @@ def pipeline():
                     inspect(data,w,s,m,sp)
                     write(p,**data)
                 with np.load(p) as f:traces[s,m,sp]=inspect(f,w,s,m,sp)
-                log(f'{s} {m} {sp} 이력 및 분기 검산')
+                log(f'{s} {m} {sp} history and branches verified')
     guard(True)
     assert set((ROOT/'raw').glob('E298-*.npz'))==set(paths())
     if not (D/'check.json').exists():publish(traces)
@@ -305,7 +305,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E298','E298')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

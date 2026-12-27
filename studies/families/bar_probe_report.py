@@ -5,19 +5,19 @@ def decision(r):
     h=r['OOD/primary']
     u,v=np.array(h['seeds']).reshape(2,3).mean(1)
     if h['mean']>=5 and min(h['lo'],u,v,r['OOD/L5']['mean'],r['OOD/L7']['mean'],r['ID/primary']['mean'])>0:
-        return '지지 · 고정 이력에서 첫 접촉 일치 효과'
-    if h['hi']<5:return '기각 · 5%p 이상 첫 접촉 일치 효과'
-    return '보류 · 첫 접촉 일치 판정 기준 미충족'
+        return 'supported · first-contact match effect on fixed history'
+    if h['hi']<5:return 'rejected · first-contact match effect of 5%p or more'
+    return 'on hold · first-contact match verdict threshold not met'
 
 def publish():
     verify()
-    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
-    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. ID·OOD 단독 표기는 중앙 6, 뒤 숫자는 접촉 칸. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
-    curves=['# E316 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
-    pairs=['# E316 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|78 / 79 / 80 / 81 / 82 / 83|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    desc=PLAN.read_text().split('## Data and rules')[1].split('## Verdict')[0].strip()
+    rules='All policies [mixed · includes heuristic]. [ground-truth reference] Simulator geometry used. ID·OOD alone denote center 6; a trailing number is the contact cell. Per-attempt values are relative to those attempting; cumulative values are relative to all worlds.'
+    curves=['# E316 · All episodes',rules,desc,'','|Split|Method|Seed|k|Attempts|Success rate %|Return|Cumulative success rate %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E316 · Paired contrasts',rules,desc,'','|Split|Contrast|Mean|95% interval|78 / 79 / 80 / 81 / 82 / 83|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Episode violation rate|','|---|---|---|---|---|---|---|']
     jobs=[];data={};stats={}
-    budget=['|시드|방법|학생 전이 신규|두 번째 질의 노출|학습 초|','|---|---|---|---|---|']
+    budget=['|Seed|Method|New Student transitions|Second-query exposures|Training seconds|','|---|---|---|---|---|']
     banks={}
     for t in SPLITS:
         with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
@@ -74,7 +74,7 @@ def publish():
                     md['id']+=kind
                     md['config'].update(comparison_suite='push_probe',comparison_variable='train_by_eval_contact',training_budget='384 labels 1200x128',updates=1200)
                     jobs.append((md,rec))
-    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    diagnostic=['|Split|Success-rate difference %p or _return cumulative difference|Mean|95% interval|V100 mean|A6000 mean|','|---|---|---|---|---|---|']
     for pos,t in enumerate(SPLITS):
         ix=np.random.default_rng(2027340316+pos).integers(128,size=(10000,128))
         counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
@@ -105,10 +105,10 @@ def publish():
                           ('DPTMask-DPT',val('DPTMask',6)-val('DPT',6))]:
                 add(key+suffix,x,True)
     verdict=decision(stats)
-    lines=['# E316 · Push Bar 첫 접촉 학습·평가 교차','',verdict,'',desc,'',rules,
-        '[전 회차](E316/episodes.md) · [대응 대조](E316/contrasts.md)','',
-        '주대조 primary는 중앙과 양옆 일치 효과 L5·L7의 평균. Mix 대조는 세 위치 평균, DPTMask−DPT 진단은 중앙. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.','',
-        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    lines=['# E316 · Push Bar first-contact training/evaluation cross','',verdict,'',desc,'',rules,
+        '[All episodes](E316/episodes.md) · [Paired contrasts](E316/contrasts.md)','',
+        'The primary contrast is the mean of the center versus side match effects L5·L7. Mix contrasts are the three-position mean, and the DPTMask−DPT diagnostic is at the center. Six fixed seeds, 10,000 paired resamples of 128 pairs.','',
+        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success and cumulative_return.']
     guard()
     write(D/'statistics.json',**stats)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')

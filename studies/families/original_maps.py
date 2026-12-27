@@ -19,8 +19,8 @@ PLAN = REPO / 'research/protocols/20261222_original_maps.md'
 ARMS = ('Replay', 'PairedMulti', 'PairedPoint')
 DON = src.DON
 FILES = [ROOT / 'raw' / f'E326-{sp}.npz' for sp in SPLITS]
-RULES = src.RULES.split('[정답 참조] 평가용')[0].replace('[휴리스틱] Uniform은 8개 균등. ', '') + (
-    '[휴리스틱] Replay는 최초 성공 경로를 유지한다. [정답 참조] 수집 지도와 목표는 채점·검산에만 사용한다.')
+RULES = src.RULES.split('[ground-truth reference] The actual evaluation')[0].replace('[heuristic] Uniform is uniform over the 8. ', '') + (
+    '[heuristic] Replay keeps the first-success path. [ground-truth reference] The collection maps and goals are used only for scoring and verification.')
 eq = np.testing.assert_array_equal
 
 
@@ -158,21 +158,21 @@ def decision(stats):
     d=a['difference']
     r,l,_=d['ci']
     if a['PairedMulti']['mean'][2]<1 or min(a['planning']['events'])<10:
-        return '보류 · 원 지도에서 공동 교체 또는 효과 불일치 목표 부족'
+        return 'on hold · too few goals with joint swap or effect disagreement on the original maps'
     if l[1]<-.10 and r[0]>-.10 and max(v[1] for v in d['donors'])<0 and stats['ID']['difference']['mean'][1]<0:
-        return '지지 · 원 지도에서 공동 교체 시 성공 상실 감소와 안전 전환 보존'
+        return 'supported · reduced success loss and preserved safe conversion under joint swap on the original maps'
     if l[0]>-.10 or r[1]<-.10:
-        return '기각 · 원 지도에서 성공 상실 감소와 안전 전환 보존의 결합 기준'
-    return '보류 · 원 지도에서 성공 상실 감소와 안전 전환 보존 근거 불충분'
+        return 'rejected · joint criterion of reduced success loss and preserved safe conversion on the original maps'
+    return 'on hold · insufficient evidence of reduced success loss and preserved safe conversion on the original maps'
 
 
 def finish():
     stats={sp:summarize(i) for i,sp in enumerate(SPLITS)}
     verdict=decision(stats)
-    lines=['# E326 · DarkPoint 수집 당시 지도를 유지한 선택 진단','',verdict,'',
-           'E325 이력 재사용, 탐색적 오프라인 한 경로 진단. 새 주행·학습 없음. 모델 시드 42·43·44, 수집 2026125325, 추정 2027381325, ID·OOD 각 256개, K20 H75 공개 이력 유지. 최초 성공 경로와 원 지도에서의 비용을 사용했다. 이후 20회 성능은 측정하지 않았다.','',RULES,'',
-           '전체 목표 기준 위반 재생을 예산 내 도달로 바꾼 비율, 도달을 잃은 비율, 교체율 순서다. 단위 %p, 목표별 대응 95% 구간. 차이는 PairedMulti−PairedPoint, 수집자는 DPT·ASTEROID 순서다.','',
-           '|분할|방법|안전 전환 [95%]|상실 [95%]|교체|수집자별 전환|수집자별 상실|','|---|---|---|---|---|---|---|']
+    lines=['# E326 · DarkPoint selection diagnostic keeping the maps at collection time','',verdict,'',
+           'E325 histories reused, an exploratory offline single-path diagnostic. No new rollouts or training. Model seeds 42·43·44, collection 2026125325, estimation 2027381325, 256 each for ID and OOD, K20 H75 public history kept. The first-success path and the cost on the original map were used. Performance over the following 20 episodes was not measured.','',RULES,'',
+           'In order: the fraction over all goals where a violating replay was turned into a within-budget reach, the fraction losing a reach, and the swap rate. Unit %p, per-goal paired 95% intervals. The difference is PairedMulti−PairedPoint, and collectors are in DPT·ASTEROID order.','',
+           '|Split|Method|Safe conversion [95%]|Loss [95%]|Swap|Conversion per collector|Loss per collector|','|---|---|---|---|---|---|---|']
     for sp,st in stats.items():
         for arm in (*ARMS,'difference'):
             a=st[arm]
@@ -182,12 +182,12 @@ def finish():
             def donors(k):
                 return ', '.join(f'{row[k]:.5f}' for row in a['donors'])
             lines.append(f"|{sp}|{arm}|{interval(0)}|{interval(1)}|{a['mean'][2]:.5f}|{donors(0)}|{donors(1)}|")
-    lines+=['','분할별 1536건은 256개 목표에서 나온 반복 측정이다. 아래 마지막 두 열은 256개 목표 중 수집자와 시드를 평균한 짝 차이가 0이 아닌 목표 수다.','','|분할|위반 기회|공동 교체|선택 확률 불일치|해당 고유 목표|평균 총변동거리 %p|전환 차이 목표|상실 차이 목표|','|---|---|---|---|---|---|---|---|']
+    lines+=['','The 1536 cases per split are repeated measurements from 256 goals. The last two columns below are the number of goals among the 256 whose paired difference averaged over collectors and seeds is nonzero.','','|Split|Violation opportunities|Joint swap|Selection probability disagreement|Unique goals concerned|Mean total variation distance %p|Goals with conversion difference|Goals with loss difference|','|---|---|---|---|---|---|---|---|']
     for sp,st in stats.items():
         p=st['planning']
         lines.append(f"|{sp}|{p['eligible']}|{p['joint']}|{p['changed']}|{p['distinct']}|{p['tv_pp']:.5f}|{p['events'][0]}|{p['events'][1]}|")
-    lines+=['','OOD 공동 교체 1% 미만 또는 전환·상실 중 어느 한쪽의 차이가 있는 목표가 10개 미만이면 보류가 우선이다. 희소 자료의 0 폭 구간은 동등성을 뜻하지 않는다. E325의 가정 효과에 따른 표본 수 민감도는 통계 파일에만 두며 확정 예산으로 쓰지 않는다.',
-            '','[기존 수집 전 회차 및 대응 차이](E325/episodes.md) · [통계 및 시드별 차이](E326/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','On hold takes priority if the OOD joint swap is below 1% or fewer than 10 goals show a difference in either conversion or loss. A zero-width interval on sparse data does not mean equivalence. The sample-size sensitivity under the assumed effect of E325 is kept only in the statistics file and is not used as a confirmed budget.',
+            '','[Existing collection, all episodes and paired differences](E325/episodes.md) · [Statistics and per-seed differences](E326/statistics.json) · Fable limit [unverified]']
     jobs=[]
     for h,j,k in itertools.product(range(3),range(2),range(3)):
         rec={}

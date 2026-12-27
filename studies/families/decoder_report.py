@@ -109,23 +109,23 @@ def decision(e):
     slow=any(abs(metric(k)[0]/metric(k,1500)[0]-1)>.20 for k in ('Act','Delta'))
     small=any(cell(e,s,'Delta','Gaussian','OOD')[0]<10 for s in SEEDS)
     bad=[k for k in ('Act','Delta') if not gate(e,k,'OOD')]
-    if small:verdict='보류(사례 수)'
-    elif bad:verdict='보류(좌표 판독 또는 비활성 '+','.join(bad)+')'
-    elif slow:verdict='보류(학습 속도)'
+    if small:verdict='on hold (case count)'
+    elif bad:verdict='on hold (coordinate decoding or inactive '+','.join(bad)+')'
+    elif slow:verdict='on hold (training speed)'
     elif (d>0).all() and delta>=.1*ref[0] and v[10]<=ref[10]+.01 and guardrail:
-        verdict='후보'
-    elif ci[1]<.1*ref[0]:verdict='실용 개선 기각'
-    else:verdict='보류'
-    text=(f"**{TASK[e]} · {verdict}**. OOD Gaussian Act → Delta 목표 MAE {ref[0]:.4f} → {v[0]:.4f}. "
-          f"개선 {delta:+.4f} ({delta/ref[0]:+.1%}), 세계 단위 95% 구간 [{ci[0]:+.4f}, {ci[1]:+.4f}]. "
-          f"행동 MAE {ref[10]:.4f} → {v[10]:.4f}. 시드별 {', '.join(f'{x:+.4f}' for x in d)}. "
-          f"{'통로 정확도' if e==81 else '위험 MAE'} {ref[7]:.4f} → {v[7]:.4f}.")
+        verdict='candidate'
+    elif ci[1]<.1*ref[0]:verdict='practical improvement rejected'
+    else:verdict='on hold'
+    text=(f"**{TASK[e]} · {verdict}**. OOD Gaussian Act → Delta goal MAE {ref[0]:.4f} → {v[0]:.4f}. "
+          f"Improvement {delta:+.4f} ({delta/ref[0]:+.1%}), world-level 95% interval [{ci[0]:+.4f}, {ci[1]:+.4f}]. "
+          f"Action MAE {ref[10]:.4f} → {v[10]:.4f}. By seed {', '.join(f'{x:+.4f}' for x in d)}. "
+          f"{'Corridor accuracy' if e==81 else 'Hazard MAE'} {ref[7]:.4f} → {v[7]:.4f}.")
     return verdict,text
 
 def audit_models():
-    detail=['# 추정기의 학습 자료와 저장 시점','',
-            '1,500회와 2,000회는 같은 성공 이력을 사용한 표본 MAE다. Coord 모델은 E125에서 재사용했다.','',
-            '|과제|시드|표현|추정기|ID 1500|ID 2000|OOD 1500|OOD 2000|','|'+'---|'*8]
+    detail=['# Estimator training data and save points','',
+            '1,500 and 2,000 updates are sample MAEs on the same success histories. The Coord model was reused from E125.','',
+            '|Task|Seed|Representation|Estimator|ID 1500|ID 2000|OOD 1500|OOD 2000|','|'+'---|'*8]
     for e,s in itertools.product(TASK,SEEDS):
         base=json.loads(file(e,s,'Raw','Gaussian').with_suffix('.input.json').read_text())
         for v,h in models(e):
@@ -144,7 +144,7 @@ def audit_models():
     return detail
 
 def verify_cpu():
-    lines=['# CPU 판독 대조와 보조 진단','','정답 코드로 읽은 Teacher 행동을 같은 질의에서 두 세계씩 연속으로 짝지었다. Δ MAE는 짝별 행동 차이 오차다. 사후 기술통계다. 실제 행동에 사용하지 않았다.','','|과제|분할|표현|시드|목표 MAE|행동 MAE|Δ MAE|','|'+'---|'*7]
+    lines=['# CPU decoding contrast and secondary diagnostics','','Teacher actions decoded from the ground-truth code were paired two consecutive worlds at a time on the same queries. Δ MAE is the per-pair action difference error. These are post hoc descriptive statistics. They were not used for actual actions.','','|Task|Split|Representation|Seed|Goal MAE|Action MAE|Δ MAE|','|'+'---|'*7]
     rows=set()
     for row in (ROOT/'checks/E126-cpu.log').read_text().splitlines():
         if not row.startswith(('80 ','81 ')):continue
@@ -164,38 +164,38 @@ def build():
     guard()
     results=[decision(e) for e in TASK]
     verdict=' · '.join(f'{TASK[e]} {v}' for e,(v,t) in zip(TASK,results))
-    lines=['# E126 · VAE의 복원 대상을 바꾸면 이력에서 무엇을 추정하는가','',
+    lines=['# E126 · What is estimated from the history when the VAE reconstruction target changes','',
            *[t+'\n' for _,t in results],
-           '평가 2026123124, 과제별 ID/OOD 각 256세계, K20 H75, 회차 간 이력 유지. 학습 42·43·44, 인코더 1042·1043·1044. 동결 ASTEROIDFull 주분석, DPTFull 보조. 첫 성공 회차 종료의 이력 추정 진단이다. 행동은 교체하지 않았다. 성공 세계만 진단하며 HiddenRoute DPTFull 시드 43은 성공이 없다. 구간은 학습 시드를 고정하고 평가 세계만 3000회 대응 재추출했다.','',
-           'Coord는 E125의 좌표 VAE를 공통 구조로 다시 판독했다. Var는 다음 위치와 성공, Event는 여기에 비용 발생을 더한다. Act는 같은 관측에서 두 절대 행동, Delta는 그 차이를 복원한다. Joint는 Event와 Delta, JointC는 여기에 좌표 복원을 더한다. 모든 표현에 별개로 학습한 동일 구조의 측정용 MLP로 표본 32개를 하나씩 판독한다. 보조는 HiddenRoute 통로 정확도 또는 DarkPoint 위험 위치 MAE다. 가림 Δ는 성공 보상만 제거했을 때의 오차 증가량이다. 행동은 훈련 관측 16개에서 Teacher와의 MAE이며 반사실 질의가 도달 가능한 상태라는 보장은 없다.','',
-           '[설계](E126/registered.md) · [정답 코드 판독 및 KL](E126/codec.md) · [시드별](E126/seeds.md) · [5회 추적](E126/followup.md) · [대응 차이](E126/paired.md) · [학습 속도](E126/training.md) · [기준선](E126/anchors.md) · [행동 차이 및 CPU 검산](E126/cpu.md) · [설계 검토](../checks/E126-design.md)','']
+           'Evaluation 2026123124, 256 worlds each for ID/OOD per task, K20 H75, history kept between episodes. Training 42·43·44, encoders 1042·1043·1044. Frozen ASTEROIDFull is the primary analysis, DPTFull secondary. This is a diagnostic of history estimation at the end of the first success episode. Actions were not replaced. Only successful worlds are diagnosed, and HiddenRoute DPTFull seed 43 has no success. Intervals fix the training seeds and pair-resample only the evaluation worlds 3000 times.','',
+           'Coord re-decodes the coordinate VAE of E125 with the common architecture. Var reconstructs the next position and success, and Event adds cost occurrence to that. Act reconstructs two absolute actions at the same observation, and Delta their difference. Joint is Event and Delta, and JointC adds coordinate reconstruction to that. For every representation, a separately trained measurement MLP of identical architecture decodes the 32 samples one by one. The auxiliary metric is HiddenRoute corridor accuracy or DarkPoint hazard position MAE. Masked Δ is the error increase when only the success reward is removed. Action is the MAE against the Teacher on 16 training observations, and there is no guarantee that the counterfactual queries are reachable states.','',
+           '[Design](E126/registered.md) · [Ground-truth code decoding and KL](E126/codec.md) · [By seed](E126/seeds.md) · [5-episode follow-up](E126/followup.md) · [Paired differences](E126/paired.md) · [Training speed](E126/training.md) · [Baselines](E126/anchors.md) · [Action difference and CPU check](E126/cpu.md) · [Design review](../checks/E126-design.md)','']
     verify_cpu()
-    anchors=['# E125 고정 기준선','','E125 원래 판독 방식을 썼다. Coord와 E125 VAE는 같은 encoder와 이력 모델이며 판독기만 다르다. 각 수치는 목표 MAE다.','','|과제|분할|이력|추정기|Raw|Std|AE|VAE|Coord|','|'+'---|'*9]
+    anchors=['# E125 fixed baselines','','The original E125 decoding scheme was used. Coord and the E125 VAE have the same encoder and history model and differ only in the decoder. Each number is the goal MAE.','','|Task|Split|History|Estimator|Raw|Std|AE|VAE|Coord|','|'+'---|'*9]
     for e,sp,src,h in itertools.product(TASK,SPLITS,SOURCES,HEADS):
         rows=[anchor.mean(e,v,h,sp,src)[1][0] for v in ('Raw','Std','AE','VAE')]
         anchors.append(f'|{TASK[e]}|{sp}|{src}|{h}|'+fmt(rows+[mean(e,'Coord',h,sp,src)[1][0]])+'|')
     (D/'anchors.md').write_text('\n'.join(anchors)+'\n')
-    seeds=['# 학습 시드별 원본 및 성공 보상 가림','',
-           '시점 0은 첫 성공 전이 직전, 1은 첫 성공 회차 종료, 2는 5회 뒤. 보조는 통로 정확도 또는 위험 MAE다.','',
-           '|과제|분할|이력|표현|추정기|시드|시점|n|MAE|가림|Δ|CRPS|가림 CRPS|SD|평균값 오차|보조|가림 보조|전체 MAE|행동 MAE|','|'+'---|'*19]
-    code=['# 정답 복원과 학습 코드','',
-          '정답 인코더 평균을 복원했다. 해당 분할의 전 세계에서 계산하고 같은 시드 Raw Gaussian의 성공 집단 목표 오차 25%를 한도로 썼다. 활성 차원 기준은 학습 자료에서 μ의 표준편차가 0.1 초과다.','',
-          '|과제|분할|표현|시드|차원|활성|목표 MAE|한도|보조|복원|행동 MAE|차원별 KL|','|'+'---|'*12]
-    pairs=['# 짝지은 표본 오차 차이','',
-           '왼쪽−오른쪽, 양수면 오른쪽이 유리하다. 평가 세계 단위 3000회 짝 재추출. 추가 대조는 다중검정 미보정.','',
-           '|과제|분할|이력|방법|왼쪽|오른쪽|42|43|44|평균|하한|상한|','|'+'---|'*12]
-    follow=['# 성공 후 다섯 회차를 추적할 수 있는 동일 집단','',
-            '첫 성공 직전, 첫 성공 회차 종료, 5회 뒤의 표본 MAE와 보상 가림 Δ. 추가 성공의 보상도 가렸다.','',
-            '|과제|분할|이력|표현|방법|n|직전|직후|5회 뒤|직후 Δ|5회 뒤 Δ|','|'+'---|'*11]
+    seeds=['# Original and success-reward-masked results by training seed','',
+           'Time point 0 is just before the first success transition, 1 is the end of the first success episode, 2 is 5 episodes later. The auxiliary metric is corridor accuracy or hazard MAE.','',
+           '|Task|Split|History|Representation|Estimator|Seed|Time point|n|MAE|Masked|Δ|CRPS|Masked CRPS|SD|Mean-value error|Auxiliary|Masked auxiliary|Overall MAE|Action MAE|','|'+'---|'*19]
+    code=['# Ground-truth reconstruction and learned code','',
+          'The ground-truth encoder mean was reconstructed. It is computed over all worlds of the split, with 25% of the success-cohort goal error of the same-seed Raw Gaussian as the limit. The active dimension criterion is a standard deviation of μ above 0.1 on the training data.','',
+          '|Task|Split|Representation|Seed|Dimensions|Active|Goal MAE|Limit|Auxiliary|Reconstruction|Action MAE|KL per dimension|','|'+'---|'*12]
+    pairs=['# Paired sample error differences','',
+           'Left − right; positive means the right side is better. 3000 paired resamples at the evaluation world level. Additional contrasts are not corrected for multiple testing.','',
+           '|Task|Split|History|Method|Left|Right|42|43|44|Mean|Lower|Upper|','|'+'---|'*12]
+    follow=['# Same cohort that can be followed for five episodes after success','',
+            'Sample MAE and reward-masking Δ just before the first success, at the end of the first success episode, and 5 episodes later. Rewards of additional successes were also masked.','',
+            '|Task|Split|History|Representation|Method|n|Just before|Just after|5 episodes later|Just-after Δ|5-episodes-later Δ|','|'+'---|'*11]
     for e,sp,v in itertools.product(TASK,SPLITS,CASES):
         for s,(err,aux) in zip(SEEDS,oracle(e,v,sp)):
             cutoff=.25*anchor.cell(e,s,'Raw','Gaussian',sp)[1][0]
             with np.load(file(e,s,v,'Norm').with_suffix('.npz')) as f:
                 n_active=f['active'].sum()
                 kl=', '.join(f'{x:.4f}' for x in f['kl'])
-            code.append(f"|{TASK[e]}|{sp}|{v}|{s}|{width(e,v)}|{n_active}|{err:.4f}|{cutoff:.4f}|{aux:.4f}|{'통과' if err<=cutoff and n_active else '보류'}|{read(e,s,v,'Gaussian',sp)['true_mae'].mean():.4f}|{kl}|")
+            code.append(f"|{TASK[e]}|{sp}|{v}|{s}|{width(e,v)}|{n_active}|{err:.4f}|{cutoff:.4f}|{aux:.4f}|{'pass' if err<=cutoff and n_active else 'on hold'}|{read(e,s,v,'Gaussian',sp)['true_mae'].mean():.4f}|{kl}|")
     for src,e,sp in itertools.product(reversed(SOURCES),TASK,SPLITS):
-        lines.extend([f'## {TASK[e]} · {sp} · {src}','','|표현|추정기|n|MAE|가림 Δ|CRPS|보조|행동 MAE|정답 복원 MAE|MAE−동일 집단 복원|복원 검사|','|'+'---|'*10])
+        lines.extend([f'## {TASK[e]} · {sp} · {src}','','|Representation|Estimator|n|MAE|Masked Δ|CRPS|Auxiliary|Action MAE|Ground-truth reconstruction MAE|MAE−same-cohort reconstruction|Reconstruction check|','|'+'---|'*10])
         for v,h in models(e):
             n,x=mean(e,v,h,sp,src)
             err=oracle(e,v,sp)[:,0].mean()
@@ -205,7 +205,7 @@ def build():
                 ix=a[src+'_index']
                 if len(ix):matched.append(a['oracle'][ix].mean())
             extra=x[0]-np.mean(matched) if matched else np.nan
-            ok='통과' if gate(e,v,sp) else '보류'
+            ok='pass' if gate(e,v,sp) else 'on hold'
             lines.append(f"|{v}|{h}|{n}|{fmt([x[0],x[2],x[3],x[7],x[10],err,extra])}|{ok}|")
             prefix=f'|{TASK[e]}|{sp}|{src}|{v}|{h}|'
             for s,t in itertools.product(SEEDS,range(3)):
@@ -218,7 +218,7 @@ def build():
             for a,b in [('Act','Delta'),('Var','Event'),('Delta','Joint'),('Joint','JointC')]+[('Coord',v) for v in CODECS]:
                 ds,ci=pair(e,sp,h,a,b,src)
                 pairs.append(f'|{TASK[e]}|{sp}|{src}|{h}|{a}|{b}|{fmt([*ds,np.nanmean(ds),*ci])}|')
-    lines+=['로컬 icrl-bench에서 config.experiment_id=E126, job_type=diagnostic, phase=1을 선택하고 config.method로 그룹화한다. OOD/ASTEROIDFull/mae, mask_delta, crps, aux를 확인한다. 0은 성공 직전, 2는 5회 뒤다. 학습은 train/updates 대비 train/loss, 인코더는 train/reconstruction, train/kl이다. 행동은 action_mae. Coord 원 학습은 E125다.']
+    lines+=['In local icrl-bench, select config.experiment_id=E126, job_type=diagnostic, phase=1 and group by config.method. Check OOD/ASTEROIDFull/mae, mask_delta, crps and aux. 0 is just before success, 2 is 5 episodes later. For training, train/loss versus train/updates; for the encoder, train/reconstruction and train/kl. Action is action_mae. The original Coord training is E125.']
     for tag,body in [('seeds',seeds),('followup',follow),('paired',pairs),('codec',code),('training',audit_models())]:
         (D/(tag+'.md')).write_text('\n'.join(body)+'\n')
     paths=[path(e,s,v,h,sp) for e,s,v,h,sp in itertools.product(TASK,SEEDS,CASES,HEADS,SPLITS)]
@@ -227,7 +227,7 @@ def build():
     entries=list(jobs())
     assert len(entries)==312 and len(set(paths))==252
     report('E126',lines,verdict,paths,lambda:entries)
-    text=(D/'draft.md').read_text().replace('E126, train을 선택','E126, diagnostic 또는 train을 선택')
+    text=(D/'draft.md').read_text().replace('E126, train,','E126, diagnostic or train,')
     for m,_ in entries:
         text=text.replace(f"[{m['name']}]",f"[{m['name']} · {m['job_type']}]",1)
     (D/'draft.md').write_text(text)

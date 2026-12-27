@@ -9,14 +9,14 @@ from evidence import REPORT, ROOT, METHODS, SPLITS, require
 
 PROJECT_URL = 'http://127.0.0.1:8080/sukchul/icrl-bench'
 TOPIC = {
-    'E01': ('Teacher Input', 'Teacher and latent input', 'Estimated', '동결 정책에 주는 코드의 효과'),
-    'E02': ('Robustness Training','Residual during training','Shuffled Residual','추정 오차 보정과 잔차 섞기의 차이'),
-    'E03': ('Baselines','History policy','SCARED','학습 예산이 다른 두 기준 정책의 참고 비교'),
-    'E04': ('Teacher Transfer','Teacher','Student Raw','같은 총 예산에서 Teacher 정보가 Student에 전달되는가'),
-    'E05': ('Posterior Estimator','Estimator','Gaussian','동결 goal Teacher에서 추정기를 교체한 효과'),
-    'E06': ('Initial Noise','Initial sampling','Blind Goal','첫 회차에 투영과 난수 방식이 위험에 미치는 영향'),
-    'E07': ('Matched History','Estimator','Gaussian','같은 이력에서 분포 점수와 첫 행동 오차 비교'),
-    'E08': ('Mixture Diagnosis','Mixture components','GMM1','동일 이력에서 성분 수와 선택 효과 비교'),
+    'E01': ('Teacher Input', 'Teacher and latent input', 'Estimated', 'Effect of the code given to a frozen policy'),
+    'E02': ('Robustness Training','Residual during training','Shuffled Residual','Difference between estimation-error correction and residual shuffling'),
+    'E03': ('Baselines','History policy','SCARED','Reference comparison of two baseline policies with different training budgets'),
+    'E04': ('Teacher Transfer','Teacher','Student Raw','Is Teacher information transferred to the Student at the same total budget'),
+    'E05': ('Posterior Estimator','Estimator','Gaussian','Effect of swapping the estimator on a frozen goal Teacher'),
+    'E06': ('Initial Noise','Initial sampling','Blind Goal','Effect of projection and randomization scheme on risk in the first episode'),
+    'E07': ('Matched History','Estimator','Gaussian','Comparison of distribution score and first-action error on the same history'),
+    'E08': ('Mixture Diagnosis','Mixture components','GMM1','Comparison of component count and selection effect on identical history'),
 }
 ES = dict.fromkeys(('E01','E02','E03'),2026121901)
 ES.update(E04=2026121801,E05=2026121911,E06=2026121921,E07=2026121911,E08=2026121911)

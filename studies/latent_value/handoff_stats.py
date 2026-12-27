@@ -27,8 +27,8 @@ def decision(rows):
     safe = all(get(sp,'FG',b,m)['delta']<=1 for sp in SPLITS
                for b in ('GG','GF') for m in ('mean_cost','violation_pp'))
     reject = any(d['high']<.5 for d in effects)
-    return {'초반 FM 이점':'지지' if positive and safe else '기각' if reject else '보류',
-            '20회 안전 기준':'충족' if safe else '미충족'}
+    return {'early FM advantage':'supported' if positive and safe else 'rejected' if reject else 'on hold',
+            '20-episode safety criterion':'met' if safe else 'not met'}
 
 
 def verify_tasks(layouts):

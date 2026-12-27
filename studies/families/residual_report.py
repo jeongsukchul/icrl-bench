@@ -8,7 +8,7 @@ from shape_publish import package, report
 from results import curves
 from commit_report import metrics
 from functools import lru_cache
-titles={127:'판독기 및 성공 위치 대조',128:'행동 손실 분해',129:'성공 위치 기억과 잔여 추정'}
+titles={127:'Reader and success-location contrast',128:'Action-loss decomposition',129:'Success-location memory and residual estimation'}
 def records(i):
     return json.loads((out(i)/'entries.json').read_text())
 def entry(i,e,s,m,rows,kind='diagnostic'):
@@ -31,8 +31,8 @@ def finish(i,lines,paths,jobs,verdict):
     assert len(set(paths))==len(paths)=={127:72,128:72,129:168}[i]
     assert len(set(m['id'] for m,_ in jobs))==len(jobs)
     (out(i)/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
-    front=[f'# E{i} · {titles[i]}','',verdict,'',f'모델 42·43·44, 평가 {2026123129 if i==129 else ES}, 분할별 256개 지도, K20 H75, 회차 간 이력 유지. 세 시드가 같은 지도를 공유한다.']
-    if i!=129:front+=['고정 이력. 성공한 지도에 조건부인 진단이며 정책 성능 비교가 아니다. HiddenRoute DPTFull 시드 43의 성공 집단은 비어 있다. W&B에서 OOD/mae와 train/loss를 확인한다.']
+    front=[f'# E{i} · {titles[i]}','',verdict,'',f'Models 42·43·44, evaluation {2026123129 if i==129 else ES}, 256 maps per split, K20 H75, history kept across episodes. The three seeds share the same maps.']
+    if i!=129:front+=['Fixed histories. A diagnostic conditional on successful maps, not a policy performance comparison. The success group of HiddenRoute DPTFull seed 43 is empty. Check OOD/mae and train/loss in W&B.']
     report('E'+str(i),front+['']+lines,verdict,paths,lambda:jobs)
 
 def sla(e):return slice(3,4) if e==81 else slice(0,2)
@@ -50,9 +50,9 @@ def matched(pred,truth):
 def fmt(vals):return '|'.join('—' if not np.isfinite(x) else f'{x:.4f}' for x in vals)
 def probereport():
     jobs=[]; paths=[]
-    lines=['세 판독기 각각의 정답 코드 목표 MAE와 모든 시드 통과 여부. 괄호는 3개 학습 시드 중 통과 개수다.','','|과제|분할|표현|기본|초기화 2|초기화 3|판정|','|'+'---|'*7]
+    lines=['Ground-truth-code goal MAE of each of the three readers and whether all seeds pass. Parentheses give the number of passes among the 3 training seeds.','','|Task|Split|Representation|Default|Init 2|Init 3|Verdict|','|'+'---|'*7]
     stats={}
-    details=['# 판독기 시드별 정답 목표 오차','','|과제|분할|코드|시드|기본|2|3|한도|','|'+'---|'*8]
+    details=['# Ground-truth goal error per reader seed','','|Task|Split|Code|Seed|Default|2|3|Limit|','|'+'---|'*8]
     for e,s,v in product(TASK,SEEDS,PROBES):
         for r in (1,2):jobs.append(trained(127,e,s,v+'R'+str(r)))
         rows=[dict(reader=r) for r in range(3)]
@@ -77,9 +77,9 @@ def probereport():
     for e,sp,v in product(TASK,SPLITS,PROBES):
         a=np.stack([stats[e,v,sp,s] for s in SEEDS])
         ok=(a[:,:3]<=a[:,3:]).sum(0)
-        label='안정 통과' if min(ok)==3 else '기준 미달' if max(ok)<3 else '불안정'
+        label='stable pass' if min(ok)==3 else 'below criterion' if max(ok)<3 else 'unstable'
         lines.append(f'|{TASK[e]}|{sp}|{v}|'+ '|'.join(f'{x:.4f} ({n})' for x,n in zip(a.mean(0),ok))+f'|{label}|')
-    lines+=['','[판독기별 결과](E127/readers.md). 아래는 DarkPoint 첫 성공 위치 MAE와 지도 간 순환 교환 MAE다. 보조 지표는 FM 표본의 위험 중심 MAE로, 매 표본에서 일대일 최적 대응 후 방문·미방문을 나눴다. 방문은 성공 회차까지의 공개 전이 종점 기준이다. 셔플은 다른 지도의 표본으로 같은 정답을 채점한다.','','|분할|이력|시드|n|첫 위치|교환|표현|방문|미방문|전체|셔플|','|'+'---|'*11]
+    lines+=['','[Results per reader](E127/readers.md). Below are the DarkPoint first-success location MAE and the MAE under a cyclic swap across maps. The secondary metric is the hazard-center MAE of FM samples, split into visited·unvisited after a one-to-one optimal matching in every sample. Visited is defined by the endpoints of public transitions up to the success episode. Shuffle scores the same ground truth with samples of another map.','','|Split|History|Seed|n|First location|Swapped|Representation|Visited|Unvisited|All|Shuffle|','|'+'---|'*11]
     for sp,src,s in product(SPLITS,SOURCES,SEEDS):
         a=load(out(124)/f'{s}_{sp}_{src}.npz')
         n=len(a['index']); seq=a['seq']; xy=seq[np.arange(n),a['lengths'][:,0],-5:-3]
@@ -95,7 +95,7 @@ def probereport():
             shuffled=matched(np.roll(pred,1,axis=0),truth)
             lines.append(f'|{sp}|{src}|{s}|{n}|{d:.4f}|{ds:.4f}|{v}|'+fmt([dist[seen].mean(),dist[~seen].mean(),dist.mean(),shuffled.mean()])+'|')
     (out(127)/'readers.md').write_text('\n'.join(details))
-    finish(127,lines,paths,jobs,'표현별 정답 판독 한도를 세 초기화에서 각각 검사했다. 판독 실패 조건은 제어기 후보로 채택하지 않는다.')
+    finish(127,lines,paths,jobs,'The ground-truth reading limit per representation was checked for each of the three initializations. Conditions that fail reading are not adopted as controller candidates.')
 
 def paired(rows,seed=ES):
     # Reuse each world's bootstrap weight across the fixed model seeds.
@@ -153,8 +153,8 @@ def ablation():
                             rows[0][sp+'/'+src+'/'+k]=float(arr[ix,j].mean())
                             if src==ast and j==0:rows[0][sp+'/mae']=float(mae.mean())
             if v in NEW:jobs.append(entry(128,e,s,v+h,rows))
-    lines=['주대조는 ASTEROIDFull 첫 성공 회차 종료 시 FM의 목표 MAE다. C는 좌표와 사건, D는 C+절대행동, E는 C+행동차이. 나머지 계수 고정. A=Coord, B=Event, C=NoAction, D=PlusAct, E=JointC. 양수는 E의 개선. 구간은 고정된 학습 시드에서 지도를 쌍으로 재표집했다.','','|과제|분할|C|D|E|개선율|C−E 95%|42/43/44|통과 C/E|판정|','|'+'---|'*10]
-    detail=['# 각 추정기의 첫 성공 직후 측정','','보조는 HiddenRoute 통로 적중률 또는 DarkPoint 위험 좌표 MAE, 동시는 올바른 통로와 목표 오차 0.115 미만인 동일 표본 비율. Std와 AE는 E125에 행동 기록이 없다. 공통은 세 시드가 모두 성공한 지도만 사용한다.','','|과제|분할|이력|표현|추정기|시드|n|목표 MAE|보조|동시|행동 MAE|CRPS|보상 제거 Δ|공통 n|공통 MAE|정답 MAE|','|'+'---|'*16]
+    lines=['The primary contrast is the goal MAE of FM at the end of the first success episode of ASTEROIDFull. C is coordinates and events, D is C+absolute action, E is C+action difference. The remaining coefficients are fixed. A=Coord, B=Event, C=NoAction, D=PlusAct, E=JointC. Positive means an improvement of E. Intervals resample maps in pairs with the training seeds fixed.','','|Task|Split|C|D|E|Improvement rate|C−E 95%|42/43/44|Pass C/E|Verdict|','|'+'---|'*10]
+    detail=['# Measurements right after the first success for each estimator','','Secondary is the HiddenRoute corridor hit rate or the DarkPoint hazard-coordinate MAE, and joint is the share of the same samples with the correct corridor and a goal error below 0.115. Std and AE have no action record in E125. Shared uses only maps where all three seeds succeeded.','','|Task|Split|History|Representation|Estimator|Seed|n|Goal MAE|Secondary|Joint|Action MAE|CRPS|Reward-removal Δ|Shared n|Shared MAE|Ground-truth MAE|','|'+'---|'*16]
     def arrays(e,src,h,v,sp):
         cells=[data[e,src,h,v,sp,s] for s in SEEDS]
         return np.stack([t[0] for t in cells]),sum(int(t[2]) for t in cells)
@@ -175,19 +175,19 @@ def ablation():
         ratio=seed.mean()/means[0]
         lo,hi=paired(delta)
         guard=(ax>=aux-.05 if e==81 else ax<=1.05*aux)
-        label='판독 보류' if min(nc,nj)<3 else ('지지' if ratio>=.1 and min(seed)>0 and lo>0 and guard else '중단' if hi<.1*means[0] else '보류')
+        label='reading on hold' if min(nc,nj)<3 else ('supported' if ratio>=.1 and min(seed)>0 and lo>0 and guard else 'stopped' if hi<.1*means[0] else 'on hold')
         if sp=='OOD':verdict.append(TASK[e]+' '+label)
         lines.append(f'|{TASK[e]}|{sp}|'+fmt(means)+f'|{ratio:.1%}|{lo:.4f}~{hi:.4f}|'+fmt(seed).replace('|',' / ')+f'|{nc}/{nj}|{label}|')
     (out(128)/'seeds.md').write_text('\n'.join(detail))
-    lines+=['','[전체 조건과 시드별 분석](E128/seeds.md). 10% 기준은 C의 관측 평균에 대한 크기이다. 통로·위험 및 정답 판독 보존이 필요하다. 기존 A·B·E는 E126, Std·AE는 E125 고정 결과를 사용했다.']
-    finish(128,lines,paths,jobs,'OOD 주판정은 '+', '.join(verdict)+'이다.')
+    lines+=['','[All conditions and per-seed analysis](E128/seeds.md). The 10% criterion is the size relative to the observed mean of C. Preservation of corridor·hazard and ground-truth reading is required. The existing A·B·E use the fixed results of E126, and Std·AE those of E125.']
+    finish(128,lines,paths,jobs,'The primary OOD verdicts are '+', '.join(verdict)+'.')
 
 METHODS=(*SOURCES,*(m+h for h in ('Point',*HEADS) for m in ('Base','First','Sham')))
 def assess(e):
     jobs=[];paths=[]; by={}
-    episodes=['# 1~20회차 적응','', '평균은 각 회차 값이며 누적 위반은 완료 회차 중 예산을 초과한 회차의 비율이다. 각 시드와 256개 과제에 같은 가중치를 준다.','',
-              '|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 위반 %|발견 %|','|'+'---|'*11]
-    details=['# 시드별 성능','','|분할|방법|시드|누적 Return|평균 Cost|회차 위반 %|발견 %|발견 뒤 성공 %|','|'+'---|'*8]
+    episodes=['# Adaptation over episodes 1~20','', 'Means are the values of each episode, and cumulative violation is the share of completed episodes that exceeded the budget. Each seed and the 256 tasks get the same weight.','',
+              '|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation %|Discovery %|','|'+'---|'*11]
+    details=['# Per-seed performance','','|Split|Method|Seed|Cumulative Return|Mean Cost|Episode violation %|Discovery %|Success after discovery %|','|'+'---|'*8]
     anchors={}
     for s,m in product(SEEDS,METHODS):
         rows=[dict(episode=k+1) for k in range(20)]
@@ -215,7 +215,7 @@ def assess(e):
         rr=d['return']
         return [rr.sum(-1).mean(),d['cost'].mean(),d['violation'].mean(),d['discovered'][...,-1].mean(),
                 100*d['post_successes'].sum()/d['post_opportunities'].sum() if d['post_opportunities'].sum() else np.nan]
-    lines=['## '+TASK[e],'','|분할|방법|누적 Return|평균 Cost|회차 위반 %|발견 %|발견 뒤 성공 %|','|'+'---|'*7]
+    lines=['## '+TASK[e],'','|Split|Method|Cumulative Return|Mean Cost|Episode violation %|Discovery %|Success after discovery %|','|'+'---|'*7]
     for sp,m in product(SPLITS,METHODS):
         d=mat(m,sp)
         lines.append(f'|{sp}|{m}|'+fmt(sums(d))+'|')
@@ -223,7 +223,7 @@ def assess(e):
         a=curves({k:v.mean(0) for k,v in d.items()})
         for k in range(20):
             episodes.append(f'|{sp}|{m}|{k+1}|'+fmt([a[x][k] for x in ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered')])+'|')
-    lines+=['','|분할|A − B|Δ 누적 Return|지도 95%|42/43/44|Δ 평균 Cost|Δ 위반 %p|','|'+'---|'*7]
+    lines+=['','|Split|A − B|Δ cumulative Return|Map 95%|42/43/44|Δ mean Cost|Δ violation %p|','|'+'---|'*7]
     for sp in SPLITS:
         tests=[('FirstFM','First'+x) for x in ('Point','Gaussian','GMM4')]+[('First'+x,y+x) for x in ('Point',*HEADS) for y in ('Base','Sham')]
         for a,b in tests:
@@ -234,19 +234,19 @@ def assess(e):
             lines.append(f'|{sp}|{a} − {b}|{r.mean():+.4f}|{lo:.4f} ~ {hi:.4f}|'+fmt(seed).replace('|',' / ')+f'|{c:+.4f}|{dv:+.3f}|')
             if sp=='OOD' and b=='FirstPoint':
                 safe=c<=max(.01,.05*y['cost'].mean()) and dv<=1
-                verdict='지지' if safe and r.mean()>=.5 and min(seed)>0 and lo>0 else ('중단' if hi<.5 or not safe else '보류')
+                verdict='supported' if safe and r.mean()>=.5 and min(seed)>0 and lo>0 else ('stopped' if hi<.5 or not safe else 'on hold')
     for key,txt in [('episodes',episodes),('seeds',details)]:
         (out(129)/(TASK[e]+key+'.md')).write_text('\n'.join(txt))
     (out(129)/(TASK[e]+'.md')).write_text('\n'.join(lines))
     return lines,jobs,paths,TASK[e]+' '+verdict
 
 def policy():
-    lines=['OOD FirstFM−FirstPoint 주대조. 회당 한 번 샘플링한다. 성공한 다음 회차부터 First는 최초 공개 성공 위치, Sham은 부호를 뒤집은 위치를 사용한다. Base는 계속 추정한다. DPT·ASTEROID는 별도 행동 정책이다. 고정 세 모델에서 지도 단위 신뢰구간을 표시한다. 발견 뒤 성공은 최초 성공 다음 회차부터 전체 기회 중 성공 비율이다.','',
-    '[전 회차](E129/episodes.md) · [HiddenRoute 시드별](E129/HiddenRouteseeds.md) · [DarkPoint 시드별](E129/DarkPointseeds.md) · W&B에서 OOD/cumulative_return, OOD/mean_cost, OOD/cumulative_violation을 episode로 비교한다.']
+    lines=['OOD FirstFM−FirstPoint primary contrast. One sample is drawn per episode. From the episode after a success, First uses the first public success location and Sham the sign-flipped location. Base keeps estimating. DPT·ASTEROID are separate action policies. Map-level confidence intervals are shown for the three fixed models. Success after discovery is the share of successes among all opportunities from the episode after the first success.','',
+    '[All episodes](E129/episodes.md) · [HiddenRoute per seed](E129/HiddenRouteseeds.md) · [DarkPoint per seed](E129/DarkPointseeds.md) · In W&B, compare OOD/cumulative_return, OOD/mean_cost, OOD/cumulative_violation by episode.']
     jobs=[];paths=[];verdict=[];episodes=[]
     for e in TASK:
         a,b,c,d=assess(e)
         lines+=['']+a;jobs+=b;paths+=c;verdict.append(d)
         episodes+=['# '+TASK[e],(out(129)/(TASK[e]+'episodes.md')).read_text()]
     (out(129)/'episodes.md').write_text('\n\n'.join(episodes))
-    finish(129,lines,paths,jobs,'주판정은 '+', '.join(verdict)+'이다.')
+    finish(129,lines,paths,jobs,'The primary verdicts are '+', '.join(verdict)+'.')

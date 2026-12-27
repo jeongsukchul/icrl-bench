@@ -50,9 +50,9 @@ def verdict(stats):
     def stage(keys):
         o=[h['OOD'][k] for k in keys]
         i=[h['ID'][k] for k in keys]
-        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return '실용 크기 미달'
-        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return '지지'
-        return '보류'
+        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return 'below practical size'
+        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return 'supported'
+        return 'on hold'
     x=stage(['FM8/gain'])
-    y=stage(['FM8-Uniform/cover8','FM8-Point/cover8']) if x=='지지' else '검정 미진입'
-    return f'FM8 미방문 방향 정보 {x} · 균등 및 Point 대비 후보 포함 우위 {y}'
+    y=stage(['FM8-Uniform/cover8','FM8-Point/cover8']) if x=='supported' else 'test not entered'
+    return f'FM8 unvisited-direction information {x} · candidate-inclusion advantage over uniform and Point {y}'

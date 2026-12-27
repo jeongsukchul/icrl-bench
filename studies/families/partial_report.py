@@ -10,7 +10,7 @@ from outcome_report import fmt
 
 def entry(i,s,m,rows,job='eval'):
     task,n,k,h=TASKS[ENV[i]][:4]
-    meta,_=package(f'E{i}',task+' 부분 조건화',('Whole' if i==140 else 'Write')+'FM',m,s,rows,
+    meta,_=package(f'E{i}',task+' partial conditioning',('Whole' if i==140 else 'Write')+'FM',m,s,rows,
                    environment=task,eval_seed=test(i),K=k,H=2 if i==136 else h,trials_per_split=n,
                    retained_history=True,protocol_sha=digest(PLAN),evaluation_protocol=PLAN.name,
                    required_baselines=list(DIRECT))
@@ -108,10 +108,10 @@ def build(i):
                     d.get('violation',np.array(np.nan)).mean(),d['success'].mean(),
                     d['discovered'][...,-1].mean(),100*d['post_successes'].sum()/post if post else np.nan,
                     d.get('retained_pct',np.array(np.nan)).mean()))
-    header='누적 Return|평균 Cost|회차 위반 %|성공 %|한 번 이상 성공 %|첫 성공 후 성공 %|고정 차원 %|'
-    lines=['|분할|방법|'+header,'|'+'---|'*9]
-    seeds=['|분할|방법|시드|'+header,'|'+'---|'*10]
-    ep=['|분할|방법|k|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|누적 회차 성공 %|한 번 이상 성공 %|고정 차원 %|','|'+'---|'*14]
+    header='Cumulative Return|Mean Cost|Episode violation %|Success %|Succeeded at least once %|Success after first success %|Fixed dimensions %|'
+    lines=['|Split|Method|'+header,'|'+'---|'*9]
+    seeds=['|Split|Method|Seed|'+header,'|'+'---|'*10]
+    ep=['|Split|Method|k|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Cumulative episode success %|Succeeded at least once %|Fixed dimensions %|','|'+'---|'*14]
     rv={}
     def add(sp,m):
         d=mat(sp,m)
@@ -123,7 +123,7 @@ def build(i):
             ep.append(f'|{sp}|{m}|{t+1}|'+fmt(cv[a][t] if a in cv else np.nan for a in cols)+'|')
         rv[sp,m]=np.stack((d['return'].sum(-1),*(d[a].mean(-1) if a in d else np.full((3,n),np.nan) for a in ('cost','violation'))))
     for sp,m in product(SPLITS,methods(i)):add(sp,m)
-    lines+=['','|분할|A − B|Δ 누적 Return|과제 95%|42 / 43 / 44|Δ 평균 Cost|Δ 회차 위반 %p|','|'+'---|'*7]
+    lines+=['','|Split|A − B|Δ cumulative Return|Task 95%|42 / 43 / 44|Δ mean Cost|Δ episode violation %p|','|'+'---|'*7]
     baseline='Whole' if i==140 else 'Write'
     main={}
     size=48 if i==136 else n
@@ -142,39 +142,39 @@ def build(i):
             lines.append(f'|{sp}|{title}|{r.mean():+.4f}|{lo:+.4f} ~ {hi:+.4f}|{runs}|'+fmt([c.mean(),v.mean()])+'|')
             return r.mean(),lo,hi,byseed,c.mean(),v.mean()
         gains={h:rv[sp,'Cond'+h]-rv[sp,baseline+h] for h in HEADS}
-        main[sp]=contrast('Cond − '+baseline+' (4종 평균)',np.mean(list(gains.values()),0))
+        main[sp]=contrast('Cond − '+baseline+' (mean of 4)',np.mean(list(gains.values()),0))
         for head in HEADS:
             for a,b in [('Cond',baseline),('Cond','Input'),('Input',baseline)]+([] if i==140 else [('Write','Free'),('Cond','Free')]):
                 contrast(a+head+' − '+b+head,rv[sp,a+head]-rv[sp,b+head])
-            if head!='FM':contrast('조건화 효과 FM − '+head,gains['FM']-gains[head])
+            if head!='FM':contrast('conditioning effect FM − '+head,gains['FM']-gains[head])
             for m in DIRECT:contrast('Cond'+head+' − '+m,rv[sp,'Cond'+head]-rv[sp,m])
     dr,lo,hi,ds,_,_=main['OOD']
     drid=main['ID'][0]
     safe=all(main[sp][4]<=max(.01,anchors[sp,'budget'].mean()*.05) and main[sp][5]<=1 for sp in SPLITS) if i in (137,138) else True
-    if not safe:decision='확대 중단 (안전 한도 초과)'
-    elif drid < -DELTA[i]:decision='확대 중단 (ID 하락 한도 초과)'
-    elif hi<DELTA[i]:decision='확대 중단 (실용 문턱 미달)'
-    elif dr>=DELTA[i] and lo>0 and min(ds)>0:decision='재현 후보'
-    else:decision='보류'
-    log=['|시드|방법|업데이트|초|마지막 손실|','|'+'---|'*5]
+    if not safe:decision='expansion stopped (safety limit exceeded)'
+    elif drid < -DELTA[i]:decision='expansion stopped (ID drop limit exceeded)'
+    elif hi<DELTA[i]:decision='expansion stopped (below practical threshold)'
+    elif dr>=DELTA[i] and lo>0 and min(ds)>0:decision='replication candidate'
+    else:decision='on hold'
+    log=['|Seed|Method|Updates|Seconds|Final loss|','|'+'---|'*5]
     for meta,rows in trained:
         last=rows[-1]
         log.append(f"|{meta['config']['seed']}|{meta['config']['method']}|2000|{last['train/seconds']:.2f}|{last['train/loss']:.5f}|")
     for file,table in [('episodes',ep),('seeds',seeds),('training',log)]:
         (folder/(file+'.md')).write_text('\n'.join(table)+'\n')
-    details={136:'첫 +15로 확인된 각 규칙 행을 고정. 순서 OOD. 48개 규칙별 32개 과제. 규칙 단위 재표집.',
-             137:'통로는 안전 통과로 확정. 도달 y는 목표 중심의 근삿값. 목표까지 고정하면 잔여 차원 없음.',
-             138:'도달 xy는 센서로 측정한 대리값. 위험 8개 xy는 계속 추정.',
-             139:'관측 진행도와 기록된 손끝 위치로 확인한 각 목표를 고정. 목표 중심의 근삿값. 세 목표를 달성해야 성공.',
-             140:'별도 구조 진단. 공개 목표 선형항은 첫 회부터 주어짐. Whole 전체 예측, Input 공개항 조건 전체 예측, Cond 비공개 잔차 예측 후 공개항 합산 및 tanh. 동적 확정 효과를 측정하지 않음.'}
+    details={136:'Each rule row confirmed by the first +15 is fixed. Order OOD. 32 tasks for each of 48 rules. Resampling by rule.',
+             137:'The corridor is confirmed by a safe pass. The reached y is an approximation of the goal center. Once the goal is also fixed, no residual dimension remains.',
+             138:'The reached xy is a proxy measured by the sensor. The xy of the 8 hazards keeps being estimated.',
+             139:'Each goal confirmed by observed progress and the recorded fingertip position is fixed. An approximation of the goal center. Success requires reaching all three goals.',
+             140:'Separate structural diagnostic. The public goal linear term is given from the first episode. Whole predicts everything, Input predicts everything conditioned on the public term, and Cond predicts the private residual, then adds the public term and applies tanh. The dynamic confirmation effect is not measured.'}
     label=f'E{i}'
-    front=[f'# {label} · {task} 부분 조건화','',
-           f'{decision}. 4종 평균 Cond−{baseline} OOD 누적 Return {dr:+.4f} [{lo:+.4f}, {hi:+.4f}], ID {drid:+.4f}. 문턱 {DELTA[i]}.',
-           f'학습 시드 42·43·44, 평가 {test(i)}, ID·OOD 각 {n}개 K={k} H={2 if i==136 else h}, 회차 간 이력 유지. '+('예산은 매 회차 초기화.' if i in (137,138) else 'Cost·예산·위반율 해당 없음.'),
-           details[i],'' if i==140 else 'Free 전체 재추정. Write 추정 후 덮어쓰기. Input 확정값을 입력하고 전체 예측 후 덮어쓰기. Cond 미확정 차원만 손실·생성. 네 조건에서 최초 확인 전 코드와 보상 일치 검산.',
-           f'E{SOURCE[i]}의 공통 훈련 이력 384개, 추정기별 2,000×32, 모드 혼합 공동 학습. E{CTRL[i]} Adapt 제어기 고정. DPTFull과 ASTEROIDFull은 기존 동일 평가 세계의 별도 행동 정책.',
-           '공통 세계 4,000회 paired bootstrap. 고정 모델과 개발 과제에 대한 탐색 결과, 구간에 학습 시드 불확실성 미포함. 추정기별·발견 후 조건부 통계는 부차 분석. 고정 차원은 Free에서도 고정 가능한 차원의 비중이다.',
-           f'[1~{k}회차]({label}/episodes.md) · [시드별]({label}/seeds.md) · [학습]({label}/training.md). W&B는 train/updates 대 train/loss, ID 또는 OOD/episode 대 cumulative_return, mean_success 및 해당 시 mean_cost, cumulative_violation.','']
+    front=[f'# {label} · {task} partial conditioning','',
+           f'{decision}. Mean of 4 Cond−{baseline} OOD cumulative Return {dr:+.4f} [{lo:+.4f}, {hi:+.4f}], ID {drid:+.4f}. Threshold {DELTA[i]}.',
+           f'Training seeds 42·43·44, evaluation {test(i)}, {n} each for ID·OOD, K={k} H={2 if i==136 else h}, history kept across episodes. '+('Budget reset every episode.' if i in (137,138) else 'Cost·budget·violation rate not applicable.'),
+           details[i],'' if i==140 else 'Free re-estimates everything. Write overwrites after estimation. Input feeds the confirmed values and overwrites after predicting everything. Cond applies loss·generation only to unconfirmed dimensions. In all four conditions, codes and rewards before the first confirmation were verified to match.',
+           f'384 shared training histories from E{SOURCE[i]}, 2,000×32 per estimator, joint training with mixed modes. E{CTRL[i]} Adapt controller frozen. DPTFull and ASTEROIDFull are separate action policies on the existing identical evaluation worlds.',
+           'Paired bootstrap of 4,000 draws over shared worlds. Exploratory results with fixed models on development tasks; intervals do not include training-seed uncertainty. Per-estimator and post-discovery conditional statistics are secondary analyses. Fixed dimensions is the share of dimensions that could be fixed, also under Free.',
+           f'[Episodes 1~{k}]({label}/episodes.md) · [per seed]({label}/seeds.md) · [training]({label}/training.md). W&B: train/updates versus train/loss, ID or OOD/episode versus cumulative_return, mean_success and, where applicable, mean_cost, cumulative_violation.','']
     (folder/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
     report(label,front+lines,decision,paths,lambda:jobs)
 if __name__=='__main__':build(int(sys.argv[1]))

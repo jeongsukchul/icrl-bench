@@ -29,12 +29,12 @@ class TestNovelty(unittest.TestCase):
         np.testing.assert_allclose(r['eligible'],100)
     def test_rules(self):
         q={sp:{k:dict(mean=2,lo=.1,hi=3,seeds=[1,2,3]) for k in ('FM8/gain','FM8-Uniform/cover8','FM8-Point/cover8')} for sp in ('ID','OOD')}
-        self.assertTrue(verdict({'Hard':q}).endswith('지지'))
+        self.assertTrue(verdict({'Hard':q}).endswith('supported'))
         q['OOD']['FM8/gain']['seeds'][0]=0
-        self.assertIn('보류',verdict({'Hard':q}))
+        self.assertIn('on hold',verdict({'Hard':q}))
         q['OOD']['FM8/gain']['hi']=1.9
-        self.assertIn('미달',verdict({'Hard':q}))
-        self.assertIn('미진입',verdict({'Hard':q}))
+        self.assertIn('below',verdict({'Hard':q}))
+        self.assertIn('not entered',verdict({'Hard':q}))
 
 class NoLatent(unittest.TestCase):
     def test_direct_policy_draw_preserves_batch(self):

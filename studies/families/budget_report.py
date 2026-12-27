@@ -8,11 +8,11 @@ from shape_publish import report
 from matched_report import table, row
 
 D = out(ID)
-INTRO = [f'평가 {EVAL}, 학습 시드 42~50. ID·OOD 각 256개 공통 지도, K20 H75. 회차 간 이력을 유지하고 매회 예산 0을 복원했다. 보상과 비용 모두 이진이다. 위반율은 완료 회차 기준이다.',
-         'E156과 동일한 개발 지도 및 가중치를 사용한 탐색 비교다. N32와 후보 수에 무관한 DPTFull·ASTEROIDFull은 검산한 E156 원본을 재사용한다. 나머지 N은 각자 닫힌 고리로 주행한다.',
-         '각 축에서 최대 오차가 0.5 이하인 첫 후보를 사용한다. 전부 탈락하면 최소 오차 후보를 쓴다. N1은 채점으로 선택을 바꿀 수 없다. 공통 난수의 앞 N개를 쓰며 이력이 갈린 뒤에는 학습된 분포의 후보도 달라질 수 있다.',
-         '주 비교는 N2·4·8의 동일 지도·시드 내 평균에서 같은 예산 TrainPrior를 뺀 OOD 누적 Return이다. 4개 대조별 양측 98.75% 구간, 지도와 학습 시드를 교차 재표집한 8000회 bootstrap을 썼다. 그 밖의 차이는 기술 통계다.']
-COLS='분할|방법|N|누적 Return|누적 Cost|평균 Cost|회차 위반 %'
+INTRO = [f'Evaluation {EVAL}, training seeds 42~50. 256 common maps each for ID·OOD, K20 H75. History was kept across episodes and budget 0 was restored every episode. Both reward and cost are binary. The violation rate is over completed episodes.',
+         'An exploratory comparison using the same development maps and weights as E156. N32 and DPTFull·ASTEROIDFull, which do not depend on the number of candidates, reuse the checked E156 originals. Each remaining N is run in its own closed loop.',
+         'On each axis the first candidate whose maximum error is 0.5 or less is used. If all are eliminated, the minimum-error candidate is used. With N1, scoring cannot change the selection. The first N of the common random numbers are used, and after histories diverge the candidates from the learned distribution can also differ.',
+         'The primary comparison is the OOD cumulative Return for N2·4·8, averaged within the same map and seed, minus the same-budget TrainPrior. Two-sided 98.75% intervals for each of the 4 contrasts, with an 8000-draw bootstrap cross-resampling maps and training seeds. Other differences are descriptive statistics.']
+COLS='Split|Method|N|Cumulative Return|Cumulative Cost|Mean Cost|Episode violation %'
 
 
 def inputs():
@@ -48,11 +48,11 @@ def paired_bootstrap(raw):
 def build():
     guard()
     data,entries,paths=inputs()
-    prefix='k|회차 Return|회차 Cost|회차 위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %'
-    curves=table('분할|방법|N|'+prefix)
-    episodes=table('분할|방법|N|시드|'+prefix)
-    absolute=table(COLS); seeds=table('시드|'+COLS); small=table(COLS)
-    diag=table('분할|방법|N|5회 내 발견 %|20회 내 발견 %|발견 후 성공 %|전부 탈락 한 축 이상 %|통로 탈락 %|목표 탈락 %|후보에 없는 조합 %|통로 수|y 폭')
+    prefix='k|Episode Return|Episode Cost|Episode violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %'
+    curves=table('Split|Method|N|'+prefix)
+    episodes=table('Split|Method|N|Seed|'+prefix)
+    absolute=table(COLS); seeds=table('Seed|'+COLS); small=table(COLS)
+    diag=table('Split|Method|N|Discovered within 5 episodes %|Discovered within 20 episodes %|Success after discovery %|All eliminated on at least one axis %|Corridor eliminated %|Goal eliminated %|Combination absent from candidates %|Corridor count|y width')
     metrics={}; raw={}
     for sp in SPLITS:
         for m,n in CELLS:
@@ -81,7 +81,7 @@ def build():
     (D/'scores.json').write_text(json.dumps(metrics,allow_nan=False))
     samples=paired_bootstrap(raw)
     results={}
-    deltas=table('분할|대조|Δ누적 Return|구간|Δ누적 Cost|Δ평균 Cost|구간|Δ위반 %p|양수 시드|시드 순 ΔReturn')
+    deltas=table('Split|Contrast|ΔCumulative Return|Interval|ΔCumulative Cost|ΔMean Cost|Interval|ΔViolation %p|Positive seeds|ΔReturn in seed order')
     def compare(sp,label,pairs):
         signs,boots=[sum(w*samples[sp+key][j] for key,w in pairs) for j in (0,1)]
         lo,hi=np.quantile(boots,[.00625,.99375],axis=0)
@@ -115,15 +115,15 @@ def build():
         safe=all(z[2][2]<=.01+1e-10 and z[2][3]<=1+1e-10 for z in risk)
         unsafe=any(z[0][3]>1+1e-10 for z in risk)
         ok=avg[0]>=.5 and lo[0]>0 and (signs[:,0]>0).all() and safe
-        verdict='재현 후보' if ok else '확대 중단' if hi[0]<=0 or unsafe else '보류'
+        verdict='replication candidate' if ok else 'stop scaling' if hi[0]<=0 or unsafe else 'on hold'
         verdicts.append(m+' '+verdict)
-        texts.append(f'{label} OOD ΔReturn {avg[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], Δ평균 Cost {avg[2]:+.4f}, Δ위반 {avg[3]:+.3f}%p. 양수 {(signs[:,0]>0).sum()}/9. {verdict}.')
-    desc='발견 후 성공률은 최초 성공 이후 회차를 합산해 계산했다. 탈락은 해당 축에서 모든 후보가 기준을 초과한 회차 비율이다. N1도 이때 원래 유일한 후보를 사용한다. relative small − large는 TrainPrior 대비 차이가 작은 예산과 N32·64 평균 사이에서 얼마나 변했는지를 나타낸다.'
+        texts.append(f'{label} OOD ΔReturn {avg[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], ΔMean Cost {avg[2]:+.4f}, ΔViolation {avg[3]:+.3f}%p. Positive {(signs[:,0]>0).sum()}/9. {verdict}.')
+    desc='The success rate after discovery was computed by summing the episodes after the first success. Elimination is the share of episodes in which all candidates exceeded the baseline on that axis. N1 also uses its single original candidate in that case. relative small − large shows how much the difference from TrainPrior changed between the small budgets and the N32·64 mean.'
     for key,t in [('episodes',episodes),('curves',curves),('seeds',seeds),('diagnostics',diag),('deltas',deltas),('summary',absolute)]:
         (D/(key+'.md')).write_text('\n'.join(['# E157 · HiddenRoute AllMax N','',*INTRO,desc,'',*t])+'\n')
-    lines=['# E157 · HiddenRoute AllMax 후보 수','',' · '.join(verdicts),'',*texts,'',*INTRO,
-        '[회차 평균](E157/curves.md) · [전 회차](E157/episodes.md) · [시드](E157/seeds.md) · [진단](E157/diagnostics.md) · [짝지은 비교](E157/deltas.md)',
-        '','## 작은 예산 평균','',*small,'','## 전체 결과','',*absolute,'',desc,'',*diag,'',*deltas]
+    lines=['# E157 · HiddenRoute AllMax number of candidates','',' · '.join(verdicts),'',*texts,'',*INTRO,
+        '[Episode means](E157/curves.md) · [All episodes](E157/episodes.md) · [Seeds](E157/seeds.md) · [Diagnostics](E157/diagnostics.md) · [Paired comparisons](E157/deltas.md)',
+        '','## Small-budget mean','',*small,'','## Full results','',*absolute,'',desc,'',*diag,'',*deltas]
     report('E157',lines,' · '.join(verdicts),paths,lambda:entries)
 
 

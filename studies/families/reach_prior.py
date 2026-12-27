@@ -159,7 +159,7 @@ def results(s):
     return y,w,valid,fallback
 def calc():
     stats={};metrics={s:{} for s in SS}
-    cells=['|분할|시드|'+ '|'.join(ARMS)+'|Public−Fixed %p|','|---'*9+'|']
+    cells=['|Split|Seed|'+ '|'.join(ARMS)+'|Public−Fixed %p|','|---'*9+'|']
     rows=[results(s) for s in SS]
     y,w,v,fb=map(np.stack,zip(*rows))
     ix=np.random.default_rng(2027130309).integers(0,96,(10000,3,96))
@@ -182,7 +182,7 @@ def calc():
     mix=stats['Mix']
     ok=(mix['diff'][0]>=1 and min(mix['ci'][0][:3])>0 and min(x[0] for x in mix['by'])>0
         and min(stats[t]['diff'][0] for t in SP[:2])>=0)
-    verdict='공개 정보의 결정 가치 후보' if ok else '미달 · 사전분포 교정의 실용 크기 미달' if mix['ci'][1][0]<1 else '보류 · 사전분포 교정의 추가 가치 불확실'
+    verdict='decision-value candidate for public information' if ok else 'below threshold · below practical size for prior calibration' if mix['ci'][1][0]<1 else 'on hold · additional value of prior calibration uncertain'
     return stats,metrics,cells,verdict
 def run():
     guard()
@@ -192,14 +192,14 @@ def run():
     guard()
     cross()
     stats,metrics,cells,verdict=calc()
-    rules=PLAN.read_text().split('## 방법')[1].split('## 판정')[0].strip()
+    rules=PLAN.read_text().split('## Method')[1].split('## Verdict')[0].strip()
     diag=stats['diagnostic']
-    lines=['# E309 · Reacher2 두 목표 사이의 분포 정보','',verdict,'',rules,'',
-           '시드 내 시작점 쌍 대응 재표집 1만 회. [시드별 진단](E309/cells.md).',
-           f"250 이내 첫 도달 ID·OOD 각 288건 중 {diag['eligible']}. 우도 합 0 대체 {diag['fallback']}건. Public Brier {diag['brier']:.5f}, Fixed 0.25.",
-           '|분할|'+ '|'.join(ARMS)+'|','|---'*7+'|']
+    lines=['# E309 · Reacher2 distribution information between the two goals','',verdict,'',rules,'',
+           '10,000 paired resamples of start-point pairs within seed. [Per-seed diagnostic](E309/cells.md).',
+           f"First reach within 250: {diag['eligible']} out of 288 each for ID·OOD. Likelihood-sum-0 fallback in {diag['fallback']} cases. Public Brier {diag['brier']:.5f}, Fixed 0.25.",
+           '|Split|'+ '|'.join(ARMS)+'|','|---'*7+'|']
     for sp in SP:lines.append('|'+sp+'|'+''.join(f'{x:.3f}%|' for x in stats[sp]['rate']))
-    lines+=['','|분할|대조|차이 %p|95% 구간|61 / 62 / 63|','|---'*5+'|']
+    lines+=['','|Split|Contrast|Difference %p|95% interval|61 / 62 / 63|','|---'*5+'|']
     for sp in SP:
         d=stats[sp]
         for name,a,b,c,v in zip(ARMS[1:],d['diff'],*d['ci'],np.array(d['by']).T):
@@ -212,7 +212,7 @@ def run():
     files=[f(s) for s in SS for f in [bank,dst]]
     guard()
     if not (D/'check.json').exists():
-        (D/'cells.md').write_text('\n'.join(['# E309 · 두 번째 목표 도달 면적 (%)',rules,*cells])+'\n')
+        (D/'cells.md').write_text('\n'.join(['# E309 · second-goal reach area (%)',rules,*cells])+'\n')
         write(D/'statistics.json',**stats)
         (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
         report('E309',lines,verdict,files,lambda:jobs)

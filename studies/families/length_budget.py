@@ -27,11 +27,11 @@ def indices(seed, length, online):
 
 def render():
     torch.set_num_threads(1)
-    rows=['# E173 학습량 검산', '',
-          '각 모델은 1,200회 × 64개로 학습했다. 훈련 전용 난수 생성기로 과제·회차·명령 인덱스를 재구성했다. 고유 행은 실제 사용한 인덱스 조합이며 수치상 서로 다른 정답 개수와 다를 수 있다. 추정기는 과제와 회차, 행동 모델은 명령 시점까지 센다.',
-          '', '공통 고정 이력은 길이·시드별 1,024과제 × 20회 × L명령으로 한 번 생성했다. 별도 학생 이력은 단계 j에서 32개 과제의 앞 j−1회만 실행해 총 6,080 × L명령이다. 마지막 회차의 입력에 전문가 정답을 붙인다.',
-          '', '**구현 범위** · ASTEROID식의 첫 단계에는 빈 이력과 전문가 행동 라벨이 들어간다. 첫 시연 궤적을 이후 입력에 넣지 않는다. 2단계부터 학생의 이력을 새로 수집하고 단계별 32개씩 640개 입력을 누적한다. 마지막 묶음은 마지막 60회 업데이트에만 노출된다. 학습 중 확인값 마스크는 저장하지 않았다. 원 논문의 재현으로 해석하지 않는다.',
-          '', '|방법|시드|업데이트|초|지도 대상|라벨 사용 횟수|고유 과제|고유 행|추가 학생 명령|','|---'*9+'|']
+    rows=['# E173 training amount check', '',
+          'Each model was trained with 1,200 updates × 64. The task, episode and command indices were reconstructed with the training-only random generator. Unique rows are the index combinations actually used and can differ from the number of numerically distinct answers. The estimator counts tasks and episodes, and the action model counts up to the command time point.',
+          '', 'The common fixed histories were generated once per length and seed as 1,024 tasks × 20 episodes × L commands. The separate Student histories run only the first j−1 episodes of 32 tasks at stage j, for a total of 6,080 × L commands. The expert answer is attached to the input of the last episode.',
+          '', '**Implementation scope** · The first stage of the ASTEROID-style scheme takes an empty history and expert action labels. The first demonstration trajectory is not put into later inputs. From stage 2 the Student history is newly collected and 640 inputs are accumulated at 32 per stage. The last bundle is exposed only to the last 60 updates. The confirmed-value mask during training was not stored. Do not read this as a reproduction of the original paper.',
+          '', '|Method|Seed|Updates|Seconds|Supervision target|Label uses|Unique tasks|Unique rows|Additional Student commands|','|---'*9+'|']
     for length in sorted(LENS):
         for seed in SEEDS:
             idx=[indices(seed,length,x) for x in (False,True)]
@@ -41,7 +41,7 @@ def render():
                 online=name=='ASTEROID'
                 n,prefix,command=idx[online]
                 action=name in ('Control','DPT','ASTEROID')
-                rows.append(f"|{m}|{seed}|{log['train/updates']}|{log['train/seconds']:.1f}|{'행동' if action else '통로와 목표'}|76800|{n}|{command if action else prefix}|{6080*length if online else 0}|")
+                rows.append(f"|{m}|{seed}|{log['train/updates']}|{log['train/seconds']:.1f}|{'action' if action else 'corridor and goal'}|76800|{n}|{command if action else prefix}|{6080*length if online else 0}|")
     (out(173)/'training.md').write_text('\n'.join(rows)+'\n')
 
 

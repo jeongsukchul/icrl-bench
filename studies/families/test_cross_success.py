@@ -30,12 +30,12 @@ class TestCross(unittest.TestCase):
                 v[:,15:,0]=100 if d==A else np.nan
         result = interaction_report('OOD',x,np.ones((4,20)),[])
         np.testing.assert_allclose(result['mean'],[100/15,0,0])
-        self.assertTrue(rule({'ID':result,'OOD':result}).startswith('수집자 의존 지지 후보'))
+        self.assertTrue(rule({'ID':result,'OOD':result}).startswith('collector dependence supported candidate'))
         # Equal A−FM gaps on the shared subset entail a zero interaction.
         x[A,A][:,0,0]=0
         result=interaction_report('OOD',x,np.ones((4,20)),[])
         np.testing.assert_allclose(result['mean'],0)
-        self.assertTrue(rule({'ID':result,'OOD':result}).startswith('해당 규모 확대 중단'))
+        self.assertTrue(rule({'ID':result,'OOD':result}).startswith('stop scaling at this size'))
 
 if __name__=='__main__':
     unittest.main()

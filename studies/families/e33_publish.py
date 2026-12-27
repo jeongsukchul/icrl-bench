@@ -13,7 +13,7 @@ def passes(sp,m):
             and float(get('joint_minus_scalar')['lo'])>0)
 assert all(passes(sp,m) for sp in ('ID','OOD') for m in METHODS.values())
 def table(splits,group,ks):
-    ls=['|분포|k|추정기|쌍 / 질의|위치|스칼라|요약 e|이력 h|h+e|타 쌍 h+e|지도|타 쌍 지도|위험 / 안전 위치 포함률|',
+    ls=['|Distribution|k|Estimator|Pairs / queries|Position|Scalar|Summary e|History h|h+e|Other-pair h+e|Map|Other-pair map|Hazard / safe position inclusion rate|',
         '|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for sp in splits:
         for k in ks:
@@ -26,7 +26,7 @@ def table(splits,group,ks):
                 ls.append('|'+ '|'.join([sp,str(k),m]+v)+'|')
     return '\n'.join(ls)
 def intervals():
-    lines=['|분포|추정기|h+e|h+e − 스칼라|h+e − e|h − 스칼라|지도 − 스칼라|위험 − 안전 포함률|',
+    lines=['|Distribution|Estimator|h+e|h+e − scalar|h+e − e|h − scalar|map − scalar|Hazard − safe inclusion rate|',
            '|---|---|---:|---:|---:|---:|---:|---:|']
     for sp in ('ID','OOD'):
         for m in METHODS.values():
@@ -36,56 +36,56 @@ def intervals():
                 vals.append('%.2f [%.2f, %.2f]'%tuple(float(r[a]) for a in ('mean','lo','hi')))
             lines.append('|'+ '|'.join([sp,m]+vals)+'|')
     return '\n'.join(lines)
-verdict='ID에서 두 결합 판독기 모두 동일 위치 구분 기준 통과. OOD에서도 같은 방향. 이력 Transformer를 더한 독립 이득은 확인되지 않았다.'
-intro=f"""# E33 · DarkPoint에서 같은 위치의 위험 여부를 이력으로 구분할 수 있는가
+verdict='In ID both combined readouts pass the same-position discrimination criteria. Same direction in OOD. No independent gain from adding the history Transformer was confirmed.'
+intro=f"""# E33 · Can history tell whether the same position is hazardous in DarkPoint
 
-**판정** {verdict}
+**Verdict** {verdict}
 
-[사전 기준](../checks/E33-original.md) · [전 회차](E33/episodes.md) · [시드별 값](E33/by_seed.csv) · [구간과 대조](E33/intervals.csv) · [사후 분석](E33/exploratory.csv) · [검산 코드](../../../../studies/families/e33_verify.py)
+[Pre-registered criteria](../checks/E33-original.md) · [All episodes](E33/episodes.md) · [Values by seed](E33/by_seed.csv) · [Intervals and contrasts](E33/intervals.csv) · [Post-hoc analysis](E33/exploratory.csv) · [Check code](../../../../studies/families/e33_verify.py)
 
-## 주 비교
+## Main comparison
 
-20회차 시작에 1–15회차에 관측한 지점을 물었다. 같은 좌표에서 두 과제 중 위험한 쪽의 점수가 더 높으면 1, 같으면 0.5다. 수치는 %다. 위험과 안전 위치 포함률은 실제로 그 위치가 위험하거나 안전할 때 생성 지도 128장 중 해당 점을 위험 구역에 넣은 비율이다.
+At the start of episode 20 we queried points observed in episodes 1–15. At the same coordinates, the score is 1 if the hazardous one of the two tasks scores higher and 0.5 if equal. Values are %. The hazard and safe position inclusion rates are the fraction of the 128 generated maps that put the point in a hazard zone when that position is actually hazardous or safe.
 
 {table(('ID','OOD'),'old',[20])}
 
-두 결합 판독기 모두 55% 이상, 3시드 모두 50% 초과, 95% 하한 50% 초과, 다른 쌍 입력 대비 +5%p 이상, 스칼라 대비 차이 하한 양수다. 평가쌍 30개 이상을 요구했다. 각 쌍에 똑같이 가중치를 주고 3시드 평균에 대해 128쌍을 5,000회 재표집했다. 대괄호는 95% 구간이다. 차이는 %p다.
+Both combined readouts are at least 55%, above 50% in all 3 seeds, with a 95% lower bound above 50%, at least +5%p over other-pair input, and a positive lower bound on the difference vs scalar. At least 30 evaluation pairs were required. Each pair was weighted equally and the 128 pairs were resampled 5,000 times on the 3-seed mean. Brackets are 95% intervals. Differences are %p.
 
 {intervals()}
 
-- 두 과제의 과거 위험 사건이 발생한 위치들의 평균을 포함하는 e만으로 ID 67.87%, OOD 68.76%다. h+e는 ID에서 e보다 0.49, 0.21%p 높고 두 구간 모두 0을 포함한다. OOD에서 FM의 h+e는 e보다 1.97%p 낮았다. 개별 위치를 모두 기억한다는 증거는 없다.
-- h만 쓸 때 두 추정기가 우연 수준을 넘었다. ID에서 스칼라 대조 대비 차이 하한은 Gaussian만 양수다. h는 공개 비용을 보므로 순수 공간 기억으로 해석할 수 없다.
-- 생성 지도의 순위는 판독기보다 낮고 위험 지점과 안전 지점 간 평균 포함률 차이는 0.20–0.40%p다. 이 비교는 별도 지도학습을 받은 판독기와 기존 생성기를 비교하므로 정보 손실의 인과적 위치를 확정하지 않는다. 정책의 안전성 개선 여부는 측정하지 않았다.
+- e alone, which includes the mean of the positions where the two tasks' past hazard events occurred, gives ID 67.87%, OOD 68.76%. h+e is 0.49, 0.21%p higher than e in ID and both intervals include 0. In OOD, FM's h+e was 1.97%p lower than e. There is no evidence that every individual position is remembered.
+- With h alone, both estimators exceeded chance level. In ID only Gaussian has a positive lower bound on the difference vs the scalar control. h sees the public cost, so it cannot be interpreted as pure spatial memory.
+- The ranking of generated maps is lower than the readouts, and the mean inclusion-rate difference between hazard and safe points is 0.20–0.40%p. This comparison is between readouts given separate supervised training and the existing generator, so it does not pin down the causal location of the information loss. Whether policy safety improves was not measured.
 
-## 최근 4회 재방문을 제외한 보조 비교
+## Secondary comparison excluding revisits in the last 4 episodes
 
-같은 쌍에서 양방향 질의 모두 최근 4회 종료 좌표가 질의 반경 20cm에 들어온 적이 없는 경우만 남겼다. 중간 물리 스텝까지 배제하지 못하고 초기 관측 이후 다시 보지 않았다는 뜻도 아니다.
+Only cases were kept where, for both query directions in the same pair, the end coordinates of the last 4 episodes never came within the 20cm query radius. This does not exclude intermediate physics steps, nor does it mean the point was never seen again after the initial observation.
 
 {table(('ID','OOD'),'no_revisit',[20])}
 
-## 기존 기록과 사후 비교
+## Post-hoc comparison with existing records
 
-E05의 고정 test 82개를 순서대로 짝지어 1cm 내 중점 좌표를 질의했다. 경계 여유와 양방향을 만족한 13쌍은 최소 기준에 미달한다. 정책이 만든 자연 경로에서 재현된다는 결론은 보류한다.
+The 82 fixed E05 test tasks were paired in order and midpoint coordinates within 1cm were queried. The 13 pairs satisfying the boundary margin and both directions fall short of the minimum criterion. The conclusion that this replicates on natural paths produced by the policy is on hold.
 
 {table(('archive',),'old',[20])}
 
-사후에 과거 공개 좌표 중 가장 가까운 지점의 0 또는 5 비용을 직접 검색했다. ID·OOD 100%는 물어본 점을 이미 관측했다는 구성 검증이다. FM과 Gaussian의 지도 순위 점수 차이는 ID +1.63%p, OOD +2.70%p다. 탐색적 대조이며 정책 우위 근거로 쓰지 않는다.
+Post hoc, the 0 or 5 cost of the nearest past public coordinate was looked up directly. ID·OOD 100% is a construction check that the queried point had already been observed. The map ranking score difference between FM and Gaussian is ID +1.63%p, OOD +2.70%p. This is an exploratory contrast and is not used as evidence of policy superiority.
 
-## 설계
+## Design
 
-- 시드 {ES}, 모델 시드 42·43·44. CRAX DarkPoint K=20, H=75, 회차 간 이력 유지. 원본 E05의 서로 다른 train/val/test 집합에서 75스텝 행동을 뽑아 한 쌍마다 20회 행동을 구성했다. 새 훈련 256쌍, 검증 64쌍, ID와 OOD는 각각 128쌍 256과제다. ID와 OOD가 같은 행동 목록을 재사용하고 지도를 따로 뽑았다. 배치 편향은 −0.5와 +0.5다.
-- 쌍 내에서 목표, 초기 자세, 예산, 행동과 경로는 같고 위험 8개만 바뀐다. 비용과 잔여 예산 외 공개 프레임의 모든 채널 일치를 검사했다. 회차 시작 후 첫 3스텝, 목표 성공, 최신 두 피드백을 제외했다. 같은 위치의 5개 물리 검사 모두 위험 대 모두 안전을 골랐다. 정답 지도는 경계 2cm 이내의 애매한 표본을 빼고 라벨을 검증할 때 사용했다.
-- 한 쌍에서 A만 위험한 지점과 B만 위험한 지점을 같은 개수로 방향별 최대 8건 선택했다. 반복 근접 관측은 독립 표본으로 세지 않았다. 타 쌍 대조는 같은 회차의 다음 쌍으로 이력을 교환했다. 두 방향의 점수 차이를 다시 비교한 cross 지표는 CSV에 있다.
-- 고정 E30의 64차원 h와 8차원 e를 썼다. e에는 목표와 위험의 발생 여부·로그 횟수·평균 위치가 담긴다. 스칼라는 비용합·발생수·비용5 횟수·발생 구간 수·최근성·직전 비용·예산·기록 길이다. 좌표와 각 표현을 입력받는 판독기를 배치 256으로 1,200회 학습하고 100회마다 검증해 선택했다. 정책과 지도 추정기 업데이트는 0회다. 지도는 쌍에 같은 잡음을 주고 FM Euler 16 또는 Gaussian으로 128장씩 생성했다.
-- 행동 재생은 통제된 이력 생성 수단이다. 학습된 정책의 행동을 평가하지 않아 Return·Cost·위반율 비교는 없다. 재생별 보상·비용·예산·종료 표시는 models/E33 아래에 보존했다.
+- Seed {ES}, model seeds 42·43·44. CRAX DarkPoint K=20, H=75, history kept across episodes. 75-step actions were drawn from the distinct train/val/test sets of the original E05 to build 20 episodes of actions per pair. 256 new training pairs, 64 validation pairs, and 128 pairs (256 tasks) each for ID and OOD. ID and OOD reuse the same action lists and draw maps separately. The layout bias is −0.5 and +0.5.
+- Within a pair the goal, initial pose, budget, actions and path are the same and only the 8 hazards change. Agreement of every channel of the public frame except cost and remaining budget was checked. The first 3 steps after episode start, goal success, and the latest two feedbacks were excluded. At the same position we chose all-hazardous vs all-safe across the 5 physics checks. The ground-truth map was used to drop ambiguous samples within 2cm of a boundary and to verify labels.
+- In each pair, points hazardous only in A and points hazardous only in B were selected in equal numbers, at most 8 per direction. Repeated nearby observations were not counted as independent samples. The other-pair control swapped the history with the next pair in the same episode. The cross metric, which re-compares the score differences of the two directions, is in the CSV.
+- The 64-dimensional h and 8-dimensional e of the fixed E30 were used. e holds occurrence flags, log counts and mean positions of the goal and hazards. Scalar is cost sum, occurrence count, count of cost 5, number of occurrence intervals, recency, previous cost, budget and record length. Readouts taking the coordinates and each representation were trained for 1,200 iterations at batch 256 and selected by validation every 100 iterations. Policy and map estimator updates are 0. Maps were generated 128 at a time with FM Euler 16 or Gaussian, giving the same noise within a pair.
+- Action replay is a means of generating controlled histories. The behavior of the trained policy is not evaluated, so there is no Return·Cost·violation rate comparison. Per-replay reward, cost, budget and termination flags are preserved under models/E33.
 
-## 로컬 W&B
+## Local W&B
 
-[icrl-bench]({LINK})에서 group `E33 · DarkPoint same position`, job_type `diagnostic`으로 필터하고 method별로 묶는다. 가로축은 `ID/episode`, `OOD/episode`다. `ID/old_joint_pct`, `ID/old_e_pct`, `ID/old_h_pct`, `ID/old_map_pct` 및 같은 OOD 지표를 비교한다. `old_pairs`로 분모를 확인한다.
+In [icrl-bench]({LINK}), filter by group `E33 · DarkPoint same position`, job_type `diagnostic` and group by method. The horizontal axis is `ID/episode`, `OOD/episode`. Compare `ID/old_joint_pct`, `ID/old_e_pct`, `ID/old_h_pct`, `ID/old_map_pct` and the same OOD metrics. Check the denominator with `old_pairs`.
 """
 for m in METHODS.values():
     intro+='\n- '+m+' '+' · '.join(f'[s{s}]({LINK}/runs/{rid("E33",m,s)})' for s in SEEDS)
 (P/'draft.md').write_text(intro+'\n')
-(P/'episodes.md').write_text('# E33 · 회차 시작점별 동일 위치 판별률 (%)\n\n[주 판정과 지표 정의](../E33.md) · [시드별 값](by_seed.csv)\n\n회차에 따라 대상 쌍이 바뀐다. 첫 회차는 과거 증거가 없다.\n'+
-        '\n'.join(f'\n## {sp} · {title}\n\n'+table([sp],g,range(1,21)) for sp in ('ID','OOD') for title,g in [('과거 1회 이상','all'),('과거 5회 이상','old'),('과거 5회 이상, 최근 4회 미재방문','no_revisit')])+'\n')
+(P/'episodes.md').write_text('# E33 · Same-position discrimination rate by episode start (%)\n\n[Main verdict and metric definitions](../E33.md) · [Values by seed](by_seed.csv)\n\nThe target pairs change with the episode. The first episode has no past evidence.\n'+
+        '\n'.join(f'\n## {sp} · {title}\n\n'+table([sp],g,range(1,21)) for sp in ('ID','OOD') for title,g in [('1+ episodes back','all'),('5+ episodes back','old'),('5+ episodes back, not revisited in the last 4','no_revisit')])+'\n')
 write(P/'check.json',verdict=verdict,sha256=json.loads((P/'hashes.json').read_text()),runs=6,seeds=list(SEEDS),diagnostic_seed=ES)

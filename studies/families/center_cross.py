@@ -122,20 +122,20 @@ def summarize(a):
 
 def decide(v):
     b=v['bounds']
-    if v['M']>=.02 and b[2][0]>0 and min(v['by_collector'])>0:return '추정기 시드 우선 점검'
-    if v['H']>=.02 and b[3][0]>0 and min(v['by_model'])>0:return '수집 이력 우선 점검'
-    if max(b[0][1],b[1][1])<.02:return '공통 지도에서 두 양의 주효과 확대 중단'
-    return '구분 보류'
+    if v['M']>=.02 and b[2][0]>0 and min(v['by_collector'])>0:return 'check estimator seed first'
+    if v['H']>=.02 and b[3][0]>0 and min(v['by_model'])>0:return 'check collection history first'
+    if max(b[0][1],b[1][1])<.02:return 'stop scaling the two positive main effects on common maps'
+    return 'separation on hold'
 
 def finish(errors,paths):
     stats={};entries=[]
-    title=['# E277 · DarkPoint 동결 추정기와 수집 이력의 교차 진단','',
-        'E276 44의 큰 차이를 본 뒤 정한 탐색적 분석이다. 주대조는 ASTEROIDFull OOD 첫 성공 직후다. 오프라인 진단으로 주행 성과는 측정하지 않았다. [시드 교차표](E277/cells.md) · [검산](E277/check.json)','',
-        'M은 추정기 44에서의 오차 격차 − 추정기 42·43 평균 격차다. H는 수집자 시드에 대한 같은 차이다. 각 격차는 FM 중심 오차 − Gaussian 중심 오차이며 양수이면 Gaussian의 목표 중심이 더 정확하다. 구간은 시드를 고정한 지도 단위 95% 재표집이다.','',
-        '|출처|분할|지도|성공 전이|M|H|M−abs(H) 구간|H−abs(M) 구간|','|---|---|---|---|---|---|---|---|']
-    table=['# E277 · 지도별 중심 제곱오차의 평균','',
-        '목표 xy/1.5 두 성분에 대한 평균이다. [정답 참조] 사후 오차에 실제 목표를 썼다. [등록](registered.md)','',
-        '|출처|분할|지도|성공 전이|추정 시드|수집 시드|Gaussian|FM|FM−Gaussian|','|---|---|---|---|---|---|---|---|---|']
+    title=['# E277 · DarkPoint cross diagnostic of frozen estimator and collection history','',
+        'An exploratory analysis decided after seeing the large difference in E276 44. The primary contrast is just after the first success for ASTEROIDFull OOD. As an offline diagnostic, rollout performance was not measured. [Seed cross table](E277/cells.md) · [Check](E277/check.json)','',
+        'M is the error gap at estimator 44 − the mean gap of estimators 42·43. H is the same difference over collector seeds. Each gap is FM center error − Gaussian center error; a positive value means the Gaussian goal center is more accurate. Intervals are 95% map-level resamples with seeds fixed.','',
+        '|Source|Split|Maps|Success transition|M|H|M−abs(H) interval|H−abs(M) interval|','|---|---|---|---|---|---|---|---|']
+    table=['# E277 · Mean squared center error per map','',
+        'Mean over the two components of goal xy/1.5. [ground-truth reference] The true goal was used for the post-hoc error. [Registration](registered.md)','',
+        '|Source|Split|Maps|Success transition|Estimator seed|Collection seed|Gaussian|FM|FM−Gaussian|','|---|---|---|---|---|---|---|---|---|']
     def interval(pair):return '[%+.5f, %+.5f]'%tuple(pair)
     for d in DON:
         stats[d]={}
@@ -145,7 +145,7 @@ def finish(errors,paths):
             n=SIZE[d][sp]
             assert v.shape==(3,3,2,2,n)
             a=v[:,:,:,1]-v[:,:,:,0]
-            for t,name in enumerate(('직전','직후')):
+            for t,name in enumerate(('just before','just after')):
                 r=summarize(a[:,:,t])
                 stats[d][sp][name]=r
                 b=r['bounds']
@@ -169,12 +169,12 @@ def finish(errors,paths):
                 cfg['config'].update(comparison_suite='estimator_history_cross',comparison_variable='estimator_vs_collector_seed',training_budget='frozen 2000 updates; no new training')
                 entries.append((cfg,rows))
     main=stats['ASTEROIDFull']['OOD']
-    result=main['직후']
+    result=main['just after']
     verdict=decide(result)
     title.insert(2,'**'+verdict+'**\n')
-    title+=['','주대조에서 수집 시드 42·43·44별 추정기 차이 '+', '.join(f'{x:+.5f}' for x in result['by_collector'])+
-            '. 추정 시드별 이력 차이 '+', '.join(f'{x:+.5f}' for x in result['by_model'])+'.',
-            '주대조 직후−직전 변화 M %+.5f, H %+.5f. 성공 전이는 위치와 보상을 함께 포함한다.'%tuple(main['change']),'',PLAN.read_text().split('## 자료와 통제')[1].split('## 발행')[0]]
+    title+=['','Estimator difference in the primary contrast by collection seed 42·43·44 '+', '.join(f'{x:+.5f}' for x in result['by_collector'])+
+            '. History difference by estimator seed '+', '.join(f'{x:+.5f}' for x in result['by_model'])+'.',
+            'Primary contrast change from just before to just after: M %+.5f, H %+.5f. The success transition includes both position and reward.'%tuple(main['change']),'',PLAN.read_text().split('## Data and controls')[1].split('## Publication')[0]]
     assert len(entries)==len(paths)==12
     (D/'cells.md').write_text('\n'.join(table)+'\n')
     (D/'entries.json').write_text(json.dumps(entries,ensure_ascii=False,allow_nan=False))
@@ -204,7 +204,7 @@ def pipeline():
                     temp.replace(path)
                 panel.append(verify(path,cfg))
                 paths.append(path)
-                log(f'{len(paths)}/12 {d} {sp} s{s} 검산')
+                log(f'{len(paths)}/12 {d} {sp} s{s} check')
             errors[d,sp]=np.stack(panel)
         guard(True)
         if (D/'check.json').exists():
@@ -216,7 +216,7 @@ def pipeline():
         guard(True)
         from finalize import finalize
         finalize('E277','E277')
-        log('발행 완료')
+        log('Publication complete')
 
 if __name__=='__main__':
     arg=sys.argv[1]

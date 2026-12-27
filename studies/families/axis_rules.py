@@ -65,9 +65,9 @@ def verdict(stats):
     def stage(keys):
         o=[h['OOD'][k] for k in keys]
         i=[h['ID'][k] for k in keys]
-        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return '실용 크기 미달'
-        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return '지지'
-        return '보류'
+        if min(v['hi'] for v in o)<2 or min(v['hi'] for v in i)<-1:return 'practical size below threshold'
+        if min(v['mean'] for v in i)>=-1 and all(v['mean']>=2 and min(v['lo'],*v['seeds'])>0 for v in o):return 'supported'
+        return 'on hold'
     x=stage(['FM8/gain','FM8/match'])
-    y=stage(['FM8-Uniform/aligned','FM8-Point/aligned']) if x=='지지' else '검정 미진입'
-    return f'FM8 좌표계 정렬의 실용 가치 {x} · 균등 및 Point 대비 후보 포함 우위 {y}'
+    y=stage(['FM8-Uniform/aligned','FM8-Point/aligned']) if x=='supported' else 'test not entered'
+    return f'practical value of FM8 coordinate-frame alignment {x} · candidate-inclusion advantage over Uniform and Point {y}'

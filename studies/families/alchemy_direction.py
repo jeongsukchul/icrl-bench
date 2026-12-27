@@ -240,23 +240,23 @@ def summarize(cells):
 
 def verdict(t):
     a=t['OOD']['FM/A']
-    if min(t[sp][m]['n'] for sp in SPLITS for m in ('FM/A','V'))<64:return '보류 · 관측 가능한 짝 부족'
-    if t['OOD']['V']['lo']<=0:return '보류 · 방향 가치 불확실'
-    if a['hi']<.60:return '미달 · FM 표본의 방향 복원율 상한이 60% 미만'
+    if min(t[sp][m]['n'] for sp in SPLITS for m in ('FM/A','V'))<64:return 'on hold · too few observable pairs'
+    if t['OOD']['V']['lo']<=0:return 'on hold · direction value uncertain'
+    if a['hi']<.60:return 'below threshold · upper bound on the direction recovery rate of FM samples is under 60%'
     if a['lo']>.60 and min(a['seeds'])>.5 and t['ID']['FM/A']['mean']>.5:
-        if t['OOD']['FM/Gz']['lo']>0:return '방향 복원 후보 · 행동 활용 재현 검토'
-        return '방향 복원 후보 · 행동 활용 보류'
-    return '보류 · FM 방향 복원 기준 불확실'
+        if t['OOD']['FM/Gz']['lo']>0:return 'direction recovery candidate · review replication of action use'
+        return 'direction recovery candidate · action use on hold'
+    return 'on hold · FM direction recovery threshold uncertain'
 
 def publish(cells):
     t=summarize(cells)
     write(D/'statistics.json',**t)
     dec=verdict(t)
-    rules=PLAN.read_text().split('전군 ')[1].split('## 판정')[0].strip()
-    lines=['# E295 · Alchemy 공개 방향과 행동 가치 · 오프라인 진단','',dec,'',
-           'E209 동결 모델 52·53·54. ID·OOD 각 128쌍, 256세계. 생성 시작 2026170295·2026270295, 추출 2026370295·2026370296. K10 H20 중 첫 20개 전이를 유지한 둘째 회차 첫 질의. 정책 주행 없음.',
-           '', '전군 '+rules,'','비율은 0~1, Q* 단위는 해당 회차 점수. 95% 구간은 모델 평균 후 짝 1만 회 재표집. [시드별 대응 차이와 전체 표](E295/cells.md)','','|분할|방법/지표|쌍|평균|95% 구간|52 / 53 / 54|','|---|---|---:|---:|---|---|']
-    long=['# E295 · 조건별 진단과 L의 대응 차이','',lines[5], '',*lines[-2:]]
+    rules=PLAN.read_text().split('All arms ')[1].split('## Verdict')[0].strip()
+    lines=['# E295 · Public direction and action value in Alchemy · offline diagnostic','',dec,'',
+           'E209 frozen models 52·53·54. 128 pairs each for ID·OOD, 256 worlds. Generation start 2026170295·2026270295, draws 2026370295·2026370296. First query of the second episode keeping the first 20 transitions of K10 H20. No policy rollouts.',
+           '', 'All arms '+rules,'','Rates are 0~1; Q* is in units of that episode score. 95% intervals from 10,000 pair resamples after averaging models. [Per-seed paired differences and full table](E295/cells.md)','','|Split|Method/metric|Pairs|Mean|95% interval|52 / 53 / 54|','|---|---|---:|---:|---|---|']
+    long=['# E295 · Per-condition diagnostics and paired differences of L','',lines[5], '',*lines[-2:]]
     for sp in SPLITS:
         for k,v in t[sp].items():
             if not v['n']:continue
@@ -303,7 +303,7 @@ def pipeline():
                 inspect_cell(r,w,s,sp,x,q,tok)
                 write(target,**r)
             with np.load(target) as f:cells[s,sp]=inspect_cell(f,w,s,sp,x,q,tok)
-            log(f'{s} {sp} 공개 반응 및 행동 가치 검산 완료')
+            log(f'{s} {sp} public reaction and action value verification complete')
     guard(True)
     assert set((ROOT/'raw').glob('E295-*.npz'))==set(dst(*j) for j in JOBS)
     if not (D/'check.json').exists():publish(cells)
@@ -313,7 +313,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E295','E295')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

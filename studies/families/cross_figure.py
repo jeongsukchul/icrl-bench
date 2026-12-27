@@ -21,10 +21,10 @@ def figure():
     fig,axes=plt.subplots(2,2,figsize=(14.6,10.2))
     fig.subplots_adjust(left=.109,right=.986,top=.784,bottom=.104,hspace=.52,wspace=.32)
     fig.text(.027,.951,'E211     /     HIDDENROUTE                                     K 20    ·    H 75                                          3 SEEDS     ×     256 TASKS PER SPLIT',color='#1c736d',fontsize=11,weight='bold')
-    fig.text(.025,.898,'첫 성공까지의 이력을 누가 만들었을 때 다시 성공하는가?',fontproperties=bold,fontsize=22,color='#132e42')
-    fig.text(.026,.863,'행은 이력 수집자, 열은 후속 정책입니다. 각 행에서 같은 과제를 비교합니다. 단위는 %입니다.',fontproperties=reg,fontsize=13,color='#405365')
+    fig.text(.025,.898,'Who must have produced the history up to the first success for success to recur?',fontproperties=bold,fontsize=22,color='#132e42')
+    fig.text(.026,.863,'Rows are history collectors, columns are follow-up policies. Each row compares the same tasks. Unit is %.',fontproperties=reg,fontsize=13,color='#405365')
     for col,sp in enumerate(SPLITS):
-        for row,(index,label) in enumerate([(9,'첫 성공 바로 다음 회차'),(6,'첫 성공 이후 남은 전체 회차')]):
+        for row,(index,label) in enumerate([(9,'Episode right after the first success'),(6,'All remaining episodes after the first success')]):
             ax=axes[row,col]
             grid=np.array([[values[sp,d,m][index] for m in METHODS] for d in METHODS])
             ax.imshow(grid,aspect='auto',vmin=0,vmax=75,cmap=cmap)
@@ -46,8 +46,8 @@ def figure():
                         weight='bold' if grid[i,j]==max(grid[i]) else 'normal',fontsize=12.5)
                 if i==j:
                     ax.plot(j-.32,i-.24,'o',color=color,ms=3)
-    fig.text(.026,.052,'●  자기 이력     /     굵은 값은 행별 최고치     /     행 이름 옆 숫자는 19회 안에 성공한 과제 수의 세 시드 합계',fontproperties=reg,fontsize=11,color='#304859')
-    fig.text(.026,.023,'[혼합 · 휴리스틱 포함] 첫 성공 회차가 끝나면 후속 정책으로 전환합니다. 아래쪽 두 표는 남은 회차 수에 따라 가중합니다.',fontproperties=reg,fontsize=10.5,color='#445867')
+    fig.text(.026,.052,'●  own history     /     bold values are the best per row     /     the number next to a row name is the three-seed total of tasks solved within 19 episodes',fontproperties=reg,fontsize=11,color='#304859')
+    fig.text(.026,.023,'[mixed · includes heuristic] Switches to the follow-up policy when the first success episode ends. The lower two tables are weighted by the number of remaining episodes.',fontproperties=reg,fontsize=10.5,color='#445867')
     fig.savefig(root/'success_matrix.png',dpi=145)
     plt.close(fig)
 

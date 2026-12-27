@@ -33,13 +33,13 @@ def build(i):
             assert digest(path)==f[sp+'sha']
             paths.append(path)
     assert len(entries)==9*(len(names)+int(not loop))
-    absolute=table('분할|방법|Return|비용 합|평균 Cost|회차 위반 %')
-    deltas=table('분할|대조|Δ Return|97.5% 구간|Δ 비용 합|Δ 평균 Cost|97.5% 구간|Δ 위반 %p|양수 시드|시드별 Return 차이')
-    seeds=table('분할|방법|시드|Return|비용 합|평균 Cost|회차 위반 %')
-    header='k|지도 수|회차 Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|통로 변경 %|목표 변경 %|대체 실패 %|실패 시 비용'
-    curves=table('분할|방법|'+header)
-    episodes=table('분할|방법|시드|'+header)
-    diag=table('분할|방법|5회 내 발견 %|20회 내 발견 %|발견 후 성공 %|발견 시점 상한|발견 후 실패|대체 실패 %|실패 시 비용') if loop else table('분할|방법|k|통로 참값 오탐 %|목표 참값 오탐 %')
+    absolute=table('Split|Method|Return|Cost sum|Mean Cost|Episode violation %')
+    deltas=table('Split|Contrast|Δ Return|97.5% interval|Δ Cost sum|Δ mean Cost|97.5% interval|Δ violation %p|Positive seeds|Per-seed Return difference')
+    seeds=table('Split|Method|Seed|Return|Cost sum|Mean Cost|Episode violation %')
+    header='k|Maps|Episode Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Corridor change %|Goal change %|Fallback failure %|Cost on failure'
+    curves=table('Split|Method|'+header)
+    episodes=table('Split|Method|Seed|'+header)
+    diag=table('Split|Method|Found within 5 episodes %|Found within 20 episodes %|Success after discovery %|Upper bound on discovery time|Failures after discovery|Fallback failure %|Cost on failure') if loop else table('Split|Method|k|Corridor true-value false rejection %|Goal true-value false rejection %')
     effects={}
     def ratio(a,b):
         return a/b if b else '—'
@@ -51,13 +51,13 @@ def build(i):
         counts=get('n')
         assert (counts>0).all()
         if not loop:
-            info.append(f'{sp} 첫 실패 이후 {counts[:,1:].sum()}건, 적격 지도·시드 {counts[:,1].sum()}/2304.')
+            info.append(f'{sp} after the first failure {counts[:,1:].sum()} cases, eligible map·seed pairs {counts[:,1].sum()}/2304.')
             f=get('false')
             for ix,m in enumerate(SCORES):
                 for t in [0,*range(1,21)]:
                     take=np.arange(20)>=1 if not t else np.arange(20)==t-1
                     u=np.average(f[:,take][:,:,:,ix].reshape(-1,2),0,weights=counts[:,take].ravel())
-                    diag.append(row(sp,m,t or '전체',*list(100*u)))
+                    diag.append(row(sp,m,t or 'all',*list(100*u)))
         def expand(field):
             vals=dict(zip(names,get(field).swapaxes(0,1)))
             for m in modes:vals[m]=np.mean([vals[m+h] for h in heads],0)
@@ -107,18 +107,18 @@ def build(i):
         safe=max(z[2 if loop else 0][2] for z in risk)<=.01+1.e-10
         unsafe=max(z[0][2] for z in risk)>.01+1.e-10
         ok=safe and lo[0]>0 and (se[:,0]>0).all() and (not loop or r[0]>=.5)
-        verdict='후보 유지' if ok else '확대 중단' if hi[0]<=0 or unsafe else '보류'
+        verdict='keep candidate' if ok else 'stop scaling up' if hi[0]<=0 or unsafe else 'on hold'
         decisions.append(m+' '+verdict)
-        primary.append(f'{label} OOD ΔReturn {r[0]:+.5f} [{lo[0]:+.5f}, {hi[0]:+.5f}], Δ평균 Cost {r[2]:+.5f}, Δ위반 {r[3]:+.3f}%p, 양수 {(se[:,0]>0).sum()}/9. {verdict}.')
-    title='자기 이력으로 20회 연속 주행' if loop else '같은 실패 이력에서 선택 효과'
-    caption=('자기 주행 이력을 회차 간 이어간다. Return과 비용 합은 20회 누적, 평균 Cost와 위반율은 회차별이다. 매회 제안 하나를 쓰고 성공 뒤에도 갱신한다. All은 매번 모든 축을 교체한다. Write는 공개 확인값을 고정한다.' if loop else
-        '기존 E153의 동일 실패 이력에서 다음 한 회차만 분기한 탐색 진단이다. 비용 합은 분기 한 회차만 센다. 회차 표 누적값에는 원래 실패 이력을 포함한다. 여러 분기를 합산할 수 없다. Shuffle은 실제 교체량과 축, 대체값을 보존한 순열 평균이다. gain은 각 선택−Shuffle 차이에서 같은 Max 차이를 뺀 값이다. DPTFull과 ASTEROIDFull은 타 정책의 이력을 입력받는다.')
-    intro=[f'시드 42~50, 평가 {ES[i]}, ID·OOD 각각 256개 지도, K20 H75, 이력 유지, 매회 예산 0.',caption,
-           '접미사 없는 집계법은 Gaussian·GMM4·FM 동등 평균이다. Point는 별도다. 통로·목표 축을 각각 평가한다. 예산 0이라 비용과 위반 여부는 같은 이진 사건이다. 구간은 지도×학습 시드 짝을 보존한 교차 재표집 4000회, 두 주 비교 각각 97.5% 양측이다.',
-           'Max는 최대 절대 오차, Likelihood는 누적 우도와 32개 코드 산술평균 우도의 비교, Learned는 회차별 오차 요약에서 참 코드와 무작위 코드를 가르는 분류기다. 모두 같은 동결 보상·비용 모델을 쓴다.',
-           f'[회차 평균](E{i}/curves.md) · [전 회차](E{i}/episodes.md) · [시드](E{i}/seeds.md) · [진단](E{i}/diagnostics.md) · [짝지은 차이](E{i}/deltas.md)']
-    desc=('대체 실패는 한 축 이상에서 32개가 전부 거부된 회차다. 그때 최저 위험값을 사용한다. 발견 후 성공률과 실패 시 비용은 해당 회차 수로 가중한다. 발견 시점 상한은 첫 성공부터 매회 성공한다고 가정한 값이다.' if loop else
-          '실제 코드가 거부된 이력 비율을 접두 수로 가중한다. 전체는 2회차 이후다. 빈 이력에는 교정하지 않는다. 같은 지도를 쓰며 후반으로 갈수록 미발견 지도만 남는다.')
+        primary.append(f'{label} OOD ΔReturn {r[0]:+.5f} [{lo[0]:+.5f}, {hi[0]:+.5f}], Δ mean Cost {r[2]:+.5f}, Δ violation {r[3]:+.3f}%p, positive {(se[:,0]>0).sum()}/9. {verdict}.')
+    title='20 consecutive episodes on own history' if loop else 'Selection effect on the same failure history'
+    caption=('The own rollout history is carried across episodes. Return and cost sum are cumulative over 20 episodes; mean Cost and violation rate are per episode. One proposal is used per episode and updating continues after success. All replaces every axis each time. Write fixes the publicly confirmed values.' if loop else
+        'An exploratory diagnostic that branches only the next single episode from the same failure history of the existing E153. The cost sum counts only the single branched episode. Cumulative values in the episode table include the original failure history. Different branches cannot be summed. Shuffle is a permutation mean that preserves the actual replacement amount, axes and fallback values. gain is each selection−Shuffle difference minus the same Max difference. DPTFull and ASTEROIDFull receive the history of another policy as input.')
+    intro=[f'Seeds 42~50, evaluation {ES[i]}, 256 maps each for ID·OOD, K20 H75, history kept, budget 0 per episode.',caption,
+           'Aggregators without a suffix are the equal-weight mean over Gaussian·GMM4·FM. Point is separate. The corridor and goal axes are evaluated separately. With budget 0, cost and violation are the same binary event. Intervals use 4000 crossed resamples preserving map×training-seed pairs, 97.5% two-sided for each of the two primary comparisons.',
+           'Max is the maximum absolute error, Likelihood compares the cumulative likelihood with the arithmetic-mean likelihood of the 32 codes, and Learned is a classifier separating the true code from random codes using per-episode error summaries. All use the same frozen reward and cost models.',
+           f'[Episode means](E{i}/curves.md) · [All episodes](E{i}/episodes.md) · [Seeds](E{i}/seeds.md) · [Diagnostics](E{i}/diagnostics.md) · [Paired differences](E{i}/deltas.md)']
+    desc=('A fallback failure is an episode in which all 32 were rejected on at least one axis. The lowest-risk value is then used. Success rate after discovery and cost on failure are weighted by the number of such episodes. The upper bound on discovery time assumes success in every episode from the first success.' if loop else
+          'The fraction of histories in which the actual code was rejected is weighted by the number of prefixes. "all" covers episode 2 onward. No correction is applied to empty histories. The same maps are used, and toward later episodes only undiscovered maps remain.')
     for file,data in [('episodes',episodes),('curves',curves),('seeds',seeds),('deltas',deltas),('diagnostics',diag)]:
         (d/(file+'.md')).write_text('\n'.join([f'# E{i} · '+title,'',*intro[:3],desc,'',*data])+'\n')
     write(d/'jobs.json',records=entries)

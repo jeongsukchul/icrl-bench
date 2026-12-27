@@ -23,7 +23,7 @@ def show(v):
 
 def verdict(v,cut,null):
     a,l,h,s=v
-    return '지지 후보' if a>=cut and l>null and min(s)>null else '실용 우위 확대 중단' if h<cut else '보류'
+    return 'support candidate' if a>=cut and l>null and min(s)>null else 'practical-advantage expansion stopped' if h<cut else 'on hold'
 
 def order(r,score,pairs,mask):
     a,b=np.array(pairs).T
@@ -82,14 +82,14 @@ def collect(sp,paths):
 def build():
     paths=[];jobs=[];dec=[]
     rows={(m,s):[{} for k in range(K)] for m in METHODS for s in SEEDS}
-    perf=table('분할|코드·정책|분기 Return 합|성공률 %|평균 누적 NLL|최대 단일 NLL 평균|42 · 43 · 44 분기합')
-    paired=table('분할|차이|분기합 차이|97.5% 구간|42 · 43 · 44')
-    rank=table('분할|비교|누적 일치율|97.5% 구간|42 · 43 · 44|최대 일치율|유효 쌍 수|보상 동률 %')
-    pref=table('분할|앞 후보 vs 뒤 후보|앞 NLL 더 낮음 %|앞 보상 더 높음 %|뒤 보상 더 높음 %|점수 동률 %|코드 일치 %')
-    origin=table('분할|규칙|일치율|97.5% 구간|42 · 43 · 44')
-    aux=table('분할|순위 후보|채점|일치율|97.5% 구간|42 · 43 · 44')
-    top=table('분할|후보집합|회차 2~20 균일 선택 합|최저 누적 NLL 선택 합|최저 최대 NLL 선택 합|사후 최고 보상 선택 합')
-    episodes=['# E164 공통 이력에서 다음 회차만 분기한 결과','','기준 이력은 E163 FMN64SumNLL, K20 H243, 학습 42·43·44, 평가 2026123163, 분할당 256개 규칙, 분기당 행동 난수 4회. 분기합은 각 회차별 조건부 보상의 합이며 자율 적응 곡선과 다르다. 비용과 예산은 정의되지 않는다.']
+    perf=table('Split|Code·policy|Fork Return sum|Success rate %|Mean cumulative NLL|Mean max single NLL|42 · 43 · 44 fork sum')
+    paired=table('Split|Difference|Fork-sum difference|97.5% interval|42 · 43 · 44')
+    rank=table('Split|Comparison|Cumulative agreement rate|97.5% interval|42 · 43 · 44|Max agreement rate|Valid pairs|Reward tie %')
+    pref=table('Split|Front candidate vs back candidate|Front NLL lower %|Front reward higher %|Back reward higher %|Score tie %|Code match %')
+    origin=table('Split|Rule|Agreement rate|97.5% interval|42 · 43 · 44')
+    aux=table('Split|Ranked candidates|Scoring|Agreement rate|97.5% interval|42 · 43 · 44')
+    top=table('Split|Candidate set|Episodes 2~20 uniform choice sum|Lowest cumulative NLL choice sum|Lowest max NLL choice sum|Post-hoc best reward choice sum')
+    episodes=['# E164 results of forking only the next episode from a common history','','The baseline history is E163 FMN64SumNLL, K20 H243, training 42·43·44, evaluation 2026123163, 256 rules per split, 4 action random draws per fork. The fork sum is the sum of the conditional rewards of each episode and differs from an autonomous adaptation curve. Cost and budget are not defined.']
     for sp in SPLITS:
         data,prev,alt,same=collect(sp,paths)
         returns={}
@@ -99,8 +99,8 @@ def build():
             sums=returns[m].mean(1)
             nll=[v[n][:,:,1:].mean() for n in ('sum_nll','max_nll')] if m in CODES else ['—','—']
             perf.append(row(sp,m,sums.mean(),hit.mean()*100,*nll,' · '.join(f'{t:.4f}' for t in sums)))
-            episodes+=['',f'## {sp} {m}','']+table('시드|k|Return|분기합|성공률 %|k까지 평균 성공률 %|누적 NLL|최대 NLL|비용|위반율')
-            for i,s in enumerate((*SEEDS,'전체')):
+            episodes+=['',f'## {sp} {m}','']+table('Seed|k|Return|Fork sum|Success rate %|Mean success rate up to k %|Cumulative NLL|Max NLL|Cost|Violation rate')
+            for i,s in enumerate((*SEEDS,'All')):
                 ix=slice(None) if i==3 else slice(i,i+1)
                 a=r[ix].mean((0,1));h=hit[ix].mean((0,1))
                 for k in range(K):
@@ -119,22 +119,22 @@ def build():
         total,peak,success=map(arr,('sum_nll','max_nll','success_nll'))
         mask=np.broadcast_to(np.arange(K)>0,prev.shape)
         six=list(combinations(range(4),2));three=list(combinations(range(1,4),2))
-        for name,pairs,sel in [('네 코드',six,mask),('정답 제외',three,mask),('성공 전',six,mask&(prev==0)),('성공 후',six,mask&(prev>0))]+[(CODES[i]+' vs '+CODES[j],[(i,j)],mask) for i,j in six+[(4,5),(2,4)]]:
+        for name,pairs,sel in [('four codes',six,mask),('answer excluded',three,mask),('before success',six,mask&(prev==0)),('after success',six,mask&(prev>0))]+[(CODES[i]+' vs '+CODES[j],[(i,j)],mask) for i,j in six+[(4,5),(2,4)]]:
             val,num,ties=order(r,total,pairs,sel)
             rank.append(row(sp,name,*show(val),order(r,peak,pairs,sel)[0][0],num,ties*100))
-            if sp=='OOD' and name=='네 코드':A=val
+            if sp=='OOD' and name=='four codes':A=val
             if len(pairs)==1:
                 i,j=pairs[0]
                 dr=(r[...,i]-r[...,j])[mask];dn=(total[...,i]-total[...,j])[mask]
                 same_z=(data[CODES[i]]['z']==data[CODES[j]]['z']).all(-1)[mask]
                 pref.append(row(sp,name,*[v.mean()*100 for v in (dn<0,dr>1e-6,dr< -1e-6,dn==0,same_z)]))
         actual=list(combinations((0,1,3),2))
-        origin.append(row(sp,'Teacher 코드 3종만 누적 NLL',*show(order(r,total,actual,mask)[0])))
+        origin.append(row(sp,'Cumulative NLL on the 3 Teacher codes only',*show(order(r,total,actual,mask)[0])))
         dummy=np.broadcast_to(np.array([0,0,1,0,1,0]),total.shape)
-        origin.append(row(sp,'FM 원표본만 최하위, 나머지 동률',*show(order(r,dummy,six,mask)[0])))
-        origin.append(row(sp,'새 FM에 대한 3쌍만 누적 NLL',*show(order(r,total,[(0,2),(1,2),(2,3)],mask)[0])))
-        for title,pairs,ix in [('네 코드',six,slice(0,4)),('정답 제외',three,slice(1,4))]:
-            for condition,score,sel in [('성공 NLL',success,mask),('시야 변화 NLL',total-success,mask),('중복 목표 실제 이력',total,mask&same[...,None]),('중복 목표 교체 이력',alt,mask&same[...,None])]:
+        origin.append(row(sp,'Only the raw FM sample last, the rest tied',*show(order(r,dummy,six,mask)[0])))
+        origin.append(row(sp,'Cumulative NLL on the 3 pairs against the new FM only',*show(order(r,total,[(0,2),(1,2),(2,3)],mask)[0])))
+        for title,pairs,ix in [('four codes',six,slice(0,4)),('answer excluded',three,slice(1,4))]:
+            for condition,score,sel in [('success NLL',success,mask),('view-change NLL',total-success,mask),('duplicate goal, actual history',total,mask&same[...,None]),('duplicate goal, swapped history',alt,mask&same[...,None])]:
                 aux.append(row(sp,title,condition,*show(order(r,score,pairs,sel)[0])))
             v=r[:,:,1:,ix]
             def choose(score):
@@ -142,7 +142,7 @@ def build():
                 best=sc==sc.min(-1,keepdims=True)
                 return ((v*best).sum(-1)/best.sum(-1)).sum(-1).mean()
             top.append(row(sp,title,v.mean(-1).sum(-1).mean(),choose(total),choose(peak),v.max(-1).sum(-1).mean()))
-    for label,value,threshold,null in [('A 누적 NLL과 다음 보상 순위',A,.55,.5),('B Project − FM',B,.20,0)]:
+    for label,value,threshold,null in [('A cumulative NLL and next-reward ranking',A,.55,.5),('B Project − FM',B,.20,0)]:
         a,ci,seed=show(value)
         dec.append(f'{label} {a} {ci} · {seed} · {verdict(value,threshold,null)}')
     (D/'episodes.md').write_text('\n'.join(episodes)+'\n')
@@ -154,20 +154,20 @@ def build():
         meta['tags']+=['frozen','paired','matched-history','code_source']
         jobs.append((meta,history))
     (D/'entries.json').write_text(json.dumps(jobs,allow_nan=False))
-    lines=['# E164 XLand-MiniGrid · 동일 이력에서 사건 우도 순위와 다음 회차 보상','',
+    lines=['# E164 XLand-MiniGrid · Event-likelihood ranking and next-episode reward on the same history','',
            *['- OOD '+v for v in dec],'',
-           '학습 42·43·44, 평가 2026123163, 새 제안 2026123164. ID/OOD 각 256개 규칙. K20 H243, 이전 회차 전체 이력 유지. 회차 시작마다 E163 FMN64SumNLL 이력에서 같은 초기 배치와 공통 행동 난수 4회로 한 회차만 분기했다. 이후 기준 이력에는 원래 주행만 남는다. 각 분기 기대 보상의 합은 독립 정책의 자율 20회 누적 Return과 다르다. 비용과 예산이 없어 Cost·위반율은 정의되지 않는다.',
-           '', '[회차 1~20 · 전체 및 시드별](E164/episodes.md) · [보조 대조 설계](E164/placebo-plan.md) · [설계 검토](../checks/E164-design.md)','',
-           'Truth는 실제 규칙의 Teacher 코드다. Wrong은 공개 목표 5토큰이 같고 숨은 규칙이 다른 학습 과제 중 무작위 한 개다. FM은 E140 Whole에서 새로 생성한 Euler16 표본 한 개다. Project는 이 표본을 같은 공개 목표의 학습 Teacher 코드 중 L2 최근접 값으로 바꾼다. Selected는 기존 E163 누적 NLL 최저 FM 표본(64개 중 하나), SelectedProject는 그것의 투영이다. 코드 6종은 동결 E94 Adapt 제어기를 공유한다. DPTFull과 ASTEROIDFull은 E82 직접 정책으로 분기 안에서 자기 이력을 쓴다.',
-           '', '## 분기 성능과 점수','',*perf,'',
-           'NLL은 과거의 성공 및 무보상 조작 시 시야 변화에 대한 E163 사건망의 예측 오차다. 작을수록 높은 우도다. 이력이 빈 첫 회차는 점수 평균과 순위에서 제외했다. 보상 합과 성공률은 20회 전체를 사용한다. 진짜 규칙을 인코딩한 Truth도 제어 성능의 보장된 상한은 아니다.',
-           '', '## 낮은 NLL과 높은 보상이 일치하는 비율','',
-           '회차 2~20, 기대 보상은 공통 난수 4회 평균. 보상 차이 절댓값 0.000001 이하는 동률로 제외하고 점수 동률은 절반을 센다. 6쌍을 합칠 때 유효 비교 횟수로 가중한다. 이력 성공 여부는 기준 주행의 과거만 쓴다. 학습 시드와 규칙을 두 축으로 대응 재표집한 8,000회 97.5% 구간이다. 시드 3개로는 학습 변동 전체를 추정하기 어렵다. OOD A와 B 외 구간은 기술 통계다.','',*rank,'',
-           '## 순위의 방향','', '모든 이력에서 계산한 비율이다. 두 보상 우위 비율의 합이 100%보다 작은 만큼 보상이 동률이다.','',*pref,'',
-           '## 코드 간 분기 보상 합 차이','',*paired,'',
-           '## 최저 NLL로 선택했을 때','', '같은 회차의 후보별 보상을 사후 집계했다. 점수 동률은 균등 선택이다. 사후 최고 보상은 반복 잡음까지 활용하므로 배포 가능 성능으로 볼 수 없다.','',*top,'',
-           '## 사후 분해','', '코드 출처만으로 얻을 수 있는 순위 정확도와 비교했다. 주 판정에 사용하지 않는다.', '',*origin,'','## 보조 검산','', '같은 공개 목표가 여러 규칙에서 등장할 때만 같은 회차의 타 규칙 이력으로 교체했다. 원래 후보와 실제 보상은 고정했다. 희소 보상과 이력 길이가 함께 바뀔 수 있다.','',*aux,'',
-           'W&B에서 ID와 OOD 각각 episode를 가로축으로 return, fork_sum, success, sum_nll, max_nll을 본다. 직접 정책에는 사건 점수가 없다.']
+           'Training 42·43·44, evaluation 2026123163, new proposals 2026123164. 256 rules each for ID/OOD. K20 H243, full history of previous episodes kept. At each episode start, a single episode was forked from the E163 FMN64SumNLL history with the same initial layout and 4 common action random draws. Afterwards only the original rollout remains in the baseline history. The sum of the expected reward of each fork differs from the autonomous 20-episode cumulative Return of an independent policy. With no cost or budget, Cost and violation rate are not defined.',
+           '', '[Episodes 1~20 · overall and per seed](E164/episodes.md) · [Auxiliary control design](E164/placebo-plan.md) · [Design review](../checks/E164-design.md)','',
+           'Truth is the Teacher code of the actual rule. Wrong is a random one of the training tasks with the same 5 public goal tokens and a different hidden rule. FM is one Euler16 sample newly generated from E140 Whole. Project replaces this sample with the L2-nearest value among the training Teacher codes of the same public goal. Selected is the existing E163 FM sample with the lowest cumulative NLL (one of 64), and SelectedProject is its projection. The 6 kinds of codes share the frozen E94 Adapt controller. DPTFull and ASTEROIDFull are E82 direct policies and use their own history within the fork.',
+           '', '## Fork performance and scores','',*perf,'',
+           'NLL is the prediction error of the E163 event network on past successes and on view changes at unrewarded manipulations. Smaller means higher likelihood. The first episode, with an empty history, was excluded from score means and rankings. Reward sum and success rate use all 20 episodes. Even Truth, which encodes the real rule, is not a guaranteed upper bound on control performance.',
+           '', '## Fraction where low NLL and high reward agree','',
+           'Episodes 2~20, expected reward is the mean over 4 common random draws. Absolute reward differences of 0.000001 or less are excluded as ties, and score ties count half. When combining the 6 pairs, they are weighted by the number of valid comparisons. Whether the history has a success uses only the past of the baseline rollout. 97.5% intervals from 8,000 paired resamples over the two axes of training seeds and rules. With 3 seeds it is hard to estimate the full training variation. Intervals other than OOD A and B are descriptive statistics.','',*rank,'',
+           '## Direction of the ranking','', 'Fractions computed over all histories. Reward is tied to the extent that the two reward-advantage fractions sum to less than 100%.','',*pref,'',
+           '## Fork reward sum differences between codes','',*paired,'',
+           '## When selecting by lowest NLL','', 'Per-candidate rewards of the same episode were aggregated post hoc. Score ties are chosen uniformly. The post-hoc best reward also exploits repeat noise and cannot be regarded as deployable performance.','',*top,'',
+           '## Post-hoc decomposition','', 'Compared with the ranking accuracy obtainable from the code source alone. Not used for the primary verdict.', '',*origin,'','## Auxiliary check','', 'Only when the same public goal appears under several rules was the history swapped for that of another rule in the same episode. The original candidates and actual rewards were fixed. Sparse reward and history length can change together.','',*aux,'',
+           'In W&B, look at return, fork_sum, success, sum_nll, max_nll with episode on the x-axis for ID and OOD respectively. Direct policies have no event score.']
     assert len(paths)==48 and len(jobs)==24
     report('E164',lines,' / '.join(dec),paths,lambda:jobs)
 

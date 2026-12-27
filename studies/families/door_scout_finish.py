@@ -20,11 +20,11 @@ def paired(d, units):
     lo, hi = np.quantile(sums[draws].sum(1)/sizes[draws].sum(1), [.025,.975])
     per = d.mean(1)
     if d.mean() >= .05 and lo > 0 and per.min() > 0:
-        label = 'SCOUT 우위 후보'
+        label = 'candidate SCOUT advantage'
     elif d.mean() <= -.05 and hi < 0 and per.max() < 0:
-        label = 'FMVerify 우위 후보'
+        label = 'candidate FMVerify advantage'
     else:
-        label = '보류'
+        label = 'on hold'
     return label, f'{100*d.mean():+.2f}%p [{100*lo:+.2f}, {100*hi:+.2f}]', per
 
 
@@ -104,23 +104,23 @@ def finish():
     assert len(entries)==47
     units = np.array([key.split('_')[0] for sp,key,_ in CASES if sp=='OOD'])
     label, interval, by_seed = paired(scores('SCOUT5One')-scores('FMVerify'),units)
-    verdict = '접촉 후보 1개 OOD 비교 · '+label
-    rules = (D/'registered.md').read_text().split('## 고정 조건')[1].split('## 사전 판정')[0].strip()
-    notes = [rules,'E260 기존 주대조와 판정은 유지한다. OOD 원본 6개를 30,000회 짝 재표집한 양측 95% 구간으로 학습 시드 불확실성은 포함하지 않는다. 외부 모델 1개와 자체 모델 3시드의 시행별 평균을 대조했다. E260의 평가 세계를 재사용한 탐색 비교다.']
-    lines = ['# E262 · Ambiguous Door SCOUT 대조','',f'**{verdict}**',
-             f'주대조 SCOUT5One − FMVerify {interval}, 학습 시드 42·43·44 대비 '+', '.join(f'{100*v:+.2f}%p' for v in by_seed),
-             '[전체 시도와 시드별 비교](E262/episodes.md) · [시행별 데이터](../raw/E262-trials.json)','',*notes,
-             '', '### OOD 보조 대조 [혼합 · 휴리스틱 포함]']
+    verdict = 'OOD comparison with 1 contact candidate · '+label
+    rules = (D/'registered.md').read_text().split('## Fixed conditions')[1].split('## Pre-registered verdict')[0].strip()
+    notes = [rules,'The existing E260 primary contrast and verdict are kept. Two-sided 95% interval from 30,000 paired resamples over the 6 OOD source objects, which does not include training-seed uncertainty. The single external model was contrasted with the per-trial mean of 3 seeds of our own model. This is an exploratory comparison reusing the E260 evaluation worlds.']
+    lines = ['# E262 · Ambiguous Door SCOUT contrast','',f'**{verdict}**',
+             f'Primary contrast SCOUT5One − FMVerify {interval}, versus training seeds 42·43·44 '+', '.join(f'{100*v:+.2f}%p' for v in by_seed),
+             '[All attempts and comparisons by seed](E262/episodes.md) · [Per-trial data](../raw/E262-trials.json)','',*notes,
+             '', '### OOD secondary contrasts [mixed · includes heuristic]']
     for a,b in [('SCOUT5Joint','SCOUT5'),('SCOUT5','SCOUT5One'),('SCOUT5','SCOUT0'),('SCOUT5','SCOUT1')]:
-        prefix = '[정답 참조] ' if a.endswith('Joint') else ''
+        prefix = '[ground-truth reference] ' if a.endswith('Joint') else ''
         lines.append(f'- {prefix}{a} − {b} {100*(scores(a)-scores(b)).mean():+.2f}%p')
-    details = ['# E262 · 누적 성공률과 짝 차이', '', *notes]
+    details = ['# E262 · Cumulative success rate and paired differences', '', *notes]
     for sp in ('ID','OOD'):
-        lines += ['',f'## {sp}', '', '|방법 [혼합 · 휴리스틱 포함]|성공률|평균 시도|최종 개방률|Δ DPT (%p)|Δ ASTEROID (%p)|평균 접촉 후보 검사/시도|',
+        lines += ['',f'## {sp}', '', '|Method [mixed · includes heuristic]|Success rate|Mean attempts|Final opening rate|Δ DPT (%p)|Δ ASTEROID (%p)|Mean contact candidates checked/attempt|',
                   '|---|---:|---:|---:|---:|---:|---:|']
-        details += ['',f'## {sp}', '', '|방법 [혼합 · 휴리스틱 포함]|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        details += ['',f'## {sp}', '', '|Method [mixed · includes heuristic]|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for name in NAMES:
-            title = name + (' [정답 참조]' if name=='SCOUT5Joint' else '')
+            title = name + (' [ground-truth reference]' if name=='SCOUT5Joint' else '')
             ds = [100*(scores(name,sp)-scores(ref,sp)).mean(1) for ref in ('DPT','ASTEROID')]
             tests = '1.00'
             if name in STEPS:
@@ -128,14 +128,14 @@ def finish():
             lines.append(f'|{title}|{scores(name,sp).mean():.2%}|{stack(name,sp,1).mean():.2f}|{stack(name,sp,2).mean():.2%}|{ds[0].mean():+.2f}|{ds[1].mean():+.2f}|{tests}|')
             for j,s in enumerate(seeds(name)):
                 dif = [x.mean() if name in STEPS else x[j] for x in ds]
-                details.append(f'|{title}|{s or "외부"}|{dif[0]:+.2f}|{dif[1]:+.2f}|'+
+                details.append(f'|{title}|{s or "external"}|{dif[0]:+.2f}|{dif[1]:+.2f}|'+
                                '|'.join(f'{v:.2%}' for v in stack(name,sp)[j].mean(0))+'|')
-    lines += ['', '## OOD 원본별 성공률 [혼합 · 휴리스틱 포함]', '',
-              '|방법|'+ '|'.join(np.unique(units))+'|','|---|'+'---:|'*6]
+    lines += ['', '## OOD success rate by source object [mixed · includes heuristic]', '',
+              '|Method|'+ '|'.join(np.unique(units))+'|','|---|'+'---:|'*6]
     for name in NAMES:
-        title = name + (' [정답 참조]' if name=='SCOUT5Joint' else '')
+        title = name + (' [ground-truth reference]' if name=='SCOUT5Joint' else '')
         lines.append(f'|{title}|'+ '|'.join(f'{scores(name)[:,units==u].mean():.2%}' for u in np.unique(units))+'|')
-    lines += ['','W&B 가로축 attempt, ID/success_by_attempt 및 OOD/success_by_attempt. 자체 모델 접촉 후보 1개는 실행 설정값이다.']
+    lines += ['','W&B horizontal axis attempt, ID/success_by_attempt and OOD/success_by_attempt. The single contact candidate of our own model is an execution setting.']
     raw = ROOT/'raw/E262-trials.json'
     for file, payload in [(raw,rows),(D/'entries.json',entries)]:
         temp = file.with_suffix('.tmp')
@@ -143,7 +143,7 @@ def finish():
         temp.replace(file)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E262',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict+' '+interval)
+    log('check '+verdict+' '+interval)
 
 
 if __name__ == '__main__':
@@ -159,4 +159,4 @@ if __name__ == '__main__':
         guard()
         from finalize import finalize
         finalize('E262','E262')
-        log('보고서 발행 완료')
+        log('Report publication complete')

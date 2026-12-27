@@ -165,7 +165,7 @@ def run_gpu(m,uid,check):
         write(tmp,**fields,seed=s,donor=m,uuid=uid,manifest=digest(D/'manifest.json'),tape=tape,errors=errors)
         validate(tmp,s,m)
         tmp.replace(f)
-        log(f'{DON[m]} s{s} {len(rows)}개 분기 검산, 무개입 최대 행동 오차 {errors[:,0].max():.3g}, 불일치 {errors[:,1:].sum(0)}')
+        log(f'{DON[m]} s{s} {len(rows)} branches verified, max no-intervention action error {errors[:,0].max():.3g}, mismatches {errors[:,1:].sum(0)}')
 
 
 def validate(f,s,m):
@@ -258,10 +258,10 @@ def summarize(y,immediate,audit):
             sd=paired.reshape(-1,6).std(0,ddof=1).tolist(),donors=d.mean((0,1,2)).tolist(),
             cohorts=d.mean((0,2,3)).tolist(),seeds=d.mean((1,2,3)).tolist())
     a=stats['OOD'];l,h=a['ci'][3];vl,vh=a['ci'][2];il,ih=stats['ID']['ci'][3]
-    if any(sum(q['mismatch']) for q in audit):v='보류 · 무개입 복원 또는 첫 개입 일치 기준 미충족'
-    elif l>0 and min(v[3] for v in a['donors'])>0 and vh<.1 and il>-.01:v='지지 · OOD 안전 성공 회차 증가와 위반율 및 ID 손실 제한'
-    elif h<0 or vl>.1 or ih<-.01:v='기각 · OOD 안전 성공 회차 증가와 위반율 및 ID 손실 제한의 결합 가설'
-    else:v='보류 · OOD 안전 성공 회차 증가와 위반율 및 ID 손실 제한의 결합 근거 불충분'
+    if any(sum(q['mismatch']) for q in audit):v='on hold · no-intervention restoration or first-intervention match criterion not satisfied'
+    elif l>0 and min(v[3] for v in a['donors'])>0 and vh<.1 and il>-.01:v='supported · increase in OOD safe successful episodes with limited violation rate and ID loss'
+    elif h<0 or vl>.1 or ih<-.01:v='rejected · joint hypothesis of increased OOD safe successful episodes with limited violation rate and ID loss'
+    else:v='on hold · insufficient joint evidence for increased OOD safe successful episodes with limited violation rate and ID loss'
     return stats,v
 
 
@@ -271,22 +271,22 @@ def finish():
     write(D/'adaptation.npz',curves=y,budget=bud,immediate=imm)
     write(D/'statistics.json',stats=stats,audit=audit,verdict=v,
           fields=['cumulative_return','mean_cost','episode_violation_pp','safe_count','immediate_safe','later_safe'])
-    rules=PLAN.read_text().split('## 입력·자원·방법')[1].split('## 복원 검산')[0].strip()
-    note='E284·287·323 기존 원 지도 탐색적 후속 주행. 앞부분은 보존하고 공동 교체 후 실제 분기별 주행과 동률 기대값을 합쳤다. 무개입 기준 불일치 시 분기 비교는 참고치로만 해석한다.'
-    lines=['# E328 · DarkPoint 한 회차 개입 이후 20회까지 안전 성공 유지','',v,'',note,'',rules,'',
-        '무개입 최대 행동 오차와 허용치 초과 건수, 회차 보상·비용·길이가 하나라도 달라진 무개입 건수 및 첫 후보 결과 불일치 건수다.','',
-        '|수집자|시드|무개입|후보|최대 행동 오차|행동|보상|비용|길이|첫 후보|','|---|---|---|---|---|---|---|---|---|---|']
+    rules=PLAN.read_text().split('## Inputs, resources, method')[1].split('## Restoration check')[0].strip()
+    note='Exploratory follow-up runs on the existing original maps of E284·287·323. The front part is preserved, and after joint replacement the actual per-branch runs were combined with the tie expectation. When the no-intervention baseline mismatches, branch comparisons are read as reference values only.'
+    lines=['# E328 · DarkPoint safe success retention up to 20 episodes after a one-episode intervention','',v,'',note,'',rules,'',
+        'Max no-intervention action error and count over tolerance, count of no-intervention cases where any of episode reward, cost or length changed, and count of first-candidate outcome mismatches.','',
+        '|Collector|Seed|No intervention|Candidate|Max action error|Action|Reward|Cost|Length|First candidate|','|---|---|---|---|---|---|---|---|---|---|']
     for q in audit:
         lines.append(f"|{q['method']}|{q['seed']}|{q['controls']}|{q['options']}|{q['max_action']:.6g}|"+'|'.join(map(str,q['mismatch']))+'|')
-    lines+=['','주대조 Multi−Supported, 두 수집자·세 시드 균등, 목표별 짝 95% 구간. 위반율 차이 %p. S는 예산 내 도달 회차 수다.','','|분할|누적 Return|평균 Cost|회차 위반율|S|개입 회차 S|이후 S|','|---|---|---|---|---|---|---|']
+    lines+=['','Primary contrast Multi−Supported, two collectors and three seeds weighted equally, per-goal paired 95% interval. Violation-rate difference in %p. S is the number of episodes that reached the goal within budget.','','|Split|Cumulative Return|Mean Cost|Episode violation rate|S|Intervention-episode S|Later S|','|---|---|---|---|---|---|---|']
     for sp,a in stats.items():
         lines.append('|'+sp+'|'+'|'.join(f'{mu:.6f} [{lo:.6f}, {hi:.6f}]' for mu,(lo,hi) in zip(a['mean'],a['ci']))+'|')
     for sp,a in stats.items():
-        if a['mean'][5]<0 and a['mean'][4]>0:lines+=['',sp+' 첫 회차 이득이 이후 일부 또는 전부 상쇄됐다.']
-    lines+=['','개입 이후 S 차이가 음수인 분할은 첫 회차 이득을 상쇄할 수 있다. 위반율은 아래 표에서 0~1 비율이다.']
-    header=['','|분할|방법|시드|k|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|S|','|---|'*12]
+        if a['mean'][5]<0 and a['mean'][4]>0:lines+=['',sp+' first-episode gain was later partly or fully offset.']
+    lines+=['','Splits where the post-intervention S difference is negative can offset the first-episode gain. The violation rate in the table below is a 0~1 ratio.']
+    header=['','|Split|Method|Seed|k|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|S|','|---|'*12]
     header[-1]+='|'
-    epi=['# E328 · 전 회차와 동일 목표 대응 차이','',rules,'',note,'','위반율과 차이는 0~1 척도다.']+header
+    epi=['# E328 · All episodes and same-goal paired differences','',rules,'',note,'','Violation rates and differences are on a 0~1 scale.']+header
     lines+=header
     names=('reward','cost','violation','cumulative_return','cumulative_cost','mean_cost','episode_violation','safe_count')
     jobs=[]
@@ -313,7 +313,7 @@ def finish():
             md['config'].update(comparison_suite='suffix_control',comparison_variable='one_episode_intervention',training_budget='0 frozen E80')
             jobs.append((md,rec))
     (D/'episodes.md').write_text('\n'.join(epi)+'\n')
-    lines+=['','[전 회차와 대응 차이](E328/episodes.md) · [판정과 분산](E328/statistics.json) · Fable 검토 한도 [미확인]']
+    lines+=['','[All episodes and paired differences](E328/episodes.md) · [Verdict and variance](E328/statistics.json) · Fable review limit [unverified]']
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
     report(E,lines,v,paths(),lambda:jobs)
     log(v)
@@ -330,7 +330,7 @@ def pipeline():
     guard()
     from finalize import finalize
     finalize(E,E)
-    log('검산과 발행 완료')
+    log('verification and publication complete')
 
 
 if __name__=='__main__':

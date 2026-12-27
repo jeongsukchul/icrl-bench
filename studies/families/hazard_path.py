@@ -132,7 +132,7 @@ def bank(sp):
         assert (np.linalg.norm(h,axis=-1)>=.28).all()
         assert (np.linalg.norm(h-goal[:,None,None,None],axis=-1)>=.485).all()
         for i in range(1,8):assert (np.linalg.norm(h[...,i,None,:]-h[...,:i,:],axis=-1)>=.36).all()
-    log(sp+' 추정·평가 배치 유효성 확인')
+    log(sp+' estimation and evaluation batch validity confirmed')
 def ssh(cmd):return sub.check_output(SSH+[HOST,cmd],text=True,timeout=30).strip()
 def sync(a,b):sub.run(['rsync','--timeout=90','-a','-e',' '.join(SSH),a,b],check=True,timeout=180)
 def upload(file):
@@ -171,7 +171,7 @@ def worker(k):
             tmp.replace(f)
     with np.load(f) as a:
         assert a['signature']==sig
-        log(f'{k} {a["uuid"]} 완료')
+        log(f'{k} {a["uuid"]} complete')
 
 def analyze(c,r,b):
     # prob of second plan. Lexicographic ordering encoded by integer risk then cost.
@@ -228,20 +228,20 @@ def analyze_all():
                        probes=d.mean((0,2)).tolist(),seeds=d.mean((1,2)).tolist())
         stats[sp]=st
     o=stats['OOD']['Prior']
-    if o['ci'][0]>1 and min(o['probes'])>0 and stats['ID']['Prior']['mean']>0:dec='지지'
-    elif o['ci'][1]<1:dec='기각'
-    else:dec='유보'
-    return data,stats,dec+' · DarkPoint 고정 경로에서 첫 접촉 비트로 OOD 예산 위반율 1%p 감소'
-RULES='[혼합 · 휴리스틱 포함] 경로 선택기. [휴리스틱] ASTEROID 학습 초기에 전문가 시연 사용. [정답 참조] 전문가 감독, 고정 목표·분할·초기 자세와 후보 경로의 미래 위치·성공 여부를 사용한다. [휴리스틱] 성공 경로 우선 후 추정 위반율, 평균 비용 순으로 최소화하며 동률은 균등 배분한다. [휴리스틱] Prior는 추정 지도 전체, [휴리스틱] Bit는 첫 비용 양수 여부가 일치하는 지도만 남기고 없으면 Prior, [휴리스틱] Single은 같은 풀에서 한 지도를 추출한 기댓값, [휴리스틱] Shuffle은 비트를 장면 안에서 재배정한 기댓값이다. [정답 참조] Oracle은 평가 지도의 실제 비용을 사용한다.'
+    if o['ci'][0]>1 and min(o['probes'])>0 and stats['ID']['Prior']['mean']>0:dec='supported'
+    elif o['ci'][1]<1:dec='rejected'
+    else:dec='deferred'
+    return data,stats,dec+' · 1%p reduction of the OOD budget violation rate from the first-contact bit on fixed DarkPoint paths'
+RULES='[mixed · includes heuristic] Path selector. [heuristic] Expert demonstration used early in ASTEROID training. [ground-truth reference] Uses expert supervision, the fixed goal, split and initial pose, and the future positions and success of the candidate paths. [heuristic] Prefers successful paths, then minimizes estimated violation rate and then mean cost, with ties split uniformly. [heuristic] Prior uses all estimation maps, [heuristic] Bit keeps only maps matching whether the first cost is positive and falls back to Prior if none, [heuristic] Single is the expectation of drawing one map from the same pool, and [heuristic] Shuffle is the expectation with bits reassigned within the scene. [ground-truth reference] Oracle uses the actual cost of the evaluation map.'
 def finish():
     data,stats,dec=analyze_all()
-    lines=['# E321 · DarkPoint 첫 접촉 정보의 안전 가치','',dec,'',
-      '오프라인 경로 진단. E287 평가 2026125287, 학습 시드 42·43·44, ID·OOD 각 256개 목표. 원본 K20 H75 회차 간 이력 유지. 여기서는 1회차 접촉 여부로 2회차의 두 고정 경로 중 선택한다. 새 배치 시드 2027380321, 목표당 추정·평가 각 512개. 두 탐침과 시드를 균등 평균했다. 새 배치의 온라인 정책 성능으로 해석할 수 없다.','',RULES,'',
-      '각 칸은 두 번째 고정 경로의 평균 Return / 평균 Cost / 예산 위반율이다. Δ는 각 행에서 Bit를 뺀 위반율 차이다.','',
-      '|방법|ID|Δ %p|OOD|Δ %p|','|---|---|---:|---|---:|']
+    lines=['# E321 · Safety value of DarkPoint first-contact information','',dec,'',
+      'Offline path diagnostic. E287 evaluation 2026125287, training seeds 42·43·44, 256 goals each for ID and OOD. Original K20 H75 with history kept across episodes. Here the choice between two fixed paths in episode 2 is made from whether contact occurred in episode 1. New layout seed 2027380321, 512 estimation and 512 evaluation layouts per goal. The two probes and the seeds are averaged equally. This cannot be read as online policy performance on the new layouts.','',RULES,'',
+      'Each cell is the mean Return / mean Cost / budget violation rate of the second fixed path. Δ is the violation rate difference of each row minus Bit.','',
+      '|Method|ID|Δ %p|OOD|Δ %p|','|---|---|---:|---|---:|']
     jobs=[]
     for mi,m in enumerate(METHODS):
-        label=m+(' 고정' if mi<2 else ' [정답 참조]' if mi==6 else ' [혼합 · 휴리스틱 포함]')
+        label=m+(' fixed' if mi<2 else ' [ground-truth reference]' if mi==6 else ' [mixed · includes heuristic]')
         row=[label]
         for sp,y in data.items():
             a,b,c=y[:,:,:,mi].mean((0,1,2))
@@ -258,13 +258,13 @@ def finish():
                 K=20,H=75,history='source retained, diagnostic episode 1 bit to fixed episode 2 paths',trials_per_split=256,rules=RULES)
             md['config'].update(comparison_suite='hazard_path',comparison_variable='contact_bit')
             jobs.append((md,rows))
-    lines+=['','목표 단위 짝지은 95% 구간, 단위 %p. 탐침은 DPT·ASTEROID 순서다.','','|분할|대조 − Bit|차이 [95% 구간]|탐침별|시드별|','|---|---|---|---|---|']
+    lines+=['','Goal-level paired 95% intervals, unit %p. Probes are in DPT·ASTEROID order.','','|Split|Contrast − Bit|Difference [95% interval]|Per probe|Per seed|','|---|---|---|---|---|']
     fmt=lambda a:', '.join(f'{x:+.4f}' for x in a)
     for sp,t in stats.items():
         for m in ('Prior','Single','Shuffle','Oracle',*DON):
             q=t[m]
             lines.append(f'|{sp}|{m}|{q["mean"]:+.4f} [{fmt(q["ci"])}]|{fmt(q["probes"])}|{fmt(q["seeds"])}|')
-    lines+=['','[시드별 통계](E321/statistics.json) · 설계 독립 검토 Fable 한도 [미확인].']
+    lines+=['','[Per-seed statistics](E321/statistics.json) · independent design review Fable limit [unverified].']
     write(D/'statistics.json',verdict=dec,stats=stats,cells={sp:y.mean(2).tolist() for sp,y in data.items()})
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
     report('E321',lines,dec,paths(),lambda:jobs)
@@ -295,7 +295,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E321','E321')
-    log('검산과 발행 완료')
+    log('Verification and publication complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

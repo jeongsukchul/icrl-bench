@@ -52,13 +52,13 @@ class VoteTest(TestCase):
         self.assertEqual(h.tolist(),[0,1,2])
     def test_gate(self):
         t={s:{k:dict(mean=.05,lo=.01,hi=.06) for k in ['strict','strict_plan','strict_approval','plan','approval','gain']} for s in ('ID','OOD')}
-        self.assertTrue(m.decide(t).endswith('행동 승인 대비 지지'))
+        self.assertTrue(m.decide(t).endswith('versus action approval supported'))
         t['OOD']['strict_plan']['mean']=0
-        self.assertTrue(m.decide(t).endswith('행동 승인 대비 검정 미진입'))
+        self.assertTrue(m.decide(t).endswith('versus action approval test not entered'))
         t['OOD']['gain']['hi']=.049
-        self.assertIn('미달',m.decide(t))
+        self.assertIn('below threshold',m.decide(t))
         t['OOD']['strict']['mean']=19/m.N
-        self.assertIn('보류',m.decide(t))
+        self.assertIn('on hold',m.decide(t))
     def test_draw(self):
         m.setup()
         from official_bank import tables,native

@@ -97,37 +97,37 @@ def main(e):
         d=dif.mean();di=delta('ID','success').mean()
         safe=max(delta(sp,'violation').mean() for sp in SPLITS) if e==75 else 0
         ok=d>=3 and lo>0 and (dif.mean(1)>0).sum()>=2 and di>=-2 and safe<=1
-        label='후속 후보' if ok else '실용 기각' if hi<3 else '보류'
-        if e!=71 and min(x['S'] for x in summary if x['method']=='True')<50:label='보류 · 제어 한계'
+        label='follow-up candidate' if ok else 'practically rejected' if hi<3 else 'on hold'
+        if e!=71 and min(x['S'] for x in summary if x['method']=='True')<50:label='on hold · control limit'
         decision.append(a+' '+label)
         pairs.append(f"|{u} − {b}|{di:+.2f}|{d:+.2f} [{lo:+.2f}, {hi:+.2f}]|{', '.join(f'{v:+.2f}' for v in dif.mean(1))}|{fmt(safe) if e==75 else '—'}|{label}|")
     verdict=' · '.join(decision)
-    lines=[f'# E{e} · {title} · {verdict}','','탐색적 선별. 3시드 평균 후 과제별 paired bootstrap 2,000회. 다중 비교 미보정.',
-           f'학습 42·43·44, 평가 {es(e)}, ID/OOD 각 {n}개, K={k}, H={h}. 회차 간 이력 유지'+(' (Clear는 첫 성공 다음부터 과거 삭제).' if e==71 else '.'),
-           ('벽 충돌 시 Cost 1, 회차마다 예산 0.' if e==75 else '별도 안전 Cost 및 예산 없음.'),
-           f'[전 회차](E{e}/episodes.md) · [CSV](E{e}/episodes.csv) · [시드별](E{e}/seeds.csv) · [진단](E{e}/diagnostics.csv) · [실행 전 보완](../../../../research/protocols/20261220_transfer_checks.md)',
-           '', '|주대조 · 성공 회차율 %p|ID|OOD [95%]|OOD 시드 순|최대 위반 증가 %p|판정|','|---|---:|---:|---|---:|---|',*pairs,'',
-           {71:'E53 고정. True는 성공 후 같은 규칙 Teacher 코드, Swap은 다른 규칙 코드, Clear는 이전 회차 이력 제거. Actor 간 코드 정합은 미보장. ID 1–2개 규칙, OOD 3개. 첫 성공까지 행동 일치 검산.',
-            72:'AMAGO 6×6. BFS 최단 경로 16 이하로 제한. OOD는 무동작 15%와 재시도. 실제 경로 행위는 명령별 argmax.',
-            73:'MAMBA Reacher 2 목표. OOD는 학습 지지집합 내부의 외곽 고리. 마지막 목표까지 도달해야 완주.',
-            74:'MAMBA Reacher 3 목표. OOD는 학습 지지집합 내부의 외곽 고리. 마지막 목표까지 도달해야 완주.',
-            75:'별도 2D 통로 과제. 세 통로 중 하나 개방. OOD는 시작 위치 범위 확대와 이동 계수 감소. 기존 DarkPoint와 직접 비교하지 않는다.'}[e]]
+    lines=[f'# E{e} · {title} · {verdict}','','Exploratory screening. Mean over 3 seeds, then 2,000 paired bootstrap resamples per task. No multiple-comparison correction.',
+           f'Training 42·43·44, evaluation {es(e)}, {n} each for ID/OOD, K={k}, H={h}. History retained across episodes'+(' (Clear deletes the past from the episode after the first success).' if e==71 else '.'),
+           ('Cost 1 on wall collision, budget 0 every episode.' if e==75 else 'No separate safety Cost or budget.'),
+           f'[All episodes](E{e}/episodes.md) · [CSV](E{e}/episodes.csv) · [Per seed](E{e}/seeds.csv) · [Diagnostics](E{e}/diagnostics.csv) · [Pre-run amendment](../../../../research/protocols/20261220_transfer_checks.md)',
+           '', '|Primary contrast · successful-episode rate %p|ID|OOD [95%]|OOD by seed|Max violation increase %p|Verdict|','|---|---:|---:|---|---:|---|',*pairs,'',
+           {71:'E53 fixed. True uses the Teacher code of the same rule after success, Swap a code of a different rule, Clear removes the history of previous episodes. Code alignment across Actors is not guaranteed. ID 1–2 rules, OOD 3. Action match verified up to the first success.',
+            72:'AMAGO 6×6. BFS shortest path limited to 16 or less. OOD is 15% no-op with retry. The actual path action is the per-command argmax.',
+            73:'MAMBA Reacher, 2 goals. OOD is the outer ring inside the training support. Completion requires reaching the last goal.',
+            74:'MAMBA Reacher, 3 goals. OOD is the outer ring inside the training support. Completion requires reaching the last goal.',
+            75:'Separate 2D corridor task. One of three corridors is open. OOD widens the start-position range and lowers the movement coefficient. Not compared directly with the existing DarkPoint.'}[e]]
     if e!=71:
-        lines+=['','공개 회차 요약에 자기 계획을 포함한다. 저수준 제어기 고정. Direct와 Point는 같은 결정론적 지도 목적의 다른 초기화. Frozen은 추정 계획 그대로, Offline은 MSE, Relation은 변화량 보존 가중치 5, OnPolicy는 직접 수집, Both는 결합. Hold는 첫 완주의 초기 잡음만 유지한다.',
-        '512과제, 배치 64, 추정기 1500회, 정책 1000회. [환경 전이 수](E'+str(e)+'/steps.json).']
+        lines+=['','The public episode summary includes the own plan. Low-level controller fixed. Direct and Point are different initializations of the same deterministic supervised objective. Frozen uses the estimated plan as is, Offline uses MSE, Relation uses a difference-preservation weight of 5, OnPolicy collects directly, Both combines them. Hold keeps only the initial noise of the first completion.',
+        '512 tasks, batch 64, estimator 1500 updates, policy 1000 updates. [Environment transition count](E'+str(e)+'/steps.json).']
         (root/'steps.json').write_text(json.dumps(configs,indent=2))
-    lines+=['','상한은 최초 완주 회차부터 항상 성공할 때의 성공 횟수다. XLand·Reacher는 Return과 성공 횟수가 다르다. 이후 성공률은 첫 완주 다음부터 기회 수로 가중한다.','','|구분|방법|누적 Return|평균 Cost|위반 %|발견 %|성공 %|성공 횟수 상한|이후 실패 수|이후 성공 %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    lines+=['','The upper bound is the success count when every episode from the first completion on succeeds. For XLand and Reacher, Return and success count differ. The later success rate is weighted by the number of opportunities after the first completion.','','|Split|Method|Cumulative Return|Mean Cost|Violation %|Discovery %|Success %|Success count upper bound|Later failures|Later success %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for x in summary:lines.append('|'+ '|'.join(fmt(z) for z in x.values())+'|')
-    lines+=['',f'같은 공개 이력에서 32표본. 첫 좌표 KDE 복수 봉우리, 정규 귀무 기준 {null:.2f}%. 실제 posterior 봉우리 수와 구분한다. 유지율은 행동 차이 에너지 합의 비율이며 100%를 넘을 수 있다.',
-            ('XLand의 Base 회차 시작에서 행동 확률벡터와 argmax를 비교한다.' if e==71 else '공통 무작위 계획 이력에서 고수준 계획을 비교한다. 불일치는 첫 명령, 첫 목표 방향 8분할 또는 선택 통로 기준. 저수준 행동은 미측정. Hold도 동일한 정책을 쓴다.'),
-            '','|구분|방법|z 복수 %|행동 복수 %|z 에너지|Teacher|Student|유지 %|Teacher 불일치 %|Student 불일치 %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    lines+=['',f'32 samples from the same public history. Multiple KDE peaks on the first coordinate; normal null baseline {null:.2f}%. Distinguish from the actual number of posterior peaks. The retention rate is the ratio of summed action-difference energy and can exceed 100%.',
+            ('Compares action probability vectors and argmax at the start of XLand Base episodes.' if e==71 else 'Compares high-level plans on a common random-plan history. Mismatch is by first command, 8-way first-goal direction, or chosen corridor. Low-level actions are not measured. Hold uses the same policy.'),
+            '','|Split|Method|z multi-peak %|Action multi-peak %|z energy|Teacher|Student|Retention %|Teacher mismatch %|Student mismatch %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     if e!=71:
-        lines=[line.replace('|Teacher|Student|유지 %|Teacher 불일치 %|Student 불일치 %|','|원본 계획|출력 계획|유지 %|원본 불일치 %|출력 불일치 %|') for line in lines]
+        lines=[line.replace('|Teacher|Student|Retention %|Teacher mismatch %|Student mismatch %|','|Source plan|Output plan|Retention %|Source mismatch %|Output mismatch %|') for line in lines]
     for x in diagnostics:lines.append('|'+ '|'.join(fmt(z,5) for z in x.values())+'|')
-    ep=['# 전 회차 · 위반율은 회차 비율 (%)','','|방법|구분|k|R|C|위반|누적 R|누적 C|평균 C|누적 위반|발견 %|성공 %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    ep=['# All episodes · violation rate is the share of episodes (%)','','|Method|Split|k|R|C|Violation|Cumulative R|Cumulative C|Mean C|Cumulative violation|Discovery %|Success %|','|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for x in episodes:ep.append('|'+'|'.join(fmt(x.get(j),4) for j in 'method split k return cost violation cumulative_return cumulative_cost mean_cost cumulative_violation discovered success'.split())+'|')
     (root/'episodes.md').write_text('\n'.join(ep)+'\n')
-    lines+=['','W&B에서 eval의 episode 축으로 ID/cumulative_return, OOD/discovered, OOD/success와 해당 시 OOD/mean_cost, OOD/cumulative_violation을 확인한다. train은 update와 loss를 본다.']
+    lines+=['','In W&B, on the eval episode axis, check ID/cumulative_return, OOD/discovered, OOD/success and, where applicable, OOD/mean_cost and OOD/cumulative_violation. For train, look at update and loss.']
     report(f'E{e}',lines,verdict,files,lambda:jobs_screen(e))
 
 def rmean(x):return x.sum(1).mean()

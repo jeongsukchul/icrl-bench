@@ -93,13 +93,13 @@ def build(i):
     d=out(i)
     anchor={};jobs=[];paths=[];store={}
     names=arms(i)+METHODS
-    fit=table('방법|시드|라벨|업데이트|신규 전이|파라미터|초')
-    header='누적 Return|평균 Cost|회차 위반 %|회차 성공 %|한 번 이상 성공 %'
-    top=table('분할|방법|'+header+'|최초 성공 후 성공 %')
-    per=table('분할|방법|시드|'+header)
-    ep=table('분할|방법|회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|성공 %|한 번 이상 성공 %')
-    diff=table('분할|대조|Δ 누적 Return|Δ 평균 Cost|Δ 회차 위반 %p|시드별 ΔR|과제 95% 구간')
-    noise=table('분할|방법|원래 척도 RMS|적용 척도 RMS|입력 변화 RMS|훈련 좌표 범위 밖 %|원래 범위 밖 %')
+    fit=table('Method|Seed|Labels|Updates|New transitions|Parameters|Seconds')
+    header='Cumulative Return|Mean Cost|Episode violation %|Episode success %|Succeeded at least once %'
+    top=table('Split|Method|'+header+'|Success % after first success')
+    per=table('Split|Method|Seed|'+header)
+    ep=table('Split|Method|Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Success %|Succeeded at least once %')
+    diff=table('Split|Contrast|Δ cumulative Return|Δ mean Cost|Δ episode violation %p|Per-seed ΔR|Task 95% interval')
+    noise=table('Split|Method|Original scale RMS|Applied scale RMS|Input change RMS|Outside training coordinate range %|Originally outside range %')
     main='cumulative_return mean_cost cumulative_violation mean_success discovered'
     if i in P1:
         for s in SEEDS:
@@ -163,21 +163,21 @@ def build(i):
     split,other=('ID','OOD') if e==177 else ('OOD','ID')
     avg,lo,hi,minimum=primary[split]
     ok=avg>=margin and lo>0 and minimum>0 and primary[other][0]>=-margin and safe
-    status='지지 후보' if ok else '확대 중단' if hi<margin or not safe else '보류'
-    verdict=f"{status} · {split} {'−'.join(pairs[0])} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · 기준 {margin}"
-    if e!=177:verdict+=' · 상대 안전 한도 '+('충족' if safe else '초과')
-    notes=('기존 체크포인트를 고정하고 평균, 전역 잡음, 같은 회차의 별도 훈련 이력 잔차, 과제별 고정 잡음을 비교했다. FM 평균은 대칭 8쌍 진단용이다. 기증자와 평가 이력 분포, 좌표 범위 이탈, 평균 입력의 학습 불일치가 남는다. '
-           f'[조작 검산](E{i}/noise.md). 척도는 축별 표준편차의 RMS, 범위 이탈은 학습 좌표 최솟값과 최댓값 기준이며 유효성 판정이 아니다.' if i in P0 else
-           'Curriculum과 Shuffled는 동일한 4,000개 미니배치의 순서만 바꿨다. Curriculum은 ASTEROID 재현 검산으로 독립 증거가 아니다. FixedFull과 Replay는 전체 고정 이력 또는 학생 이력을 같은 순서로 균일 학습했다. Replay의 추가 수집 0은 원 자료 수집비를 제외한다. '
-           f'[학습량](E{i}/training.md).')
+    status='support candidate' if ok else 'expansion stopped' if hi<margin or not safe else 'on hold'
+    verdict=f"{status} · {split} {'−'.join(pairs[0])} {avg:+.4f} [{lo:+.4f}, {hi:+.4f}] · criterion {margin}"
+    if e!=177:verdict+=' · relative safety limit '+('met' if safe else 'exceeded')
+    notes=('Existing checkpoints were fixed, and the mean, global noise, the residual of a separate training history of the same episode, and per-task fixed noise were compared. The FM mean is for the 8 symmetric pairs diagnostic. Donor and evaluation history distributions, leaving the coordinate range and the training mismatch of the mean input remain. '
+           f'[Manipulation check](E{i}/noise.md). Scale is the RMS of per-axis standard deviations, and leaving the range is relative to the minimum and maximum of the training coordinates and is not a validity verdict.' if i in P0 else
+           'Curriculum and Shuffled change only the order of the same 4,000 minibatches. Curriculum is an ASTEROID reproduction check and not independent evidence. FixedFull and Replay train uniformly on the full fixed histories or the Student histories in the same order. The additional collection 0 of Replay excludes the original data collection cost. '
+           f'[Training amount](E{i}/training.md).')
     refs=', '.join(f'{m} E{source(i,m)}' for m in METHODS)
-    lines=[f'# E{i} · {label(i)}','',verdict,'',notes,'',f'학습 시드 42·43·44, 평가 {evaluation_seed(e)}, 분할당 {n}과제, K={k}, H={h}. 회차 간 전체 이력 유지. '+('Cost·예산 없음. 성공은 +15 돌 제출.' if e==177 else '회차마다 원 예산 복원.'),
-           f'기준 결과 재사용 · {refs}. 과제 단위 대응 95% 구간은 4천 회 재표집이며 학습 시드 변동과 다중 대조를 반영하지 않는다. 개발 과제 탐색이다.',
-           f'[전 회차](E{i}/episodes.md) · [시드별](E{i}/seeds.md) · [전체 대조](E{i}/contrasts.md). W&B config.method 그룹, eval의 ID·OOD/episode별 cumulative_return, mean_cost, cumulative_violation.','']
+    lines=[f'# E{i} · {label(i)}','',verdict,'',notes,'',f'Training seeds 42·43·44, evaluation {evaluation_seed(e)}, {n} tasks per split, K={k}, H={h}. Full history kept across episodes. '+('No Cost or budget. Success is a +15 stone submission.' if e==177 else 'Original budget restored every episode.'),
+           f'Baseline results reused · {refs}. The task-level paired 95% interval uses 4,000 resamples and does not reflect training-seed variation or multiple contrasts. This is development-task exploration.',
+           f'[All episodes](E{i}/episodes.md) · [Per seed](E{i}/seeds.md) · [All contrasts](E{i}/contrasts.md). W&B config.method group, cumulative_return, mean_cost, cumulative_violation per ID·OOD/episode of eval.','']
     if i in (197,198):
         gaps=[json.loads((modeldir(i,s)/'centers.json').read_text())['rms'] for s in SEEDS]
         assert np.isfinite(gaps).all()
-        noise.extend(['','훈련 기증자 이력에서 대칭 8쌍 두 벌로 추정한 FM 중심 간 RMS 차이. 시드 42·43·44 순으로 '+', '.join(f'{x:.5f}' for x in gaps)+'. 두 번째 추정은 진단용이다.'])
+        noise.extend(['','RMS difference between FM centers estimated from two sets of 8 symmetric pairs on the training donor histories. In seed order 42·43·44, '+', '.join(f'{x:.5f}' for x in gaps)+'. The second estimate is for diagnosis.'])
     for name,arr in [('episodes',ep),('seeds',per),('contrasts',diff),('training',fit),('noise',noise)]:
         (d/(name+'.md')).write_text('\n'.join(arr)+'\n')
     write_entries=d/'entries.json'
@@ -189,11 +189,11 @@ def build(i):
 def review(i):
     code=REPO/'studies/families'
     d=out(i)
-    prompt='검토 전용. 명령 실행 금지. 사전 판정 및 해석 한계, 수치와 구현의 불일치를 한국어 200단어 안에 비판해 줘.\n'
+    prompt='Review only. Do not run commands. Critique the pre-registered verdict and limits of interpretation, and mismatches between the numbers and the implementation, in English within 200 words.\n'
     for file in [PLAN_I,d/'draft.md',d/'contrasts.md',d/'noise.md',d/'training.md',
                  code/'intervention_run.py',code/('intervention_noise.py' if i in P0 else 'parity_run.py'),code/'intervention_report.py']:
         data=file.read_text()
-        if file.name=='draft.md':data=data.split('[로컬 W&B]')[0]
+        if file.name=='draft.md':data=data.split('[Local W&B]')[0]
         prompt+=file.name+'\n'+data[:16000]+'\n'
     try:
         r=subprocess.run(['claude','-p','--model','fable','--effort','high','--tools',''],

@@ -11,11 +11,11 @@ def paired(x):
 def run(i,public=True):
     c=validate(i);d=out(i);e=f'E{i}';ss=c['seeds'];k=c['K'];old,src=FROM[i]
     title=c['comparison_suite']
-    expert=('[훈련 전용 정답 참조] 과제 감독과 분할 전 PPO Teacher의 목표·규칙 코드. 기존 Teacher 노출 가능성.' if i==254 else
-            '[훈련 전용 정답 참조] 69차원 규칙 감독. [휴리스틱] 학습 시 규칙·재고 계획 전문가. [휴리스틱] 추론 시 공개 재고 기반 유효 슬롯 마스크. [휴리스틱] 회차 성공은 +15 제출.')
-    expert+=' [휴리스틱] ASTEROID 초기는 전문가 시연.'
+    expert=('[training-only ground-truth reference] Task supervision and the goal/rule codes of the pre-split PPO Teacher. Possible exposure to the existing Teacher.' if i==254 else
+            '[training-only ground-truth reference] 69-dimensional rule supervision. [heuristic] Rule and inventory planning expert during training. [heuristic] Valid-slot mask based on public inventory at inference. [heuristic] Episode success is a +15 submission.')
+    expert+=' [heuristic] ASTEROID starts from expert demonstrations.'
     def label(m):
-        return m+(' [정답 참조]' if m=='Truth' else '')+(' [혼합 · 휴리스틱 포함]' if i==255 or m=='Wrong' else '')
+        return m+(' [ground-truth reference]' if m=='Truth' else '')+(' [mixed · includes heuristic]' if i==255 or m=='Wrong' else '')
     data={};paths=[];entries=[];models={};init={}
     def entry(method,s,rows,job):
         meta,_=package(e,title,'FM',method,s,rows,environment=title.split()[0],eval_seed=c['eval_seed'],
@@ -55,12 +55,12 @@ def run(i,public=True):
                 for row,val in zip(rows,vals):row[sp+'/'+key]=float(val)
         entry(m,s,rows,'eval')
     assert len(set(paths))==c['expected']
-    stat={};detail=['# 대응 누적 Return 차이 · 평균 Cost 및 위반율 미정의',RULE,expert]
-    ep=['# 전 회차 · — 는 미정의',RULE,expert];info=[]
+    stat={};detail=['# Paired cumulative Return difference · mean Cost and violation rate undefined',RULE,expert]
+    ep=['# All episodes · — means undefined',RULE,expert];info=[]
     for sp in SPLITS:
         stat[sp]={}
-        detail+=['','## '+sp,'','|차이|누적 Return / 평균 Cost / 위반율|97.5% 구간|시드별 Return 차이|','|---|---|---|---|']
-        info+=['','## '+sp,'','|방법|누적 Return / 평균 Cost / 회차 위반율|평균 회차 성공률(%)|','|---|---|---|']
+        detail+=['','## '+sp,'','|Difference|Cumulative Return / mean Cost / violation rate|97.5% interval|Per-seed Return difference|','|---|---|---|---|']
+        info+=['','## '+sp,'','|Method|Cumulative Return / mean Cost / episode violation rate|Mean episode success rate (%)|','|---|---|---|']
         def arr(m):return np.stack([data[m,s,sp]['return'] for s in ss])
         for m in c['methods']:
             allseeds={q:np.concatenate([data[m,s,sp][q] for s in ss]) for q in data[m,ss[0],sp]}
@@ -70,17 +70,17 @@ def run(i,public=True):
                 if m==b:continue
                 v=stat[sp][m+'-'+b]=paired(arr(m)-arr(b))
                 detail+=[f"|{label(m)} − {label(b)}|{v['mean']:+.4f} / — / —|{np.round(v['bounds'],4)}|{np.round(v['seeds'],4)}|"]
-            for tag,a in [('전체',mean)]+[(s,curves(data[m,s,sp])) for s in ss]:
-                ep+=['',f'## {sp} {label(m)} {tag}','','|k|Return|Cost|위반율|누적 Return|누적 Cost|평균 Cost|누적 회차 위반율|성공률(%)|','|---|---|---|---|---|---|---|---|---|']
+            for tag,a in [('all',mean)]+[(s,curves(data[m,s,sp])) for s in ss]:
+                ep+=['',f'## {sp} {label(m)} {tag}','','|k|Return|Cost|Violation rate|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation rate|Success rate (%)|','|---|---|---|---|---|---|---|---|---|']
                 for t in range(k):ep+=['|'+str(t+1)+'|'+'|'.join(f'{a[b][t]:.4f}' if b in a else '—' for b in ('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','success'))+'|']
     a=stat['OOD']['Truth-FM'];b=stat['OOD']['Truth-Wrong']
     ok=a['mean']>=c['threshold'] and min(a['bounds'][0],b['bounds'][0],*a['seeds'])>0
-    verdict='재현 후보' if ok else (f"{c['threshold']} 이상 정답 코드 개선 주장 중단" if a['bounds'][1]<c['threshold'] else '보류')
+    verdict='replication candidate' if ok else (f"stop claiming a ground-truth code improvement of {c['threshold']} or more" if a['bounds'][1]<c['threshold'] else 'on hold')
     verdict+=f" · OOD Truth−FM {a['mean']:+.4f} [{a['bounds'][0]:+.4f}, {a['bounds'][1]:+.4f}] · Truth−Wrong {b['mean']:+.4f} [{b['bounds'][0]:+.4f}, {b['bounds'][1]:+.4f}]"
     intro=[f'# {e} · {title}','',verdict,'',RULE,expert,
-         f"학습 시드 {ss} · 행동 평가 {c['eval_seed']} + 배치 시작 인덱스, ID/OOD 각 128개, K{k} H{c['H']}, 전체 이력 유지. Cost·위반율 미정의. E{src} 정책 동결. E{old} 유지군 FM·DPT·ASTEROID 재검산.",
-         '개발 과제 재사용. 97.5% 구간은 학습 시드 고정, 대응 과제 재표집이다. 참조 코드가 정책의 학습 입력 분포를 벗어날 수 있다. 정답 참조는 최적 정책 상한이 아니다.',
-         f'[전 회차]({e}/episodes.md) · [대응 비교]({e}/contrasts.md) · [검산]({e}/check.json) · W&B eval의 episode별 cumulative_return, success.']
+         f"Training seeds {ss} · behavior evaluation {c['eval_seed']} + batch start index, 128 each for ID/OOD, K{k} H{c['H']}, full history kept. Cost and violation rate undefined. E{src} policy frozen. E{old} retained arms FM·DPT·ASTEROID re-verified.",
+         'Development tasks reused. The 97.5% interval fixes the training seeds and resamples paired tasks. The reference code may fall outside the training input distribution of the policy. The ground-truth reference is not an upper bound on the optimal policy.',
+         f'[All episodes]({e}/episodes.md) · [Paired comparison]({e}/contrasts.md) · [Verification]({e}/check.json) · per-episode cumulative_return and success in W&B eval.']
     if not public:return verdict
     for name,lines in [('episodes',ep),('contrasts',detail)]:(d/(name+'.md')).write_text('\n'.join(lines)+'\n')
     write(d/'stats.json',verdict=verdict,results=stat,models=models)

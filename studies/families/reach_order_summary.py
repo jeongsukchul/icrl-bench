@@ -4,11 +4,11 @@ from usage_spec import src,methods
 import numpy as np
 import json
 def build():
-    lines=['# 순차 Reacher 4·5·10목표 비교','',
-           '모두 시드 42·43·44, ID·OOD 각 256목표열, K3 H300, 공개 이력 유지. 비용·위반율 미정의. 평가 4목표 2026122519, 5목표 2026122518, 10목표 2026122513. 외곽 고리를 OOD로 표기했다. 목표 수마다 별도 추출·학습한 결과이며 동일 세계의 길이만 바꾼 실험으로 해석하지 않는다. 목표 수에 따라 입력 크기, 완주 난이도, 완주 후 잔여 시간도 달라진다.',
-           '[4목표 전 회차](episodes.md) · [5목표 전 회차](../E118/episodes.md) · [10목표 전 회차](../E117/episodes.md)','',
-           'Current, Shift, All, Full은 Point·Gaussian·FM별 성능의 동일 가중 평균이다. 실행 시 표본 평균을 쓰지 않았다.','',
-           '|분할|목표 수|방법|누적 Return|평균 도달 수|회차 완주 %|1회차 도달|2회차 도달|3회차 도달|','|---|---:|---|---:|---:|---:|---:|---:|---:|']
+    lines=['# Sequential Reacher 4·5·10-goal comparison','',
+           'All use seeds 42·43·44, 256 goal sequences each for ID·OOD, K3 H300, public history kept. Cost·violation rate undefined. Evaluation: 4 goals 2026122519, 5 goals 2026122518, 10 goals 2026122513. The outer ring is labeled OOD. Each goal count was drawn·trained separately, so the results are not interpreted as an experiment that changes only the length of the same world. The input size, completion difficulty and time left after completion also change with the number of goals.',
+           '[4 goals, all episodes](episodes.md) · [5 goals, all episodes](../E118/episodes.md) · [10 goals, all episodes](../E117/episodes.md)','',
+           'Current, Shift, All, Full are equally weighted means of the performance per Point·Gaussian·FM. The sample mean was not used at execution.','',
+           '|Split|Goals|Method|Cumulative Return|Mean goals reached|Episode completion %|Reached in episode 1|Reached in episode 2|Reached in episode 3|','|---|---:|---|---:|---:|---:|---:|---:|---:|']
     for sp in SPLITS:
         for n,e in ((4,119),(5,118),(10,117)):
             files=json.loads((out(e)/'check.json').read_text())['sha256']

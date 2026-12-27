@@ -19,27 +19,27 @@ def title(fig,t,subtitle):
 def scatter(sp):
     fig,axes=plt.subplots(1,2,figsize=(12.2,5.8))
     fig.subplots_adjust(left=.09,right=.96,top=.78,bottom=.25,wspace=.30)
-    title(fig,'HiddenRoute    /    목표와 통로의 추정 정확도',f'E124    ·    {sp}    ·    ASTEROIDFull의 첫 성공 회차 직후    ·    동일한 통로 one-hot과 목표 y를 학습한 7개 조건')
+    title(fig,'HiddenRoute    /    Estimation accuracy of goal and corridor',f'E124    ·    {sp}    ·    Just after the first-success episode of ASTEROIDFull    ·    7 conditions trained on the same corridor one-hot and goal y')
     for j,ax in enumerate(axes):
         ax.grid(color='#e1ebf2',zorder=0)
         for i,h in enumerate(arms):
             data=np.asarray([[t['mae'] if j==0 else t['mask_delta'],100*t['gate_acc']] for t in [cell(81,s,'Full',h,sp)[1] for s in SEEDS]])
             ax.scatter(*data.T,s=26,color=C[i],alpha=.35,lw=0,zorder=2)
             ax.scatter(*data.mean(0),s=120,marker='D',color=C[i],ec='white',lw=1.3,zorder=3,label=names[i])
-        ax.set(xlabel=['목표 표본 MAE  (낮을수록 정확)','성공 보상을 가렸을 때 목표 MAE 증가량'][j],ylabel='통로 정확도 (%)')
+        ax.set(xlabel=['Goal sample MAE  (lower is more accurate)','Increase in goal MAE when the success reward is masked'][j],ylabel='Corridor accuracy (%)')
         ax.set_ylim(-3,105)
         if j:ax.axvline(0,color='#8496a7',ls='--',lw=1)
     fig.legend(*axes[0].get_legend_handles_labels(),loc='lower center',bbox_to_anchor=(.5,.087),ncols=7,frameon=False,handletextpad=.3,columnspacing=1.6)
-    fig.text(.06,.04,'작은 점은 학습 시드 42·43·44, 마름모는 세 시드 평균입니다. 보상 가림은 입력 의존도를 보여 주며 제어 성능을 측정하지 않습니다.',fontsize=10)
+    fig.text(.06,.04,'Small dots are training seeds 42·43·44 and diamonds are the three-seed mean. Reward masking shows input dependence and does not measure control performance.',fontsize=10)
     fig.savefig(D/f'route-{sp}.png',dpi=145)
     plt.close(fig)
 def matrix(sp):
     fig,axes=plt.subplots(1,2,figsize=(12.2,5.9))
     fig.subplots_adjust(left=.149,right=.96,top=.72,bottom=.17,wspace=.55)
-    title(fig,'추정 대상에 따른 목표 오차',f'E124    ·    {sp}    ·    ASTEROIDFull    ·    첫 성공 회차 직후의 표본 MAE    ·    같은 과제 안에서 밝을수록 오차가 작습니다.')
+    title(fig,'Goal error by estimation target',f'E124    ·    {sp}    ·    ASTEROIDFull    ·    Sample MAE just after the first-success episode    ·    Within the same task, brighter means smaller error.')
     for ax,e,t,vs,labels in [
-      (axes[0],81,'HiddenRoute',['Goal','Scalar','Full','Gain','Teacher'],['목표 y','+ 통로 숫자','+ 통로 one-hot','+ one-hot 및 배율','Teacher z (8)']),
-      (axes[1],80,'DarkPoint',['Goal','Two','Four','Full','Teacher'],['목표 xy','+ 위험 2곳','+ 위험 4곳','+ 위험 8곳','Teacher z (32)'])]:
+      (axes[0],81,'HiddenRoute',['Goal','Scalar','Full','Gain','Teacher'],['Goal y','+ corridor number','+ corridor one-hot','+ one-hot and gain','Teacher z (8)']),
+      (axes[1],80,'DarkPoint',['Goal','Two','Four','Full','Teacher'],['Goal xy','+ 2 hazards','+ 4 hazards','+ 8 hazards','Teacher z (32)'])]:
         a=np.array([[avg(e,v,h,sp)[1][0] for h in HEADS] for v in vs])
         ax.imshow(a,cmap='Blues',aspect='auto',vmin=0,vmax=a.max()*1.07)
         ax.set_xticks(range(3),HEADS); ax.set_yticks(range(5),labels)
@@ -49,7 +49,7 @@ def matrix(sp):
         for spine in ax.spines.values():spine.set_visible(False)
         for (i,j),x in np.ndenumerate(a):
             ax.text(j,i,f'{x:.4f}',ha='center',va='center',color='white' if x>a.max()*.62 else '#142b43',fontsize=13)
-    fig.text(.06,.055,'시드별 평균에 동일 가중치를 적용했습니다. + 표시는 목표와 함께 추정한 정보입니다. Teacher 조건은 z를 좌표로 복원하는 과정까지 포함합니다.',fontsize=10)
+    fig.text(.06,.055,'Per-seed means are weighted equally. A + marks information estimated together with the goal. The Teacher conditions also include the step of recovering coordinates from z.',fontsize=10)
     fig.savefig(D/f'context-{sp}.png',dpi=145)
     plt.close(fig)
 if __name__=='__main__':

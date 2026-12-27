@@ -34,7 +34,7 @@ def verify(m):
         assert digest(tmp)==remote(f'sha256sum {B}/raw/{tmp.name}').split()[0]
         if not (D/marker.name).exists():os.link(marker,D/marker.name)
         if not path.exists():os.link(tmp,path)
-        log(f'E233 A6000 검산 · {path.name} · 이력 해시, 예산, 환경, 원격 파일 해시 일치')
+        log(f'E233 A6000 verification · {path.name} · history hash, budget, environment and remote file hash match')
     return all(p.exists() for j,sp,p in names)
 def main():
     arms={'ASTEROID','FM'}
@@ -49,10 +49,10 @@ def main():
             for m in sorted(arms):
                 if verify(m):
                     arms.remove(m)
-                    log(f'E233 {m} · A6000 분할 검산 종료')
+                    log(f'E233 {m} · A6000 split verification finished')
                 elif (stage/f'{m}.rc').exists():
                     arms.remove(m)
-                    log(f'E233 {m} · 장비 일치 검사 또는 실행 미완료. 확인 전 결과 미채택. 원래 V100 배정 유지.')
+                    log(f'E233 {m} · device match check or run incomplete. Results not adopted before confirmation. Original V100 assignment kept.')
             failures=0
         except (subprocess.SubprocessError,OSError) as exc:
             failures+=1

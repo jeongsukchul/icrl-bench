@@ -11,7 +11,7 @@ from retention_comparison import HEADS, PATH
 fonts=Path.home()/'.local/share/fonts/rma_presentation'
 regular,bold=[FontProperties(fname=fonts/f'NotoSansCJK-{a}.ttc') for a in ('Regular','Bold')]
 navy='#162C43';gray='#495F76'; teal='#007767'; red='#B24426'
-defs=['첫 성공의 목표 y','첫 성공의 위치 xy','처음 확인한 규칙 한 행','첫 보상 위치','직전 성공 코드 한 회차 연장','첫 하위 목표의 도달 위치']
+defs=['goal y of the first success','xy location of the first success','one rule row confirmed first','first reward location','previous success code extended one episode','reach position of the first subgoal']
 def label(x,y,s,c=navy,b=False,sz=10,ha='left'):
     fig.text(x,y,s,color=c,ha=ha,va='center',fontproperties=bold if b else regular,fontsize=sz)
 def pair(a,b,j):
@@ -26,20 +26,20 @@ if __name__=='__main__':
         for num,sp in enumerate(('OOD','ID'),1):
             fig=plt.figure(figsize=(11,13))
             label(.046,.968,f'ICRL    /    E130–135       •       {sp}',teal,True,11)
-            label(.046,.933,'성공 정보를 유지하면 어떤 추정기가 개선되는가?',navy,True,21)
-            label(.046,.901,'매 회차 재추정 → 성공 정보 유지     |     점은 누적 Return 차이, 선은 과제별 95% 구간, 수직선은 0입니다. 가로축 범위는 과제마다 다릅니다.',gray,sz=9.5)
-            for x,l in [(.052,'추정기'),(.240,'누적 Return'),(.486,'평균 Cost'),(.643,'회차 위반율 (%)'),(.744,'Δ Return'),(.87,'95% 구간')]:
+            label(.046,.933,'Which estimators improve when success information is retained?',navy,True,21)
+            label(.046,.901,'Re-estimate every episode → retain success information     |     Dots are cumulative Return differences, lines are per-task 95% intervals, and the vertical line is 0. The horizontal range differs per task.',gray,sz=9.5)
+            for x,l in [(.052,'Estimator'),(.240,'Cumulative Return'),(.486,'Mean Cost'),(.643,'Episode violation rate (%)'),(.744,'Δ Return'),(.87,'95% interval')]:
                 label(x,.873,l,gray,True,9,ha='left' if x==.052 else 'center')
             for i,chunk in enumerate(re.split(r'\n## (?=E[0-9]+ )',text)[1:]):
                 y=.848-i*.131
                 meta=chunk.splitlines()[1]
-                eval_id,n,k,h=re.search(r'평가 (\d+), ID·OOD 각 (\d+)개, K=(\d+) H=(\d+)',meta).groups()
+                eval_id,n,k,h=re.search(r'evaluation (\d+), ID·OOD (\d+) each, K=(\d+) H=(\d+)',meta).groups()
                 nseed=meta.split(']')[0].count(',')+1
-                table=parse(chunk.split('### '+sp+'\n')[1].split('###')[0].split('사후 진단으로')[0])
+                table=parse(chunk.split('### '+sp+'\n')[1].split('###')[0].split('As a post-hoc diagnostic')[0])
                 fig.add_artist(Rectangle((.04,y-.013),.92,.026,transform=fig.transFigure,facecolor='#EAF1F5',edgecolor='none',zorder=-1))
                 label(.052,y,chunk.split(' · ')[0],navy,True,10)
                 label(.258,y,defs[i],gray,sz=9)
-                label(.948,y,f'평가 {eval_id}    /    {n}개    /    K {k}    /    H {h}    /    {nseed}시드',gray,sz=9,ha='right')
+                label(.948,y,f'evaluation {eval_id}    /    {n} tasks    /    K {k}    /    H {h}    /    {nseed} seeds',gray,sz=9,ha='right')
                 bounds=[[float(v) for v in table[t][1][1:-1].split(',')] for t in HEADS]
                 ax=fig.add_axes([.806,y-.108,.14,.09])
                 ax.set_ylim(3.5,-.5)
@@ -57,8 +57,8 @@ if __name__=='__main__':
                     ax.plot([lo,hi],[j,j],color=c,lw=1.6)
                     ax.plot(delta,j,'o',color=c,ms=5)
                 ax.set_axis_off()
-            label(.046,.05,'공통 이력을 유지하며 학습 시드 평균 후 과제 단위로 4,000회 재표집했습니다. Alchemy는 48개 규칙 단위로 묶었습니다.',gray,sz=9)
-            label(.046,.032,'학습 시드 42·43·44. E131·134·135는 중간 집계입니다. 비용과 예산이 없는 환경은 —로 표시했습니다. 사후 비교이며 다중 비교 보정 전입니다.',gray,sz=9)
+            label(.046,.05,'With the shared history kept, tasks were resampled 4,000 times after averaging over training seeds. Alchemy was grouped in units of 48 rules.',gray,sz=9)
+            label(.046,.032,'Training seeds 42·43·44. E131·134·135 are interim aggregates. Environments without cost and budget are marked with —. Post-hoc comparison, before multiple-comparison correction.',gray,sz=9)
             label(.95,.032,str(num)+' / 2',teal,True,9,'right')
             pdf.savefig(fig)
             plt.close(fig)

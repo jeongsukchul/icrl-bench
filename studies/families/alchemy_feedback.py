@@ -220,24 +220,24 @@ def summarize(cells):
 def verdict(stats):
     a=stats['OOD_ASTEROID']
     g=a['G']
-    if g['hi']<.2 or min(a['P']['hi'],a['B']['hi'])<=0:return '공개 반응 선별 확대 중단'
+    if g['hi']<.2 or min(a['P']['hi'],a['B']['hi'])<=0:return 'stop scaling up public-reaction selection'
     if g['mean']>=.2 and min(g['lo'],*g['seeds'],a['P']['lo'],a['B']['lo'])>0 and all(
             stats[k][c]['mean']>0 for k in ('ID_ASTEROID','OOD_DPT') for c in ('G','P')):
-        return '공개 반응 선별 후보'
-    return '공개 반응 선별 보류'
+        return 'public-reaction selection candidate'
+    return 'public-reaction selection on hold'
 
 def label(m):
-    return m+' [혼합 · 휴리스틱 포함]'+(' [정답 참조]' if m=='Best8' else '')
+    return m+' [mixed · includes heuristic]'+(' [ground-truth reference]' if m=='Best8' else '')
 def publish(cells):
     stats={sp+'_'+d:summarize([cells[s,sp,d] for s in SS]) for sp,d in itertools.product(SPLITS,DON)}
     dec=verdict(stats)
     write(D/'statistics.json',verdict=dec,stats=stats)
-    rules=PLAN.read_text().split('## 데이터와 정보 경계')[1].split('## 판정과 검산')[0]
-    lines=['# E292 · 공식 Symbolic Alchemy 공개 물약 반응과 후보 선택','',dec,'',
-           '오프라인 진단. 새 주행 성과는 측정하지 않았다. Fable 독립 검토 [미확인].',rules,
-           'L은 고정된 20개 질의에서 국소 손실의 합으로 작을수록 좋다. G는 Now−Reaction, P는 Seen−Reaction, B는 FMMean−Reaction이다. 양수면 Reaction에 유리하다. Change와 ChangeSeen은 Reaction이 각각 Now 및 Seen과 다른 후보를 선택한 시점의 비율이다. 주대조 OOD ASTEROID G, 실용 기준 0.20. 고정 세 시드에서 128개 세계를 1만 번 재표집한 대응 95% 구간이다.',
-           '', '[전체 대응 차이](E292/cells.md) · [검산](E292/check.json) · 분할/수집자/local_loss.',
-           '', '|분할과 이력|방법 또는 대조|평균|95% 구간|52 / 53 / 54|','|---|---|---|---|---|']
+    rules=PLAN.read_text().split('## Data and information boundary')[1].split('## Verdict and verification')[0]
+    lines=['# E292 · Public potion reactions and candidate selection in official Symbolic Alchemy','',dec,'',
+           'Offline diagnostic. No new rollout performance was measured. Independent Fable review [unverified].',rules,
+           'L is the sum of local losses over 20 fixed queries; lower is better. G is Now−Reaction, P is Seen−Reaction, B is FMMean−Reaction. Positive favors Reaction. Change and ChangeSeen are the fractions of time steps at which Reaction selected a candidate different from Now and Seen respectively. Primary contrast: OOD ASTEROID G, practical threshold 0.20. Paired 95% intervals from 10,000 resamples of 128 worlds over three fixed seeds.',
+           '', '[All paired differences](E292/cells.md) · [Verification](E292/check.json) · split/collector/local_loss.',
+           '', '|Split and history|Method or contrast|Mean|95% interval|52 / 53 / 54|','|---|---|---|---|---|']
     long=lines[:7]+lines[-3:]
     for k,vals in stats.items():
         for m,v in vals.items():
@@ -289,7 +289,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E292','E292')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

@@ -33,8 +33,8 @@ def main():
     torch.manual_seed(235);u=one(*initial)
     torch.manual_seed(235);v=two(*initial)
     assert np.array_equal(u,v)
-    assert d.paired(np.zeros((3,170)))[0]=='실용 개선 가설 중단'
-    assert d.paired(np.ones((3,170)))[0]=='후속 독립 검증 후보'
+    assert d.paired(np.zeros((3,170)))[0]=='stop the practical improvement hypothesis'
+    assert d.paired(np.ones((3,170)))[0]=='candidate for follow-up independent validation'
     # Exercise rendering against a temporary fixture only. No W&B or notification calls.
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp);out=root/'reports/E235';out.mkdir(parents=True)
@@ -46,7 +46,7 @@ def main():
             @staticmethod
             def glob(pattern):return range(6210)
         with patch.multiple(d,D=out,RAW=Files(),ROOT=root,check=mock,training=lambda:[]),patch.object(shape_publish,'outdir',lambda e:out),open(os.devnull,'w') as sink,contextlib.redirect_stdout(sink):
-            assert d.finish()[0]=='실용 개선 가설 중단'
+            assert d.finish()[0]=='stop the practical improvement hypothesis'
             assert len(json.loads((out/'entries.json').read_text()))==27
             assert 'FMVerify' in (out/'episodes.md').read_text()
     print('PASS assets, available trials, causal mask, finite losses, common initial FM action, cluster rule, isolated report fixture')

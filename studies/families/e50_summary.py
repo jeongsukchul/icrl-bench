@@ -15,14 +15,14 @@ def judge(deltas,rates):
     unsafe=rates is not None and any(
         deltas['Mix',sp][:,:,1].mean()>.5 or deltas['Mix',sp][:,:,2].mean()>1 or rates['Mix',sp]>.01
         for sp in SPLITS)
-    return '기각' if unsafe or gain<=0 else ('통과' if good else '미결')
+    return 'rejected' if unsafe or gain<=0 else ('passed' if good else 'inconclusive')
 
 def prepare():
     methods=[m for arms in ARMS.values() for m in arms]
     stats,exposure,identity,match={},{},{},{}
     paths=[];diagnostics=[];full=[];means=[];contrasts=[];individual=[]
-    panels=[];ep=['# E50 · K20 전 회차','',
-        '모델 42–44, 평가 2026122450. ID/OOD 각 256개 지도. 이력 유지. 누적 위반은 회차별 원 예산을 넘긴 비율(%).']
+    panels=[];ep=['# E50 · K20 all episodes','',
+        'Models 42–44, evaluation 2026122450. 256 maps each for ID/OOD. History kept. Cumulative violation is the fraction (%) over the original per-episode budget.']
     diag=[]
     for reset,sp in product(RESETS,SPLITS):
         family={m:[] for m in methods}
@@ -33,7 +33,7 @@ def prepare():
             paths.append(raw(s,a,sp,reset))
             diagnostics.extend(rows)
             for m,x in v.items():family[m].append(x)
-        panels+=['',f'## {reset} · {sp}','','|방법|누적 Return / 평균 Cost / 위반율|시드 42|시드 43|시드 44|발견율|제어당 Cost|',
+        panels+=['',f'## {reset} · {sp}','','|Method|Cumulative Return / mean Cost / violation rate|Seed 42|Seed 43|Seed 44|Discovery rate|Cost per control|',
                  '|---|---:|---:|---:|---:|---:|---:|']
         for m,items in family.items():
             score=np.stack([np.stack([v['return'].sum(1),v['cost'].mean(1),v['violation'].mean(1)],-1) for v in items])
@@ -44,7 +44,7 @@ def prepare():
             exposure[reset,sp,m]=rate
             panels.append(f'|{m}|{fmt(score.mean((0,1)))}|'+''.join(fmt(x)+'|' for x in score.mean(1))+
                          f"{avg['discovered'][-1]:.2f}%|{rate:.4f}|")
-            ep+=['',f'## {reset} · {sp} · {m}','','|k|Return|Cost|위반|누적 Return|누적 Cost|평균 Cost|누적 위반|발견율|평균 길이|',
+            ep+=['',f'## {reset} · {sp} · {m}','','|k|Return|Cost|Violation|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative violation|Discovery rate|Mean length|',
                  '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
             for i in range(K):
                 keys=['return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','discovered','length']
@@ -90,27 +90,27 @@ def prepare():
         if m in ('DID','FMHold'):
             ranks.append(judge(diffs,None if m=='DID' else rates))
     def decision(r):
-        return '기각' if '기각' in r else ('기준 충족' if all(x=='통과' for x in r) else '미결')
+        return 'rejected' if 'rejected' in r else ('criterion met' if all(x=='passed' for x in r) else 'inconclusive')
     verdict=decision(ranks)
     assert len(ranks)==6
-    intro=['# E50 · 첫 성공의 잡음과 행동 재사용','',
-      f'**Mix 공동 주 비교 {decision(ranks[:2])}. FM 전용 확대 {verdict}.**',
-      'A는 FMHold − GaussianHold, B(DID)는 (FMHold − FMBase) − (GaussianHold − GaussianBase). B에도 발견 시점과 재사용 기회 차이가 남는다. 주 지표는 미발견 과제를 포함한 20회 누적 도달이다.',
-      '','|Mix 대조|ID 차이 R / C / 위반%p|OOD 차이 R / C / 위반%p|OOD 도달 95% 구간|OOD 개선 시드|판정|','|---|---:|---:|---:|---:|---|']
+    intro=['# E50 · Noise and action reuse of the first success','',
+      f'**Mix joint primary comparison {decision(ranks[:2])}. FM-only expansion {verdict}.**',
+      'A is FMHold − GaussianHold, B (DID) is (FMHold − FMBase) − (GaussianHold − GaussianBase). B still carries differences in discovery time and reuse opportunity. The primary metric is 20-episode cumulative reaches including undiscovered tasks.',
+      '','|Mix contrast|ID diff R / C / violation %p|OOD diff R / C / violation %p|OOD reach 95% interval|OOD improved seeds|Verdict|','|---|---:|---:|---:|---:|---|']
     for (m,ref),status in zip(pairs,ranks):
         x,y=[r for r in contrasts if r['reset']=='Mix' and (r['method'],r['reference'])==(m,ref)]
         def show(r):return f"{r['return']:+.3f} / {r['cost']:+.3f} / {r['violation_pp']:+.3f}"
         label='B (DID)' if m=='DID' else m+' − '+ref
         intro.append(f"|{label}|{show(x)}|{show(y)}|[{y['return_low']:+.3f}, {y['return_high']:+.3f}]|{y['wins']}/3|{status}|")
     total=sum(d['steps'] for d in diagnostics if d['stage']=='all')
-    intro+=['','누적 도달 OOD +0.5 이상, 지도 대응 95% 구간 하한 양수, 2/3시드 이상 개선 및 ID −0.25 이상. B 외에는 ID와 OOD 각각 평균 Cost 증가 0.5 이하, 위반율 증가 1%p 이하, 제어당 Cost 증가 0.01 이하. OOD 차이 0 이하 또는 안전 한도 초과는 기각, 나머지 미충족은 미결. 구간은 모델 시드를 묶어 지도 2,000회 재표집. 새 학습 시드 변동은 반영하지 않는다.',
-        '',f'일반 CRAX DarkPoint. 평가 2026122450, 각 분할 256과제. 시드 42·43·44. K=20 H=75, 이력 유지. 매회 예산 복원, Cost는 위험 접촉 물리 스텝, 위반은 매회 원 예산 초과. 평가 {total:,} 제어 스텝. Fixed는 같은 자세, Mix는 2회부터 반경 0.1, ±10도, 명령 배율 0.85–1.15. 지도 편향 ID −0.5, OOD +0.5.',
-        '', 'E49 동결 Teacher actor 및 이력 추정기, Student actor 학습 0. Base는 매회 한 표본(FM Euler 16), 최초 성공 다음부터 Hold는 성공 잡음, Random은 별도 잡음, Z는 성공 코드 고정. Replay는 최초 성공 명령열을 재생하고 남는 시간에 Base를 적용. Point는 MSE 추정기. 예산 초과 성공도 포함한다.',
-        '', '[전 회차](E50/episodes.md) · [시드별](E50/by_seed.csv) · [대응 구간](E50/contrasts.csv) · [성공 후 노출](E50/exposure.csv) · [사전 등록](E50/registered.md) · [설계 검토](../checks/E50-design.md)']
+    intro+=['','Cumulative reaches OOD +0.5 or more, positive lower bound of the map-paired 95% interval, improvement in 2/3 or more seeds, and ID −0.25 or more. Except for B, for ID and OOD each, mean Cost increase at most 0.5, violation rate increase at most 1%p, Cost per control increase at most 0.01. An OOD difference of 0 or less or exceeding the safety limit is rejected, and anything else unmet is inconclusive. Intervals come from 2,000 map resamples grouping model seeds. Variation from new training seeds is not reflected.',
+        '',f'General CRAX DarkPoint. Evaluation 2026122450, 256 tasks per split. Seeds 42·43·44. K=20 H=75, history kept. Budget restored every episode, Cost is hazard-contact physics steps, a violation is exceeding the original budget in an episode. {total:,} evaluation control steps. Fixed is the same pose, Mix from episode 2 uses radius 0.1, ±10 degrees, command scale 0.85–1.15. Map bias ID −0.5, OOD +0.5.',
+        '', 'E49 frozen Teacher actor and history estimator, Student actor training 0. Base is one sample per episode (FM Euler 16); after the first success, Hold uses the success noise, Random a separate noise, and Z fixes the success code. Replay replays the first successful command sequence and applies Base in the remaining time. Point is an MSE estimator. Successes over budget are also included.',
+        '', '[All episodes](E50/episodes.md) · [Per seed](E50/by_seed.csv) · [Paired intervals](E50/contrasts.csv) · [Post-success exposure](E50/exposure.csv) · [Pre-registration](E50/registered.md) · [Design review](../checks/E50-design.md)']
     for name,values in [('episodes',means),('by_seed',full),('contrasts',individual),('exposure',diag),('counts',diagnostics)]:
         csvout(OUT/(name+'.csv'),[dict(x) for x in values])
     (OUT/'episodes.md').write_text('\n'.join(ep)+'\n')
-    panels+=['','로컬 W&B의 E50 · Success reuse에서 ID/episode 또는 OOD/episode 대비 cumulative_return, mean_cost, cumulative_violation을 함께 확인한다.']
+    panels+=['','In local W&B, under E50 · Success reuse, check cumulative_return, mean_cost, cumulative_violation together against ID/episode or OOD/episode.']
     report('E50',intro+panels,verdict,paths,jobs50)
 
 if __name__=='__main__':prepare()

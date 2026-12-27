@@ -194,23 +194,23 @@ def aggregate(rows):
     return result
 def decide(t):
     a=t['OOD']['lower_gap']
-    if min(t[sp]['remaining']['mean'] for sp in SPLITS)<=1:return '보류 · 한 번에 구별 가능'
+    if min(t[sp]['remaining']['mean'] for sp in SPLITS)<=1:return 'on hold · distinguishable in one step'
     if a['lo']>0 and a['mean']>=.5 and t['ID']['lower_gap']['mean']>0:
-        return '정보 가치 후보 · 학습 이력 이전 검토'
-    if a['hi']<.5:return '미달 · 실용 크기 입증 실패'
-    return '보류 · 하한 불확실'
+        return 'information-value candidate · review transfer to learned histories'
+    if a['hi']<.5:return 'below threshold · failed to demonstrate a practical size'
+    return 'on hold · lower bound uncertain'
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 독립 자료와 정보')[1].split('## 사전 판정')[0].strip()
-    lines=['# E296 · Alchemy 공개 이력 가치의 하한 · 오프라인 진단','',dec,'',
-           '등록된 경계 계산만 수행했다. 학습·정책 주행 없음. 묶음별 대응 95% 구간, 재표집 10,000회. [묶음별 전체 표](E296/cells.md)','',
-           rules,'','|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Independent data and information')[1].split('## Pre-registered verdict')[0].strip()
+    lines=['# E296 · Lower bound on the value of public Alchemy history · offline diagnostic','',dec,'',
+           'Only the registered bound computation was run. No training or policy rollouts. Paired 95% intervals per group, 10,000 resamples. [Full per-group table](E296/cells.md)','',
+           rules,'','|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
             lines.append(f"|{sp}|{k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    long=['# E296 · 묶음별 값','',rules,'','|분할|묶음|생성 시드|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
+    long=['# E296 · Per-group values','',rules,'','|Split|Group|Generation seed|'+'|'.join(KEYS)+'|','|---|---|---|'+'---:|'*len(KEYS)]
     for sp,i in JOBS:
         with np.load(dst(sp,i)) as f:seed=int(f['source'])
         long.append(f'|{sp}|{i}|{seed}|'+''.join(f'{x:.6f}|' for x in rows[sp,i]))
@@ -247,7 +247,7 @@ def pipeline():
             assert val[0]==f['qB'][:,0].mean() and val[3]==f['q'][:,0].mean()
             assert val[4]==val[0]-val[2] and val[4]==val[5]-val[6]
             rows[sp,i]=val
-        if (i+1)%4==0:log(f'{sp} {i+1}/{G}묶음 확인')
+        if (i+1)%4==0:log(f'{sp} {i+1}/{G} groups checked')
     guard(True)
     assert set((ROOT/'raw').glob('E296-*.npz'))==set(dst(*j) for j in JOBS)
     if not (D/'check.json').exists():publish(rows)
@@ -257,7 +257,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize('E296','E296')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

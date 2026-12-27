@@ -33,12 +33,12 @@ def paired(d):
     ix=np.random.default_rng(ES+1).integers(0,6,(10000,6))
     lo,hi=np.quantile(sums[ix].sum(1)/den[ix].sum(1),[.00625,.99375])
     passed=d.mean()>=.05 and lo>0 and d.mean(1).min()>0
-    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], 시드별 '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
+    result=f'{d.mean()*100:+.2f}%p [{lo*100:+.2f}, {hi*100:+.2f}], by seed '+', '.join(f'{x*100:+.2f}' for x in d.mean(1))+'%p'
     return passed,hi<.05,result
 def decide(a,b):
-    if a[0] and b[0]:return '전이 후보'
-    if a[1] or b[1]:return '확대 중단'
-    return '보류'
+    if a[0] and b[0]:return 'transfer candidate'
+    if a[1] or b[1]:return 'stop scaling'
+    return 'on hold'
 def finish():
     assert not halted() and json.loads((D/'manifest.json').read_text())==meta()
     assert len(list(RAW.glob('*.json')))==4140
@@ -78,35 +78,35 @@ def finish():
         a,b=[paired(effect(g,r)) for r in ('','Zero')]
         result=decide(a,b)
         verdicts.append(result)
-        comparisons.extend([f'### {g} · {result}',f'- OOD Verify − 첫 표본 {a[2]}',f'- OOD Verify − Zero {b[2]}',
-          f"- 보조 OOD {g}Verify − FMVerify {(score(g,'Verify')-score('FM','Verify')).mean()*100:+.2f}%p",
-          f"- 보조 OOD Verify − 첫 표본 개선폭의 {g} − FM 차이 {(effect(g,'')-effect('FM','')).mean()*100:+.2f}%p",
-          f"- 보조 OOD Verify − Zero 개선폭의 {g} − FM 차이 {(effect(g,'Zero')-effect('FM','Zero')).mean()*100:+.2f}%p",''])
-    passes=verdicts.count('전이 후보')
-    verdict='두 생성기 전이 후보' if passes==2 else '제한적 전이 후보' if passes==1 else '두 생성기 확대 중단' if verdicts.count('확대 중단')==2 else '보류'
-    notes=['[혼합 · 휴리스틱 포함] 전군. [휴리스틱] 추론 시 1200점 좌표 통계, 푸리에 특징, 과거 행동과 변위 통계. [정답 참조] 대상 링크 분할 및 관절 변위로 계산한 점 흐름.',
-      '[휴리스틱] 실행 시 표면 최근접점 보정, 대상 점이 없을 때 전체 표면 사용. [휴리스틱] 매번 그리퍼를 초기화하고 0.2m에서 접근해 흡착, 정규화 방향으로 속도 0.4로 100틱 당긴다.',
-      '[휴리스틱] Gaussian·GMM4·FM 기본군은 4개 중 첫 표본. [휴리스틱] Verify는 과거 접촉의 관측 변위와 예측 간 평균제곱오차 최소, [휴리스틱] Zero는 채점에만 관측 대신 0을 넣어 예측 변위 제곱 평균 최소. 빈 이력에서는 동일 첫 행동을 검산했다. 생성기에는 실제 피드백 유지. 분기 뒤 서로 다른 경로가 가능하다.',
-      '[휴리스틱 · 학습 전용] E235 최대 변위점 전문가 시연, 첫 순회 최대 7개 라벨. [정답 참조] 관절 변환 지도. DPT는 전문가 이력, ASTEROID는 Student 재수집 두 차례, 세 생성기는 ASTEROID 자료로 학습했다. 이번에는 전부 동결했다.',
-      '학습 시드 42·43·44, 평가 2026125240–2026125469. ID 12개×5, OOD 34개×5. K1 H20. 접촉 이력은 시행 안에서 유지하고 시행 간 초기화한다. 90% 초과 개방 성공, 접촉 실패도 시도 수에 포함한다. Return·Cost·예산·위반율은 미정의.',
-      '원본 6개 물체 단위 10000회 짝 재표집. 주대조 네 개에 각각 98.75% 구간 적용. 같은 물체·체크포인트를 재사용했고 훈련 시드 불확실성은 구간에 미반영. 물체 외삽이나 FM 고유 효과는 미확인.']
-    lines=['# E241 · Ambiguous Door 검증기 전이','',f'**{verdict}**','','DPT·ASTEROID와 FM 3조건은 E240의 동일 시행 3450개를 재사용했다. Gaussian·GMM4는 4140개를 추가했다.','',*comparisons,'[전체 시도 및 시드별 대조](E241/episodes.md) · [시행별 데이터](../raw/E241-trials.json)','',*notes]
-    details=['# E241 · 시도별 누적 성공률','',*notes]
+        comparisons.extend([f'### {g} · {result}',f'- OOD Verify − first sample {a[2]}',f'- OOD Verify − Zero {b[2]}',
+          f"- Secondary OOD {g}Verify − FMVerify {(score(g,'Verify')-score('FM','Verify')).mean()*100:+.2f}%p",
+          f"- Secondary OOD {g} − FM difference in the Verify − first sample improvement {(effect(g,'')-effect('FM','')).mean()*100:+.2f}%p",
+          f"- Secondary OOD {g} − FM difference in the Verify − Zero improvement {(effect(g,'Zero')-effect('FM','Zero')).mean()*100:+.2f}%p",''])
+    passes=verdicts.count('transfer candidate')
+    verdict='transfer candidate for both generators' if passes==2 else 'limited transfer candidate' if passes==1 else 'stop scaling for both generators' if verdicts.count('stop scaling')==2 else 'on hold'
+    notes=['[mixed · includes heuristic] all arms. [heuristic] At inference: 1200-point coordinate statistics, Fourier features, past action and displacement statistics. [ground-truth reference] Target link segmentation and point flow computed from the joint displacement.',
+      '[heuristic] Nearest-surface-point correction at execution, using the whole surface when there are no target points. [heuristic] Every time the gripper is reset, approaches from 0.2m, attaches by suction, then pulls along the normalized direction at speed 0.4 for 100 ticks.',
+      '[heuristic] The Gaussian·GMM4·FM base arms take the first of 4 samples. [heuristic] Verify takes the minimum mean squared error between the observed displacement of past contacts and the prediction, and [heuristic] Zero feeds 0 instead of the observation to the scoring only and takes the minimum mean squared predicted displacement. With an empty history the same first action was checked. The generator keeps the actual feedback. Different paths are possible after branching.',
+      '[heuristic · training only] E235 maximum-displacement-point expert demonstrations, at most 7 labels on the first pass. [ground-truth reference] Joint transform maps. DPT was trained on the expert history, ASTEROID on two rounds of Student re-collection, and the three generators on the ASTEROID data. Everything was frozen this time.',
+      'Training seeds 42·43·44, evaluation 2026125240–2026125469. ID 12×5, OOD 34×5. K1 H20. Contact history is kept within a trial and reset between trials. Success means more than 90% opening, and contact failures also count as attempts. Return·Cost·budget·violation rate are undefined.',
+      '10000 paired resamples over the 6 source objects. A 98.75% interval is applied to each of the four primary contrasts. The same objects and checkpoints were reused and training-seed uncertainty is not reflected in the interval. Object extrapolation and an FM-specific effect are unverified.']
+    lines=['# E241 · Ambiguous Door verifier transfer','',f'**{verdict}**','','DPT·ASTEROID and the 3 FM conditions reused the same 3450 trials of E240. Gaussian·GMM4 added 4140 trials.','',*comparisons,'[All attempts and contrasts by seed](E241/episodes.md) · [Per-trial data](../raw/E241-trials.json)','',*notes]
+    details=['# E241 · Cumulative success rate by attempt','',*notes]
     for sp in ('ID','OOD'):
-        lines+=['',f'## {sp}','','|방법|성공률|평균 시도|최종 개방 비율|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
-        details+=['',f'## {sp}','','|방법|시드|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
+        lines+=['',f'## {sp}','','|Method|Success rate|Mean attempts|Final opening ratio|Δ DPT (%p)|Δ ASTEROID (%p)|','|---|---:|---:|---:|---:|---:|']
+        details+=['',f'## {sp}','','|Method|Seed|Δ DPT (%p)|Δ ASTEROID (%p)|'+'|'.join(map(str,range(1,21)))+'|','|---|---|'+'---:|'*22]
         for m in ALL:
             h=stat(m,sp)
             dpt,ast=[(h-stat(b,sp))[:,:,-1].mean(1)*100 for b in ('DPT','ASTEROID')]
             lines.append(f'|{m}|{h[:,:,-1].mean():.2%}|{stat(m,sp,1).mean():.2f}|{stat(m,sp,2).mean():.3f}|{dpt.mean():+.2f}|{ast.mean():+.2f}|')
             for j,s in enumerate(SEEDS):
                 details.append(f'|{m}|{s}|{dpt[j]:+.2f}|{ast[j]:+.2f}|'+'|'.join(f'{v:.2%}' for v in h[j].mean(0))+'|')
-    lines+=['','W&B에서 attempt를 가로축으로 ID/success_by_attempt, OOD/success_by_attempt를 비교한다.']
+    lines+=['','In W&B, compare ID/success_by_attempt and OOD/success_by_attempt with attempt on the horizontal axis.']
     raw=ROOT/'raw/E241-trials.json'
     write(raw,rows);write(D/'entries.json',entries)
     (D/'episodes.md').write_text('\n'.join(details)+'\n')
     report('E241',lines,verdict,[raw],lambda:entries)
-    log('검산 '+verdict+' · '+str(dict(zip(GENERATORS,verdicts))))
+    log('check '+verdict+' · '+str(dict(zip(GENERATORS,verdicts))))
 def sync():
     from length_finish import publish,pending
     publish([e for e in json.loads((D/'entries.json').read_text()) if pending(e)])
@@ -119,4 +119,4 @@ if __name__=='__main__':
         if halted():raise SystemExit(8)
         from finalize import finalize
         finalize('E241','E241')
-        log('보고서 발행 완료')
+        log('Report publication complete')

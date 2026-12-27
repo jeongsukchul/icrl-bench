@@ -89,15 +89,15 @@ def upload(i):
 
 
 def extra(i,paths):
-    lines=['# 실행과 재현 검사','',f'[기존 훈련량](../E{PARENTS[i]}/training.md) · [원 정책](../E{ENV[i]}/training.md)',
-           '고정 추정기. 각 분기는 2,000회 Adam 상태에서 추가로 2,000×64, 시연과 자체 방문 행을 32개씩 사용했다. 각 Visit과 Est는 동일 수집을 공유하므로 수집량은 한 번만 합산한다. 수집 시간에는 컴파일이 포함될 수 있다.',
-           '','|시드|분기|파라미터|시연|자체 방문 및 전문가 라벨|수집 초|학습 초|마지막 손실|BC 재현 최대 차이|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
-    sens=['# 조건부 행동 차이','',
-        '같은 훈련 방문 이력의 회차 시작에서 독립 표본 2개를 만들고 중간 시점의 같은 공개 관측에서 제어기만 바꾼다. 에너지는 연속 행동 또는 이산 행동 확률 벡터의 제곱 거리 평균이다. 이산 행동은 최빈 행동 변경률도 기록한다. Point의 두 출력은 항상 같다. 훈련 상태에서의 민감도로 해석한다. E69의 Teacher 기준 유지율과 직접 비교하지 않는다.',
-        '','|시드|방법|기존 에너지|새 에너지|비율|기존 변경 %|새 변경 %|회차별 추정 코드 MSE|','|---|---|---:|---:|---:|---:|---:|---|']
-    replay=['','## BC 가중치 재현 오차가 큰 시드의 보조 재학습','',
-        '기존 Adapt와 별개로 같은 실행에서 원래 정답 입력 수집과 2,000회 학습을 재현했다. 원판정은 보관된 원 비교군을 유지한다. 재현 대상이 없으면 표는 비어 있다.',
-        '','|시드|분할|방법|추가 수집량|누적 Return|평균 Cost|회차 위반 %|','|---|---|---|---:|---:|---:|---:|']
+    lines=['# Run and reproduction check','',f'[Existing training amount](../E{PARENTS[i]}/training.md) · [Original policy](../E{ENV[i]}/training.md)',
+           'Fixed estimator. Each branch ran an additional 2,000×64 from the Adam state at 2,000 updates, using 32 demonstration rows and 32 self-visit rows. Each Visit and Est share the same collection, so the collection amount is counted once. Collection time may include compilation.',
+           '','|Seed|Branch|Parameters|Demonstrations|Self visits and expert labels|Collection seconds|Training seconds|Last loss|Max BC reproduction difference|','|---|---|---:|---:|---:|---:|---:|---:|---:|']
+    sens=['# Conditional action difference','',
+        'Two independent samples are made at the episode start of the same training visit history, and only the controller is changed at the same public observation at a middle time point. Energy is the mean squared distance of continuous actions or discrete action-probability vectors. For discrete actions the mode-action change rate is also recorded. The two outputs of Point are always equal. Interpret it as sensitivity at training states. Do not compare directly with the Teacher-baseline retention rate of E69.',
+        '','|Seed|Method|Existing energy|New energy|Ratio|Existing change %|New change %|Per-episode estimated-code MSE|','|---|---|---:|---:|---:|---:|---:|---|']
+    replay=['','## Auxiliary retraining for seeds with large BC weight reproduction error','',
+        'Separately from the existing Adapt, the original true-input collection and 2,000 training updates were reproduced in the same run. The original verdict keeps the archived original comparison group. If there is nothing to reproduce, the table is empty.',
+        '','|Seed|Split|Method|Additional collection|Cumulative Return|Mean Cost|Episode violation %|','|---|---|---|---:|---:|---:|---:|']
     aux=[]
     for s in SEEDS:
         for m in NEW:
@@ -114,7 +114,7 @@ def extra(i,paths):
             sens.append(f"|{s}|{m}|{old['energy']:.6g}|{new['energy']:.6g}|{ratio}|{flip(old['flip'])}|{flip(new['flip'])}|"+', '.join(f'{v:.5g}' for v in err)+'|')
             lines.append(f"|{s}|{m}|{d['parameters']}|{d['expert_steps']}|{d['steps']}|{d['collection_seconds']:.2f}|{d['elapsed']:.2f}|{d['rows'][-1]['train/loss']:.6g}|{d['bc_error']:.6g}|")
         if d.get('demo_delta'):
-            aux.append(f"- **재현 불일치** s{s} 시연 행 차이 {d['demo_delta']:+d}, 첫 100회 손실 차이 {d['first_loss_diff']:.6g}. 원판정은 산술값만 보존한다. 동일 실행 비교를 참고하며 독립 재현 전 해석 보류.")
+            aux.append(f"- **Reproduction mismatch** s{s} demonstration row difference {d['demo_delta']:+d}, loss difference at the first 100 updates {d['first_loss_diff']:.6g}. The original verdict preserves only the arithmetic values. Refer to the same-run comparison; interpretation on hold until independent reproduction.")
         if d['bc_error']>=2.e-5 or d.get('demo_delta'):
             record=json.loads(trainfile(i,s,'ReplayFM').read_text())
             assert digest(trainfile(i,s,'ReplayFM').with_suffix('.msgpack'))==record['sha']
@@ -125,7 +125,7 @@ def extra(i,paths):
                     vals='|'.join(f'{c[k][-1]:.5f}' if k in c else '—' for k in ('cumulative_return','mean_cost','cumulative_violation'))
                     replay.append(f"|{s}|{sp}|{m}|{record['steps'] if m=='ReplayFM' else '—'}|{vals}|")
             r=lambda m:load(i,s,m,'OOD')['reward'].sum(1).mean()
-            aux.append(f"- s{s} EstFM − 원 AdaptFM {r('EstFM')-r('AdaptFM'):+.4f}, EstFM − 재학습 AdaptFM {r('EstFM')-r('ReplayFM'):+.4f}")
+            aux.append(f"- s{s} EstFM − original AdaptFM {r('EstFM')-r('AdaptFM'):+.4f}, EstFM − retrained AdaptFM {r('EstFM')-r('ReplayFM'):+.4f}")
     (out(i)/'sensitivity.md').write_text('\n'.join(sens)+'\n')
     (out(i)/'training.md').write_text('\n'.join(lines+replay)+'\n')
     return aux
@@ -138,10 +138,10 @@ def build(i):
     title,n,k,h,*_,threshold=TASKS[e]
     d=out(i)
     ex=f'E{i}'
-    lines=[f'# {ex} · {title} 추정 코드 자기 이력 증류','',
-           f'학습 42·43·44, 평가 {eval_seed(e)}, ID 및 OOD 각 {n}과제, K={k}, H={2 if e==90 else h}. 회차 간 완료 전이 이력 유지.',
-           '평균 Cost와 회차 위반율은 매회 예산을 복원해 산출했다.' if e in (80,81) else '이 과제에는 Cost와 위반 예산이 없다.',
-           f'[회차별·시드별 결과]({ex}/episodes.md) · [대응 차이와 구간]({ex}/paired.csv) · [학습·재현]({ex}/training.md) · [행동 민감도]({ex}/sensitivity.md) · [원 실험](E{PARENTS[i]}.md) · [변경 기록]({ex}/checks.md) · [설계 검토](../checks/E102-112-design.md)']
+    lines=[f'# {ex} · {title} self-history distillation of the estimated code','',
+           f'Training 42·43·44, evaluation {eval_seed(e)}, {n} tasks each for ID and OOD, K={k}, H={2 if e==90 else h}. Completed-transition history kept across episodes.',
+           'Mean Cost and episode violation rate were computed with the budget restored every episode.' if e in (80,81) else 'This task has no Cost or violation budget.',
+           f'[Per-episode and per-seed results]({ex}/episodes.md) · [Paired differences and intervals]({ex}/paired.csv) · [Training and reproduction]({ex}/training.md) · [Action sensitivity]({ex}/sensitivity.md) · [Original experiment](E{PARENTS[i]}.md) · [Change log]({ex}/checks.md) · [Design review](../checks/E102-112-design.md)']
     table,episodes,scores,paths=episode_tables(i,k,lines,METHODS,path,load)
     aux=extra(i,paths)
     pairs=[(a+kind,b+kind) for kind in ('FM','Gaussian','Point') for a,b in
@@ -156,23 +156,23 @@ def build(i):
         r=next(v for v in rows if v['split']=='OOD' and v['metric']=='return')
         if (a,b)==pairs[0]:
             verdict=decision(rows,threshold)
-            lines+=['',f"**원판정 {verdict}** · EstFM − AdaptFM · OOD Δ누적 Return {r['delta']:+.4f} [95% {r['lower']:+.4f}, {r['upper']:+.4f}], 양수 {r['wins']}/3, 문턱 {threshold}.",
-                    '시드별 ΔReturn '+', '.join(f"{s} {r[f's{s}']:+.4f}" for s in SEEDS)+'.']
+            lines+=['',f"**Original verdict {verdict}** · EstFM − AdaptFM · OOD Δcumulative Return {r['delta']:+.4f} [95% {r['lower']:+.4f}, {r['upper']:+.4f}], positive {r['wins']}/3, threshold {threshold}.",
+                    'Per-seed ΔReturn '+', '.join(f"{s} {r[f's{s}']:+.4f}" for s in SEEDS)+'.']
             for sp in SPLITS:
                 lines.append('- '+sp+' '+' · '.join(f"Δ{v['metric']} {v['delta']:+.4f}" for v in rows if v['split']==sp))
-            lines+=['','|보조 대조|분할|Δ누적 Return|Δ평균 Cost|Δ회차 위반 %p|Δ평균 성공 %p|','|---|---|---:|---:|---:|---:|']
+            lines+=['','|Auxiliary contrast|Split|Δcumulative Return|Δmean Cost|Δepisode violation %p|Δmean success %p|','|---|---|---:|---:|---:|---:|']
         elif (a,b) in pairs[1:9] or (a=='EstFM' and b in ('DPTFull','ASTEROIDFull','EstPoint','EstGaussian')):
             for sp in SPLITS:
                 values={row['metric']:row['delta'] for row in rows if row['split']==sp}
                 lines.append(f'|{a} − {b}|{sp}|'+
                     '|'.join(f'{values[name]:+.4f}' if name in values else '—' for name in ('return','cost','violation','success'))+'|')
-    lines+=['','Adapt는 정답 또는 시연 명령을 사용해 수집했다. Visit과 Est는 추정값을 받아 같은 상태를 방문하며 정답 전문가의 행동을 학습한다. Visit은 학습 입력만 정답으로 치환하고 Est는 방문에 쓴 추정값을 그대로 학습한다. 추가 2,000회 중 매 배치의 절반은 기존 시연이다.',
-            '추정기별 별도 제어기다. 기존 12개 방법은 동일 평가 배열 재사용. 주대조는 시스템 효과다. 회차마다 표본 하나를 유지했다. 훈련 초반 이력에서 측정한 행동 민감도는 다봉성이나 일반화의 증거가 아니다.',
-            '시드 평균 후 같은 과제를 짝지어 2,000회 재표집했다. 시드 불확실성·다중 비교를 반영하지 않은 개발 과제 결과다. 모든 보조 대조의 시드별 수치와 구간은 paired.csv에 있다.']
-    if e==89:lines.append('Push는 과거 명령 시연과 실제 목표 라벨이 충돌할 수 있다. Visit − Adapt에는 라벨 변경도 포함된다.')
-    if e==90:lines.append('Alchemy는 같은 규칙의 순서를 바꾼 OOD다. 한 결정과 자동 제출이 한 회차로 FM1Full과 FMStudent는 같다.')
-    if aux:lines+=['','BC 재현 오차가 큰 시드에서 원 대조군과 재학습 대조군의 OOD 차이를 비교했다. 방향이 바뀌면 해석을 유보한다.',*aux]
-    lines+=table+['',f'로컬 W&B에서 comparison_suite=Estimate-{ex}, job_type=eval, config.method로 그룹화한다. ID/episode 및 OOD/episode에 cumulative_return, mean_cost, cumulative_violation, mean_success를 표시한다. 학습은 train/updates와 train/loss를 본다.']
+    lines+=['','Adapt collected using the true or demonstration commands. Visit and Est receive the estimate, visit the same states and learn the actions of the ground-truth expert. Visit replaces only the training input with the truth, while Est trains on the estimate used for the visit as is. In the additional 2,000 updates, half of every batch is existing demonstrations.',
+            'A separate controller per estimator. The existing 12 methods reuse the same evaluation arrays. The primary contrast is a system effect. One sample was kept per episode. Action sensitivity measured on early training histories is not evidence of multimodality or generalization.',
+            'After the seed mean, the same tasks were paired and resampled 2,000 times. These are development-task results that do not reflect seed uncertainty or multiple comparisons. The per-seed values and intervals of all auxiliary contrasts are in paired.csv.']
+    if e==89:lines.append('In Push, past command demonstrations and the actual goal labels can conflict. Visit − Adapt also includes the label change.')
+    if e==90:lines.append('Alchemy is an OOD with the order of the same rules changed. One decision and automatic submission form one episode, so FM1Full and FMStudent are the same.')
+    if aux:lines+=['','For seeds with large BC reproduction error, the OOD differences against the original control and the retrained control were compared. If the direction changes, interpretation is withheld.',*aux]
+    lines+=table+['',f'In local W&B, group by comparison_suite=Estimate-{ex}, job_type=eval, config.method. Show cumulative_return, mean_cost, cumulative_violation, mean_success on ID/episode and OOD/episode. For training, look at train/updates and train/loss.']
     (d/'episodes.md').write_text('\n'.join(episodes)+'\n')
     csvout(d/'paired.csv',records)
     assert len(list(jobs(i)))==72

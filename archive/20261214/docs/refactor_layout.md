@@ -1,60 +1,60 @@
-# ICRL Bench · 코드 이관 기록
+# ICRL Bench · code migration record
 
-[DarkPoint 비교 실험 설정과 실행 방법](paired_darkpoint.md)
+[DarkPoint comparison experiment settings and how to run it](paired_darkpoint.md)
 
-[기존 설계안](refactor_layout_proposal.md)의 연구 코드부터 이관했다. 개발 브랜치는 `codex/safe-icrl-layout`이다. 패키지는 `icrl_bench`로 옮겼고 이전 이름은 호환 import에만 사용한다. [현재 코드 검토 가이드](icrl_code_review.md)를 참고한다. 기존 학습은 원래 경로의 고정 소스에서 계속 실행한다. 기존 Git HEAD에는 현행 구현 대부분이 포함되지 않아 워크트리 생성 후 현재 작업 디렉터리의 소스와 설정을 복사했다. 검토 중에는 이 트리에서 `git restore .`나 `git add -A`를 실행하면 복사한 구현을 잃거나 이전 프로젝트의 삭제 내역까지 섞일 수 있다.
+The research code of the [earlier design proposal](refactor_layout_proposal.md) was migrated first. The development branch is `codex/safe-icrl-layout`. The package was moved to `icrl_bench`, and the old name is used only for compatibility imports. See the [current code review guide](icrl_code_review.md). Existing training keeps running from the frozen source at the original path. The old Git HEAD did not contain most of the current implementation, so after creating the worktree the source and configs of the current working directory were copied in. During review, running `git restore .` or `git add -A` in this tree can lose the copied implementation or mix in the deletions of the previous project.
 
-## 연구 질문과 코드 경계
+## Research question and code boundaries
 
-공개된 상호작용 이력에서 숨은 과제를 추론하고, 이 추론이 에피소드 간 적응에 주는 영향을 측정한다. 예산이 있는 과제에서는 비용과 위반율을 추가로 검증한다. 추정기와 행동 선택 규칙을 독립적으로 바꿔야 원인을 구분할 수 있다.
+We infer a hidden task from the public interaction history and measure how this inference affects adaptation across episodes. For tasks with a budget, cost and violation rate are verified as well. The estimator and the action-selection rule must be changed independently to separate causes.
 
-| 경로 (`src/icrl_bench/` 기준) | 역할 |
+| Path (relative to `src/icrl_bench/`) | Role |
 |---|---|
-| `envs/xland.py`, `pipelines/xland.py` | XLand 규칙과 이력, 공개 관측 요약, 과제별 rollout |
-| `envs/crax/`, `envs/scared.py` | DarkPoint, DarkAnt, Velocity, 공개 SCARED 시나리오, Goal 환경 |
-| `envs/f1tenth/`, `env/`, `controllers/` | 연속 주행과 DarkRacecar, 차량 물리, MPPI |
-| `learners/scared/` | 모델, replay 학습, 공동학습 |
-| `learners/ppo/`, `rl/` | ICRL PPO 계열, 기존 F1 PPO-Lag와 CRPO |
-| `context/native_latent_teacher.py`, `rma/` | privileged Teacher와 F1 물리 context |
-| `context/estimators/` | frozen Teacher의 z를 예측하는 점 추정, Gaussian, FM, 학습 통계와 진단 |
-| `imitation/` | 시연 학습, latent consistency, Point 미래 상호작용 예측 |
-| `inference/evidence/` | 관측 전이, contact likelihood, feasible interval |
-| `inference/readout.py` | 후보 평균, 균일 표본, Teacher cost 가중 표본 |
-| `pipelines/crax_tasks.py`, `crax_posterior.py`, `fm_collector.py` | 과제·시나리오, 공개 이력과 reset, PPO/SCARED 수집 및 키 분배 |
-| `evaluation/` | episode와 prefix 통계, SafeVelocity paired evaluation |
-| `samplers/`, `flow/`, `adaptation/` | 훈련 DR 및 GMMVI, 수치 적분, 기존 F1 추론과 AM |
-| `deployment/`, 저장소의 `deploy/ros1/` | 정책 번들 및 실차 배포 |
+| `envs/xland.py`, `pipelines/xland.py` | XLand rules and history, public observation summary, per-task rollout |
+| `envs/crax/`, `envs/scared.py` | DarkPoint, DarkAnt, Velocity, public SCARED scenarios, Goal environments |
+| `envs/f1tenth/`, `env/`, `controllers/` | Continuous driving and DarkRacecar, vehicle physics, MPPI |
+| `learners/scared/` | Models, replay training, joint training |
+| `learners/ppo/`, `rl/` | ICRL PPO family, the existing F1 PPO-Lag and CRPO |
+| `context/native_latent_teacher.py`, `rma/` | Privileged Teacher and F1 physics context |
+| `context/estimators/` | Point estimate, Gaussian and FM that predict the z of the frozen Teacher, training statistics and diagnostics |
+| `imitation/` | Demonstration learning, latent consistency, Point future-interaction prediction |
+| `inference/evidence/` | Observed transitions, contact likelihood, feasible interval |
+| `inference/readout.py` | Candidate mean, uniform sample, Teacher-cost-weighted sample |
+| `pipelines/crax_tasks.py`, `crax_posterior.py`, `fm_collector.py` | Tasks and scenarios, public history and reset, PPO/SCARED collection and key distribution |
+| `evaluation/` | Episode and prefix statistics, SafeVelocity paired evaluation |
+| `samplers/`, `flow/`, `adaptation/` | Training DR and GMMVI, numerical integration, the existing F1 inference and AM |
+| `deployment/`, the repository's `deploy/ros1/` | Policy bundle and real-vehicle deployment |
 
-이전 Python 경로는 동일 모듈 객체를 반환한다. launch script는 `tools/`에 둔다. 원본 Safe AD, 오래된 PPO 실험, DR 설정, 배포 API를 유지한다. 일부 학습 루프는 여전히 실행 스크립트에 있다. 예전 설계안의 BAM, CFG, 공통 pool, 통합 실험 생성기는 이 단계에서 추가하지 않았다.
+The old Python paths return the same module objects. Launch scripts live in `tools/`. The original Safe AD, the old PPO experiments, the DR configs and the deployment API are kept. Some training loops are still in run scripts. The BAM, CFG, shared pool and unified experiment generator of the old design proposal were not added at this stage.
 
-## 실험 구분
+## Experiment categories
 
-| 비교 | 실행 파일 | 해석 |
+| Comparison | Entry point | Interpretation |
 |---|---|---|
-| Teacher → archive → adapters | `tools/run_crax_multitask_posterior.py` | 동일 공개 증거를 쓰는 점 추정 기준은 `rma_event`. `rma`는 추가 evidence가 없다. |
-| 12M readout | `tools/run_crax_scared_latent_ablation.py` | 같은 head 폭에서 history, FM mean, FM sample을 비교한다. FM 평균과 단일 표본은 같은 사전학습 모델을 사용한다. |
-| 30M tilt | `tools/run_crax_fm_scared_tilt.py` | vanilla와 joint 1×·2×를 비교한다. 30M은 전체 예산이며 joint의 Student 목표는 27,000,600이다. |
-| Safe AD | `tools/run_crax_safe_ad.py` | 별도 시연과 학습 목적을 쓰므로 준비 비용을 포함해 비교한다. |
+| Teacher → archive → adapters | `tools/run_crax_multitask_posterior.py` | The point-estimate baseline that uses the same public evidence is `rma_event`. `rma` has no additional evidence. |
+| 12M readout | `tools/run_crax_scared_latent_ablation.py` | Compares history, FM mean and FM sample at the same head width. The FM mean and the single sample use the same pretrained model. |
+| 30M tilt | `tools/run_crax_fm_scared_tilt.py` | Compares vanilla with joint 1× and 2×. 30M is the total budget, and the Student target for joint is 27,000,600. |
+| Safe AD | `tools/run_crax_safe_ad.py` | It uses separate demonstrations and a separate training objective, so the comparison includes the preparation cost. |
 
-12M과 30M의 DarkPoint 설정은 K=20, horizon=75, 내부 reset 간 이력 유지, 평가 seed 2026121001, ID와 OOD 각각 32개다. `configs/studies/darkpoint/`는 복사 시점에 존재한 config와 관련 고정 소스의 해시 목록이다. 목록만으로 완료 여부를 판단할 수 없다. 학습 중인 checkpoint와 로그는 원래 runs에 유지한다.
+The DarkPoint settings of 12M and 30M are K=20, horizon=75, history kept across internal resets, evaluation seed 2026121001, and 32 tasks each for ID and OOD. `configs/studies/darkpoint/` is the list of the configs that existed at copy time and the hashes of the related frozen sources. The list alone does not tell whether a run is complete. Checkpoints and logs of runs in training stay in the original runs.
 
-### 선택 규칙
+### Selection rules
 
-- `standardized_readout`은 고정된 대칭 잡음 16개로 얻은 후보에서 평균 또는 균일 표본을 취하고 archive 통계로 표준화한다.
-- `sample_world`는 원래 z 좌표를 반환한다. 선택 확률은 $p_i=\operatorname{softmax}_i((V_C^T(o,z_i)-\max_j V_C^T(o,z_j))/\tau)$이다. 양의 온도에서 Teacher가 더 높은 비용을 예상한 가설이 더 자주 뽑힌다. 이 값은 Student 행동의 위반 확률을 직접 측정하지 않는다.
-- 관측 likelihood, Teacher의 비용, Student의 실제 에피소드 위반을 각각 기록한다. 현재 수집기는 표본 생성 키, 선택 키, 행동 키, 8스텝 갱신, hold를 관리한다. 실제 간격과 입자 수는 실험별 인자다.
-- 두 비교는 정규화, 잡음, 학습 방식과 예산이 다르다. 두 표를 합쳐 tilt의 인과 효과를 계산할 수 없다.
+- `standardized_readout` takes the mean or a uniform sample from the candidates obtained with 16 fixed symmetric noises and standardizes it with the archive statistics.
+- `sample_world` returns the original z coordinate. The selection probability is $p_i=\operatorname{softmax}_i((V_C^T(o,z_i)-\max_j V_C^T(o,z_j))/\tau)$. At a positive temperature, hypotheses for which the Teacher expects a higher cost are drawn more often. This value does not directly measure the violation probability of the Student's actions.
+- The observation likelihood, the Teacher's cost and the Student's actual episode violations are recorded separately. The current collector manages the sample-generation key, the selection key, the action key, the 8-step refresh and the hold. The actual interval and particle count are per-experiment arguments.
+- The two comparisons differ in normalization, noise, training scheme and budget. The two tables cannot be combined to compute the causal effect of tilt.
 
-### 다음 검증 순서
+### Next verification order
 
-1. 동일 Teacher, archive, 공개 증거, 정책 폭, 훈련 seed와 총비용으로 history, point, Gaussian, FM을 비교한다. 이미 구현된 각 head와 SCARED의 모든 조합을 실험한 상태는 아니다.
-2. FM에서 평균, 균일 표본, 동일 평균·분산의 Gaussian, cost tilt를 비교한다. 후보 수, 갱신 간격, 정규화와 noise를 일치시킨다. 분포 표현과 단순 행동 변동의 효과를 분리한다.
-3. 관측만으로 여러 배치가 가능한 구간과 추가 단서가 나온 구간을 나누고, 같은 평가 과제에서 위험 가설의 보존과 실제 위반 감소가 연결되는지 확인한다.
-4. ID/OOD별 각 k의 Return·Cost·예산 위반율, 누적 Return·Cost·평균 Cost·누적 에피소드 위반율을 함께 보고한다. 하나라도 위반한 과제 비율은 별도로 표시한다.
+1. Compare history, point, Gaussian and FM with the same Teacher, archive, public evidence, policy width, training seed and total cost. Not every combination of the already implemented heads and SCARED has been run.
+2. For FM, compare the mean, a uniform sample, a Gaussian with the same mean and variance, and cost tilt. Match the number of candidates, the refresh interval, the normalization and the noise. Separate the effect of the distribution representation from that of plain action variation.
+3. Split the segments where observations alone allow several placements from the segments where additional clues appeared, and check on the same evaluation tasks whether keeping the risky hypothesis is connected to an actual reduction in violations.
+4. Report, per ID/OOD, the Return, Cost and budget violation rate at each k together with the cumulative Return, Cost, mean Cost and cumulative episode violation rate. Show the fraction of tasks with at least one violation separately.
 
-## 로컬 검증
+## Local verification
 
-공유 Python 환경의 editable 설치를 바꾸지 않는다. CRAX가 필요한 경우 외부 CRAX 소스의 부모를 CRAX_ROOT로 지정한다. RUNS는 기존 저장소의 runs 절대경로다.
+Do not change the editable install of the shared Python environment. When CRAX is needed, set CRAX_ROOT to the parent of the external CRAX source. RUNS is the absolute path of the runs of the original repository.
 
 ```bash
 export PYTHONPATH="$PWD/src:$PWD/tools:$CRAX_ROOT"
@@ -65,4 +65,4 @@ python tools/check_darkpoint_rollout.py --before "$RUNS/.." \
   --source "$RUNS/CRAX_DARKPOINT_SCARED_FM_SCRATCH_20261212/preparation"
 ```
 
-과거 실험의 설정·가중치가 필요한 실행은 해당 입력 경로를 별도로 지정한다. 검증된 외부 CRAX 경로는 `$RUNS/CRAX_MULTITASK_20M_20261208/code/vendor`다.
+Runs that need the configs and weights of past experiments must be given those input paths separately. The verified external CRAX path is `$RUNS/CRAX_MULTITASK_20M_20261208/code/vendor`.

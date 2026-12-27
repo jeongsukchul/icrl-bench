@@ -10,12 +10,12 @@ class ScarcityTest(unittest.TestCase):
     def test_gate(self):
         ok=dict(mean=.05,lo=.01,hi=.09,seeds=[.05]*3)
         st={sp:{'FM/'+k:ok.copy() for k in ['C','J','A-U','A-I','A-W','A-F','A-Z']} for sp in a.SPLITS}
-        self.assertIn('추정 이력 기여 지지',a.decision(st))
+        self.assertIn('contribution of estimated history supported',a.decision(st))
         st['OOD']['FM/A-F'].update(lo=0,hi=.05)
-        self.assertIn('선택 보류',a.decision(st))
+        self.assertIn('selection on hold',a.decision(st))
         st['OOD']['FM/J'].update(hi=.049)
-        self.assertNotIn('선택',a.decision(st))
-        self.assertIn('예측 미달',a.decision(st))
+        self.assertNotIn('selection',a.decision(st))
+        self.assertIn('prediction below threshold',a.decision(st))
 
     def test_public(self):
         # Three stones score 1 each. Only the first color can turn one into a 15.

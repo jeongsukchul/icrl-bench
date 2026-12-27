@@ -69,7 +69,7 @@ def loops(s,sp):
 FIELDS=('return','cost','violation','cumulative_return','cumulative_cost','mean_cost','cumulative_violation','gate_edit','goal_edit','joint_edit','fallback','fallback_cost_sum')
 def entry(i,s,m,rows,train=False):
     h=next((h for h in HEADS if m.endswith(h)),None)
-    title='HiddenRoute 동일 이력 집계' if i==154 else 'HiddenRoute 연속 집계'
+    title='HiddenRoute same-history aggregation' if i==154 else 'HiddenRoute consecutive aggregation'
     meta,_=package(f'E{i}',title,'Max'+(h or 'FM'),m,s,rows,environment='HiddenRoute',
         eval_seed=ES[i],K=20,H=75,retained_history=True,trials_per_split=256,required_baselines=list(DIRECT),
         protocol_sha=digest(PLAN),evaluation_protocol='failure forks' if i==154 else '20 consecutive episodes')

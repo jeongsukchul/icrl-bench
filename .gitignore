@@ -36,3 +36,8 @@ __pycache__/
 .env
 .env.*
 ssh-key*
+
+# Local research notes, agent instructions and dated planning documents are kept out of the public repository.
+/research/
+/AGENTS.md
+/docs/*_2026*.md

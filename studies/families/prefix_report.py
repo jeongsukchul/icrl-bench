@@ -61,20 +61,20 @@ def jobs(e,missing=False):
 
 def build(e):
     title,n,k,h,l,src,d,a,threshold=TASKS[e]
-    lines=[f'# E{e} · {title} · 과거 전이 접근 범위', '',
-        f'학습 시드 42·43·44, 평가 시드 {eval_seed(e)}, ID와 OOD 각각 {n}과제, K={k}, H={2 if e==90 else h}. 회차 간 이력 유지.',
-        f'Short 최근 {l}개, Full 최대 {k*h}개. 두 조건 동일 구조 재학습.' if e!=90 else 'Alchemy는 자동 제출까지 합친 결정 10개. Full만 사용.',
-        '회차별 예산을 독립 적용한다. 위반율은 완료 회차 기준 %다.' if e in (80,81) else '비용·예산은 정의되지 않는다.',
-        '공개 이력에서 직접 행동을 내는 변형이다. ASTEROID는 단계별 신규 수집으로 학습한다. 재사용 평가 과제의 탐색 결과다.',
-        f'[회차별 지표와 누적, 시드별 결과](E{e}/episodes.md) · [학습량](E{e}/training.md) · [동일 이력 진단](E{e}/diagnostics.md)']
+    lines=[f'# E{e} · {title} · access range to past transitions', '',
+        f'Training seeds 42·43·44, evaluation seed {eval_seed(e)}, {n} tasks each for ID and OOD, K={k}, H={2 if e==90 else h}. History kept across episodes.',
+        f'Short uses the latest {l}, Full up to {k*h}. Both conditions retrained with the same architecture.' if e!=90 else 'Alchemy has 10 decisions including the automatic submission. Only Full is used.',
+        'The budget is applied independently per episode. The violation rate is in % of completed episodes.' if e in (80,81) else 'Cost·budget are not defined.',
+        'These are variants that output actions directly from the public history. ASTEROID is trained with new collection at each stage. Exploratory results on reused evaluation tasks.',
+        f'[Per-episode metrics and cumulative values, per-seed results](E{e}/episodes.md) · [training amount](E{e}/training.md) · [same-history diagnostic](E{e}/diagnostics.md)']
     if e in ROOM:
-        lines+=['','보조 진단은 첫 회차의 동일 경로에서 보상 위치만 바꾸고 두 번째 회차를 동일하게 유지한다. 세 번째 회차 시작 시 정답 행동 확률과 짝지은 총변동거리를 기록했다. 인위적 접두이므로 일반화 평가에서 제외한다.']
+        lines+=['','The auxiliary diagnostic changes only the reward location on the same first-episode path and keeps the second episode identical. At the start of the third episode the probability of the correct action and the paired total variation distance were recorded. Since the prefix is artificial, it is excluded from the generalization evaluation.']
         for s in SEEDS:
             f=out(e)/f'read-s{s}.json'
-            if f.exists():lines.append(f'- [시드 {s} 기억 진단](E{e}/{f.name})')
-    table=['','|분할|방법|누적 Return|평균 Cost|위반율 %|발견 %|첫 성공 후 성공 %|','|--|--|--:|--:|--:|--:|--:|']
-    episodes=[lines[0],*lines[2:5],'','|분할|시드|방법|회차|Return|Cost|위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %|발견 %|','|--|--|--|--:|--:|--:|--:|--:|--:|--:|--:|--:|']
-    training=['# 최종 학습량','','|시드|방법|업데이트|라벨 후보|새 전이|초|최종 손실|','|--|--|--:|--:|--:|--:|--:|']
+            if f.exists():lines.append(f'- [Seed {s} memory diagnostic](E{e}/{f.name})')
+    table=['','|Split|Method|Cumulative Return|Mean Cost|Violation rate %|Discovery %|Success after first success %|','|--|--|--:|--:|--:|--:|--:|']
+    episodes=[lines[0],*lines[2:5],'','|Split|Seed|Method|Episode|Return|Cost|Violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %|Discovery %|','|--|--|--|--:|--:|--:|--:|--:|--:|--:|--:|--:|']
+    training=['# Final training amount','','|Seed|Method|Updates|Label candidates|New transitions|Seconds|Final loss|','|--|--|--:|--:|--:|--:|--:|']
     for s in SEEDS:
         for m in components(e):
             row=json.loads((modeldir(e,s)/(m+'.json')).read_text())['rows'][-1]
@@ -98,7 +98,7 @@ def build(e):
                 by.append(metrics(x))
             vals={a:np.concatenate([t[a] for t in by]) for a in by[0]}
             scores[sp,m]=vals['return'].reshape(3,n,k).sum(-1)
-            for s,t in zip((*SEEDS,'전체'),[*by,vals]):
+            for s,t in zip((*SEEDS,'all'),[*by,vals]):
                 v=curves(t)
                 for i in range(k):
                     episodes.append(f'|{sp}|{s}|{m}|{i+1}|'+''.join(fmt(v[a][i] if a in v else None)+'|' for a in
@@ -117,19 +117,19 @@ def build(e):
         ok=all(cv[sp,'FM1Full'][a][-1]-cv[sp,'FM1Short'][a][-1]<=bound for sp in SPLITS
                for a,bound in [('mean_cost',.5),('cumulative_violation',1.)])
     wins=int((diff.mean(1)>0).sum())
-    verdict='안전 보류' if not ok else '후속 후보' if diff.mean()>=threshold and wins>=2 and lo>0 else '실용 기각' if hi<threshold else '보류'
+    verdict='safety hold' if not ok else 'follow-up candidate' if diff.mean()>=threshold and wins>=2 and lo>0 else 'practically rejected' if hi<threshold else 'on hold'
     name='Full FM1−Gaussian1' if e==90 else '(Full−Short) FM1 − (Full−Short) DPT'
-    lines+=['',f'**원판정 {verdict}** · OOD {name} {diff.mean():+.4f}, 95% 과제 bootstrap [{lo:+.4f}, {hi:+.4f}], 문턱 {threshold}, 양수 {wins}/3.',
-            '시드별 차이 '+', '.join(f'{s} {v:+.4f}' for s,v in zip(SEEDS,diff.mean(1)))+'. 구간에는 학습 시드 불확실성이 포함되지 않는다. 실용 기각은 동등성 판정이 아니다.']
+    lines+=['',f'**Original verdict {verdict}** · OOD {name} {diff.mean():+.4f}, 95% task bootstrap [{lo:+.4f}, {hi:+.4f}], threshold {threshold}, positive {wins}/3.',
+            'Per-seed differences '+', '.join(f'{s} {v:+.4f}' for s,v in zip(SEEDS,diff.mean(1)))+'. The interval does not include training-seed uncertainty. A practical rejection is not an equivalence verdict.']
     if e!=90:
         for sp in SPLITS:
-            lines+=['',sp+' · Full−Short 누적 Return 차이 '+', '.join(f'{m} {delta(sp,m).mean():+.3f}' for m in bases(e)),
-                'FM1의 개선량과 비교군 개선량의 차이 '+', '.join(f'{m} {(delta(sp,"FM1")-delta(sp,m)).mean():+.3f}' for m in ('DPT','ASTEROID','Gaussian1'))]
-    lines+=table+['','Hold는 첫 성공 시의 초기 난수, Z는 당시의 코드로 다음 회차부터 고정한다. 첫 성공 후 성공률은 발견 시점과 과제 선택의 영향을 받는다.',
-        '로컬 W&B에서 job_type=eval, config.method로 그룹화하고 ID/episode와 OOD/episode에 대해 cumulative_return, mean_cost, cumulative_violation을 본다. 학습은 train/updates와 train/loss를 사용한다.']
+            lines+=['',sp+' · Full−Short cumulative Return difference '+', '.join(f'{m} {delta(sp,m).mean():+.3f}' for m in bases(e)),
+                'Difference between the improvement of FM1 and that of the comparison groups '+', '.join(f'{m} {(delta(sp,"FM1")-delta(sp,m)).mean():+.3f}' for m in ('DPT','ASTEROID','Gaussian1'))]
+    lines+=table+['','Hold fixes the initial noise at the first success, and Z the code at that time, from the next episode on. The success rate after the first success is affected by the discovery time and task selection.',
+        'In local W&B, group by job_type=eval, config.method and view cumulative_return, mean_cost, cumulative_violation against ID/episode and OOD/episode. Training uses train/updates and train/loss.']
     (out(e)/'episodes.md').write_text('\n'.join(episodes)+'\n')
     (out(e)/'training.md').write_text('\n'.join(training)+'\n')
-    if not (out(e)/'diagnostics.md').exists():(out(e)/'diagnostics.md').write_text('오프라인 진단 대기 중.\n')
+    if not (out(e)/'diagnostics.md').exists():(out(e)/'diagnostics.md').write_text('Waiting for the offline diagnostic.\n')
     report(f'E{e}',lines,verdict,paths,lambda:jobs(e))
 
 if __name__=='__main__':

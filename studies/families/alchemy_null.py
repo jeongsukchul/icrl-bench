@@ -166,27 +166,27 @@ def aggregate(rows):
 def decide(t):
     def call(key):
         o=t['OOD'][key]
-        if t['OOD']['strict']['mean']*N<20:return '보류'
-        if o['hi']<.05:return '실용 크기 미달'
-        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return '지지'
-        return '보류'
+        if t['OOD']['strict']['mean']*N<20:return 'on hold'
+        if o['hi']<.05:return 'practical size below threshold'
+        if o['mean']>=.05 and min(o['lo'],t['ID'][key]['mean'])>0:return 'supported'
+        return 'on hold'
     x=call('gain')
-    y=call('early') if x=='지지' else '검정 미진입'
-    return f'첫 무변화에 따른 가설 제거 가치 {x} · 두 번째 선택의 기여 {y}'
+    y=call('early') if x=='supported' else 'test not entered'
+    return f'value of hypothesis elimination from the first no-change {x} · contribution of the second choice {y}'
 
 def publish(rows):
     t=aggregate(rows)
     write(D/'statistics.json',**t)
     dec=decide(t)
-    rules=PLAN.read_text().split('## 조건')[1].split('## 판정')[0].strip()
-    lines=['# E374 · Alchemy 첫 무변화 반응의 사용 시점 · 오프라인 진단','',dec,'',rules,'',
-           '분할별 8,192개 대응 재표집 1만 회. [전체 추출](E374/cells.md). 방법별 제한 점수, gain은 Full−Mask, early는 Full−Late, late는 Late−Mask, early_only는 Early−Mask, last_given_early는 Full−Early다. interaction은 early−early_only다. null은 첫 무변화, strict는 둘째 최적 집합이 겹치지 않은 첫 행동 질량, strict_contribution은 이때의 early 전체 기여다. same·other·stop은 무변화 뒤 같은 돌·다른 돌·종료의 전체 질량이다. loss는 Full이 Mask보다 낮은 추출 비율이다.','',
-           PLAN.read_text().split('## 판정')[1].strip().split('\n\n')[0],'',
-           '|분할|지표|평균|95% 구간|','|---|---|---:|---|']
+    rules=PLAN.read_text().split('## Conditions')[1].split('## Verdict')[0].strip()
+    lines=['# E374 · When the first no-change reaction is used in Alchemy · offline diagnostic','',dec,'',rules,'',
+           '10,000 paired resamples of 8,192 per split. [All draws](E374/cells.md). Restricted scores per method; gain is Full−Mask, early is Full−Late, late is Late−Mask, early_only is Early−Mask, last_given_early is Full−Early. interaction is early−early_only. null is the first no-change, strict is the first-action mass where the second optimal sets do not overlap, strict_contribution is the total contribution of early in those cases. same·other·stop are the total masses of same stone·other stone·termination after a no-change. loss is the fraction of draws where Full is lower than Mask.','',
+           PLAN.read_text().split('## Verdict')[1].strip().split('\n\n')[0],'',
+           '|Split|Metric|Mean|95% interval|','|---|---|---:|---|']
     for sp in SPLITS:
         for k,v in t[sp].items():
-            lines.append(f"|{sp}|[휴리스틱] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
-    cells=['# E374 · 추출별 값','',rules,'','|분할|생성 시드|'+'|'.join('[휴리스틱] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
+            lines.append(f"|{sp}|[heuristic] {k}|{v['mean']:.6f}|[{v['lo']:.6f}, {v['hi']:.6f}]|")
+    cells=['# E374 · Per-draw values','',rules,'','|Split|Generation seed|'+'|'.join('[heuristic] '+k for k in KEYS)+'|','|---|---|'+'---:|'*len(KEYS)]
     for sp,j in JOBS:
         for i,row in enumerate(rows[sp,j]):
             s=SEEDS[SPLITS.index(sp)]+BATCH*j+i
@@ -213,7 +213,7 @@ def pipeline():
         for job in as_completed(pending):
             cell,val=job.result()
             rows[cell]=val
-            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} 확인')
+            if len(rows)%4==0:log(f'{len(rows)}/{len(JOBS)} checked')
     assert set(rows)==set(JOBS)
     guard(True)
     assert set((ROOT/'raw').glob('E374-*.npz'))==set(dst(*j) for j in JOBS)
@@ -222,11 +222,11 @@ def pipeline():
     try:subprocess.run([sys.executable,__file__,'sync'],timeout=300,check=True)
     except Exception:
         traceback.print_exc()
-        log('W&B 동기화 오류. 검산 보고서는 발행하고 누락 기록만 복구한다.')
+        log('W&B sync error. The verification report is published and only the missing records are recovered.')
     guard(True)
     from finalize import finalize
     finalize('E374','E374')
-    log('발행 완료')
+    log('publication complete')
 if __name__=='__main__':
     guard()
     os.sched_setaffinity(0,sorted(os.sched_getaffinity(0))[:6])

@@ -5,13 +5,13 @@ from parity_spec import *
 
 def compare():
     d=out(210)
-    lines=['# E210 · 같은 지도에서 학습 이력 변경 전후 비교','',
-           '같은 시드의 E190과 E210 차이. 회차별 목표 도달은 1점이다. Cost와 위반 기준은 없다. '
-           '발견율은 10회 중 적어도 한 번 성공한 지도 비율이다. 반복 성공 수는 지도별 누적 Return에서 첫 성공을 뺀 값의 전체 지도 평균이다. '
-           '3개 학습 시드에서도 같은 평가 지도를 재사용했다.','','[판정](../E210.md) · [회차별](episodes.md) · [대응 구간](contrasts.md)','']
+    lines=['# E210 · Before/after comparison of the training-history change on the same maps','',
+           'Difference between E190 and E210 of the same seed. Reaching the goal in an episode scores 1 point. There are no Cost or violation criteria. '
+           'Discovery rate is the fraction of maps succeeding at least once in 10 episodes. Repeat successes is the mean over all maps of per-map cumulative Return minus the first success. '
+           'The same evaluation maps were reused across the 3 training seeds.','','[Verdict](../E210.md) · [Per episode](episodes.md) · [Paired intervals](contrasts.md)','']
     for s in SEEDS:source(s)
     for sp in splits(210):
-        lines+=[f'## {sp}','','|방법|기존 R|공유 R|ΔR|시드별 ΔR (42,43,44)|Cost|위반율|기존 발견율|공유 발견율|기존 반복 성공 수|공유 반복 성공 수|',
+        lines+=[f'## {sp}','','|Method|Existing R|Shared R|ΔR|Per-seed ΔR (42,43,44)|Cost|Violation rate|Existing discovery rate|Shared discovery rate|Existing repeat successes|Shared repeat successes|',
                 '|---|---:|---:|---:|---|---|---|---:|---:|---:|---:|']
         allr={}
         for m in METHODS:
@@ -33,9 +33,9 @@ def compare():
         contrast=np.mean([allr[210,m] for m in METHODS[3:]],0)-allr[210,'Point']
         delta=contrast.mean()
         lo,hi=np.quantile(np.random.default_rng(2026124190).choice(contrast.mean(0),size=(4000,64)).mean(1),[.025,.975])
-        lines+=['',f'분포 세 방법 평균 − Point {delta:+.4f} [{lo:+.4f}, {hi:+.4f}]','']
+        lines+=['',f'Mean of the three distribution methods − Point {delta:+.4f} [{lo:+.4f}, {hi:+.4f}]','']
         if (d/'contrasts.md').exists():
-            assert f'|{sp}|분포 평균−Point|{delta:+.4f}|' in (d/'contrasts.md').read_text()
+            assert f'|{sp}|distribution mean−Point|{delta:+.4f}|' in (d/'contrasts.md').read_text()
             assert f'[{lo:+.4f}, {hi:+.4f}]' in (d/'contrasts.md').read_text()
     (d/'comparison.md').write_text('\n'.join(lines))
 if __name__=='__main__':compare()

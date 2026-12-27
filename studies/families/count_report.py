@@ -9,11 +9,11 @@ from matched_report import table, row
 
 D = out(ID)
 NS=len(SEEDS)
-INTRO=[f'평가 {EVAL}, 학습 시드 42~{SEEDS[-1]}. ID·OOD 각 256개 공통 지도, K20 H75. 회차 간 이력 유지, 회차별 예산 복원. 모든 정책을 새 지도에서 독립 주행했다.',
-       ('DarkPoint 예산 10~50. 비용 합이 예산을 초과한 회차를 위반으로 집계한다. 목표와 위험 묶음별로 보상 및 위험 접촉 여부를 검사한다. 공통 사건 모형만 새로 학습했다.' if DARK else 'HiddenRoute 회차 예산 0. 평균 Cost와 회차 위반율은 척도만 다르다. E157의 모든 모델을 고정했다. 통로 및 목표를 별개로 선택한다.'),
-       '각 축에서 최대 오차가 0.5 이하인 첫 후보를 사용한다. 전부 탈락하면 최소 오차 후보를 쓴다. N1은 채점으로 선택을 바꿀 수 없다. 공통 난수의 앞 N개를 쓰며 이력이 갈린 뒤에는 학습된 분포의 후보도 달라질 수 있다.',
-         '주 비교는 N2·4·8의 동일 지도·시드 내 평균에서 같은 예산 TrainPrior를 뺀 OOD 누적 Return이다. 4개 대조별 양측 98.75% 구간, 지도와 학습 시드를 교차 재표집한 8000회 bootstrap을 썼다. 그 밖의 차이는 기술 통계다.']
-COLS='분할|방법|N|누적 Return|누적 Cost|평균 Cost|회차 위반 %'
+INTRO=[f'Evaluation {EVAL}, training seeds 42~{SEEDS[-1]}. 256 common maps each for ID·OOD, K20 H75. History kept between episodes, budget restored per episode. All policies were rolled out independently on new maps.',
+       ('DarkPoint budget 10~50. An episode whose cost sum exceeds the budget is counted as a violation. Reward and hazard contact are checked per goal and hazard bundle. Only the common event model was newly trained.' if DARK else 'HiddenRoute episode budget 0. Mean Cost and episode violation rate differ only in scale. All E157 models were fixed. The corridor and the goal are selected separately.'),
+       'On each axis, the first candidate whose maximum error is at most 0.5 is used. If all are eliminated, the minimum-error candidate is used. N1 cannot change the selection through scoring. The first N of the common random numbers are used, and after the histories diverge the candidates from the learned distribution may also differ.',
+         'The main comparison is the OOD cumulative Return of the within-map·seed mean of N2·4·8 minus the same-budget TrainPrior. Two-sided 98.75% intervals for each of the 4 contrasts, from an 8000-resample bootstrap that cross-resamples maps and training seeds. Other differences are descriptive statistics.']
+COLS='Split|Method|N|Cumulative Return|Cumulative Cost|Mean Cost|Episode violation %'
 
 
 def inputs():
@@ -50,12 +50,12 @@ def paired_bootstrap(raw):
 def build():
     guard()
     data,entries,paths=inputs()
-    prefix='k|회차 Return|회차 Cost|회차 위반 %|누적 Return|누적 Cost|평균 Cost|누적 회차 위반 %'
-    curves=table('분할|방법|N|'+prefix)
-    episodes=table('분할|방법|N|시드|'+prefix)
-    absolute=table(COLS); seeds=table('시드|'+COLS); small=table(COLS)
-    diag=table('분할|방법|N|5회 내 발견 %|20회 내 발견 %|발견 후 성공 %|전부 탈락 한 축 이상 %|통로 탈락 %|목표 탈락 %|후보에 없는 조합 %|통로 수|y 폭')
-    if DARK:diag=table('분할|방법|N|5회 내 발견 %|20회 내 발견 %|발견 후 성공 %|전부 탈락 한 묶음 이상 %|목표 탈락 %|위험 탈락 %|후보에 없는 조합 %|목표 x 폭|목표 y 폭')
+    prefix='k|Episode Return|Episode Cost|Episode violation %|Cumulative Return|Cumulative Cost|Mean Cost|Cumulative episode violation %'
+    curves=table('Split|Method|N|'+prefix)
+    episodes=table('Split|Method|N|Seed|'+prefix)
+    absolute=table(COLS); seeds=table('Seed|'+COLS); small=table(COLS)
+    diag=table('Split|Method|N|Discovered within 5 episodes %|Discovered within 20 episodes %|Success after discovery %|All eliminated on at least one axis %|Corridor eliminated %|Goal eliminated %|Combination not among candidates %|Corridor count|y width')
+    if DARK:diag=table('Split|Method|N|Discovered within 5 episodes %|Discovered within 20 episodes %|Success after discovery %|All eliminated on at least one bundle %|Goal eliminated %|Hazard eliminated %|Combination not among candidates %|Goal x width|Goal y width')
     metrics={}; raw={}
     for sp in SPLITS:
         for m,n in CELLS:
@@ -84,7 +84,7 @@ def build():
     (D/'scores.json').write_text(json.dumps(metrics,allow_nan=False))
     samples=paired_bootstrap(raw)
     results={}
-    deltas=table('분할|대조|Δ누적 Return|구간|Δ누적 Cost|Δ평균 Cost|구간|Δ위반 %p|양수 시드|시드 순 ΔReturn')
+    deltas=table('Split|Contrast|Δcumulative Return|Interval|Δcumulative Cost|Δmean Cost|Interval|Δviolation %p|Positive seeds|ΔReturn in seed order')
     def compare(sp,label,pairs):
         signs,boots=[sum(w*samples[sp+key][j] for key,w in pairs) for j in (0,1)]
         lo,hi=np.quantile(boots,[.00625,.99375],axis=0)
@@ -120,15 +120,15 @@ def build():
         safe=all(z[2][2]<=(.5 if DARK else .01)+1e-10 and z[2][3]<=1+1e-10 for z in risk)
         unsafe=any(z[0][3]>1+1e-10 for z in risk)
         ok=avg[0]>=.5 and lo[0]>0 and (signs[:,0]>0).all() and safe
-        verdict=('지지 후보' if DARK else '지지') if ok else '확대 중단' if hi[0]<=0 or unsafe else '보류'
+        verdict=('supported candidate' if DARK else 'supported') if ok else 'stop scaling' if hi[0]<=0 or unsafe else 'on hold'
         verdicts.append(m+' '+verdict)
-        texts.append(f'{label} OOD ΔReturn {avg[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], Δ평균 Cost {avg[2]:+.4f}, Δ위반 {avg[3]:+.3f}%p. 양수 {(signs[:,0]>0).sum()}/{NS}. {verdict}.')
-    desc='발견 후 성공률은 최초 성공 이후 회차를 합산해 계산했다. 탈락은 해당 축에서 모든 후보가 기준을 초과한 회차 비율이다. N1도 이때 원래 유일한 후보를 사용한다. relative small − large는 TrainPrior 대비 차이가 작은 예산과 N32·64 평균 사이에서 얼마나 변했는지를 나타낸다.'
+        texts.append(f'{label} OOD ΔReturn {avg[0]:+.4f} [{lo[0]:+.4f}, {hi[0]:+.4f}], Δmean Cost {avg[2]:+.4f}, Δviolation {avg[3]:+.3f}%p. Positive {(signs[:,0]>0).sum()}/{NS}. {verdict}.')
+    desc='The success rate after discovery was computed by summing the episodes after the first success. Elimination is the fraction of episodes in which all candidates exceeded the baseline on that axis. N1 also uses its original single candidate in that case. relative small − large shows how much the difference versus TrainPrior changed between the small budgets and the N32·64 mean.'
     for key,t in [('episodes',episodes),('curves',curves),('seeds',seeds),('diagnostics',diag),('deltas',deltas),('summary',absolute)]:
         (D/(key+'.md')).write_text('\n'.join([f'# E{ID} · {ENV} AllMax N','',*INTRO,desc,'',*t])+'\n')
-    lines=[f'# E{ID} · {ENV} AllMax 후보 수','',' · '.join(verdicts),'',*texts,'',*INTRO,
-        f'[회차 평균](E{ID}/curves.md) · [전 회차](E{ID}/episodes.md) · [시드](E{ID}/seeds.md) · [진단](E{ID}/diagnostics.md) · [짝지은 비교](E{ID}/deltas.md)',
-        '','## 작은 예산 평균','',*small,'','## 전체 결과','',*absolute,'',desc,'',*diag,'',*deltas]
+    lines=[f'# E{ID} · {ENV} AllMax candidate count','',' · '.join(verdicts),'',*texts,'',*INTRO,
+        f'[Episode means](E{ID}/curves.md) · [All episodes](E{ID}/episodes.md) · [Seeds](E{ID}/seeds.md) · [Diagnostics](E{ID}/diagnostics.md) · [Paired comparison](E{ID}/deltas.md)',
+        '','## Small-budget mean','',*small,'','## Full results','',*absolute,'',desc,'',*diag,'',*deltas]
     report(f'E{ID}',lines,' · '.join(verdicts),paths,lambda:entries)
 
 

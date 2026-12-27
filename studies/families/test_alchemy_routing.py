@@ -6,13 +6,13 @@ class TestRouting(unittest.TestCase):
     def test_rule(self):
         z={'mean':.06,'lo':.01,'hi':.1,'seeds':[.1,.06,.02]}
         st={'ID':{'FM/Z':z},'OOD':{'FM/O':{'lo':.5},'FM/Z':z}}
-        self.assertTrue(a.decision(st).startswith('후보'))
+        self.assertTrue(a.decision(st).startswith('candidate'))
         z['seeds'][1]=0
-        self.assertTrue(a.decision(st).startswith('보류'))
+        self.assertTrue(a.decision(st).startswith('on hold'))
         z['hi']=.049
-        self.assertTrue(a.decision(st).startswith('미달'))
+        self.assertTrue(a.decision(st).startswith('below threshold'))
         st['OOD']['FM/O']['lo']=.49
-        self.assertTrue(a.decision(st).startswith('보류'))
+        self.assertTrue(a.decision(st).startswith('on hold'))
     def test_factorial(self):
         p=np.zeros((a.B,2,2,2));q=np.zeros((a.B,2,2))
         p[::2,:,0,0]=p[1::2,:,0,1]=1

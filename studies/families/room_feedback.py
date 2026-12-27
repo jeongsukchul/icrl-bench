@@ -8,7 +8,7 @@ import room_spread as old
 E='E336'
 D=out(336)
 PLAN=REPO/'research/protocols/20261222_room_feedback.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'feedback_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_336'
@@ -143,15 +143,15 @@ def effects(x):
     return dict(previous=(c+d-a-b)/2,current=(b+d-a-c)/2,total=d-a,interaction=d-c-b+a)
 
 def verdict(v):
-    dec='보류'
-    if v['mean']>=7 and min(v['seeds'])>0 and v['ci'][0]>0:dec='지지'
-    elif v['ci'][1]<7:dec='기각'
-    return dec+' · Room40에서 과거 실패 이력의 시작 조건 변화가 ASTEROID−Gaussian8의 첫 보상에 따른 정지 확률 증가량 차이를 7%p 이상 키운다는 가설'
+    dec='on hold'
+    if v['mean']>=7 and min(v['seeds'])>0 and v['ci'][0]>0:dec='supported'
+    elif v['ci'][1]<7:dec='rejected'
+    return dec+' · hypothesis that on Room40, changing the start condition of the past failure history increases the ASTEROID−Gaussian8 difference in the stop-probability increase caused by the first reward by at least 7%p'
 
 def finish():
     jobs=[];stats={}
-    table=['|조건|방법|보상 시 정지 %|무보상 시 정지 %|반응 %p|반응 DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---:|---:|---:|---:|---:|']
-    contrast=['|격자|방법 차이|측정|효과|%p [95%]|시드 42·43·44|','|---|---|---|---|---:|---|']
+    table=['|Condition|Method|Stop with reward %|Stop without reward %|Response %p|Response versus DPT %p|Versus ASTEROID %p|','|---|---|---:|---:|---:|---:|---:|']
+    contrast=['|Grid|Method difference|Measure|Effect|%p [95%]|Seeds 42·43·44|','|---|---|---|---|---:|---|']
     for d,case in TASK.items():
         data=np.stack([checked(d,s) for s in SEEDS])
         agg=data.mean((1,2))
@@ -188,9 +188,9 @@ def finish():
                     seeds=', '.join(f'{x:+.4f}' for x in v['seeds'])
                     contrast.append(f"|{case}|{label}|{name}|{k}|{v['mean']:+.4f} [{low:+.4f}, {high:+.4f}]|{seeds}|")
     dec=verdict(stats['Room40']['ASTEROID-Gaussian8']['response']['previous'])
-    lines=['# E336 · DarkRoom 실패 이력과 첫 보상의 추가 효과','',dec,'',RULES,'',
-        '앞 글자는 이전 네 회차, 뒤는 현재 회차다. previous와 current는 다른 축에 대해 평균한 U−O다. 반응은 보상 시 정지 확률에서 무보상 시 정지 확률을 뺀 값이다. 각 크기 960묶음. 미측정 경로 없음.','',
-        *contrast,'',*table,'','[통계](E336/statistics.json) · Fable 한도 [미확인]']
+    lines=['# E336 · DarkRoom failure history and the additional effect of the first reward','',dec,'',RULES,'',
+        'The first letter is the previous four episodes and the second the current episode. previous and current are U−O averaged over the other axis. The response is the stop probability with reward minus the stop probability without reward. 960 bundles per size. No unmeasured paths.','',
+        *contrast,'',*table,'','[Statistics](E336/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==30
     write(D/'statistics.json',verdict=dec,stats=stats)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -212,7 +212,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

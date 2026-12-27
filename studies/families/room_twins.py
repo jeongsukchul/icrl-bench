@@ -8,7 +8,7 @@ import room_spread as old
 E='E332'
 D=out(332)
 PLAN=REPO/'research/protocols/20261222_room_twins.md'
-RULES=PLAN.read_text().split('## 입력과 설계')[1].split('## 사전 판정')[0].strip()
+RULES=PLAN.read_text().split('## Inputs and design')[1].split('## Pre-registered verdict')[0].strip()
 GPU=P/'twins_gpu.py'
 CODE=P/'prefix_model.py'
 R='icrl_room_332'
@@ -134,15 +134,15 @@ def effect(vals,ids,boot):
     return dict(mean=float(vals.mean()),ci=np.percentile(draws,[2.5,97.5]).tolist(),
                 seeds=seeds,pairs=int((weights>0).sum()),rows=len(vals))
 def verdict(q):
-    dec='보류'
+    dec='on hold'
     if q['pairs']>=20 and None not in q['seeds']:
-        if q['mean']>=5 and q['ci'][0]>0 and min(q['seeds'])>0:dec='지지'
-        elif q['ci'][1]<5:dec='기각'
-    return dec+' · Hard OOD DPT 수집에서 보상에 따른 제자리 확률 증가가 ASTEROID에서 Gaussian8보다 5%p 이상 크다는 가설'
+        if q['mean']>=5 and q['ci'][0]>0 and min(q['seeds'])>0:dec='supported'
+        elif q['ci'][1]<5:dec='rejected'
+    return dec+' · hypothesis that on Hard OOD DPT collection, the increase in stay probability caused by reward is at least 5%p larger for ASTEROID than for Gaussian8'
 def finish():
     stats={};counts=[];jobs=[]
-    table=['|난이도|분할|수집|방법|무보상 %|보상 %|증가 %p|정지 증가 %p|증가량 DPT 대비 %p|ASTEROID 대비 %p|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
-    effects=['|난이도|분할|수집|증가량 차이|%p [95%]|시드 42·43·44|고유 쌍|행|','|---|---|---|---|---|---|---:|---:|']
+    table=['|Difficulty|Split|Collection|Method|No reward %|Reward %|Increase %p|Stop increase %p|Increase versus DPT %p|Versus ASTEROID %p|','|---|---|---|---|---:|---:|---:|---:|---:|---:|']
+    effects=['|Difficulty|Split|Collection|Difference in increase|%p [95%]|Seeds 42·43·44|Unique pairs|Rows|','|---|---|---|---|---|---|---:|---:|']
     for d,case in TASK.items():
         data=[checked(d,s) for s in SEEDS]
         n=d*d//10
@@ -185,15 +185,15 @@ def finish():
                     k='ASTEROID-'+ARMS[j]
                     c=result[k]=effect(y[:,1]-y[:,j],ids[use],boot)
                     l,r=c['ci']
-                    means=', '.join(f'{m:+.4f}' if m is not None else '누락' for m in c['seeds'])
+                    means=', '.join(f'{m:+.4f}' if m is not None else 'missing' for m in c['seeds'])
                     effects.append(f"|{case}|{sp}|{donor}|{k}|{c['mean']:+.4f} [{l:+.4f}, {r:+.4f}]|{means}|{c['pairs']}|{c['rows']}|")
     dec=verdict(stats['Hard']['OOD']['DPT']['ASTEROID-Gaussian8'])
-    lines=['# E332 · DarkRoom 첫 보상 반응 대조','',dec,'',RULES,'',
-           '진단용 경로 수집과 다음 행동 확률 비교다. Hard OOD DPT 수집이 주대조이며 95% 구간은 목표 쌍 단위다.',
-           '',*effects,'',*table,'','|격자|시드|수집|분할|미발견|회차 끝 발견|적격|','|---|---|---|---|---|---|---|']
+    lines=['# E332 · DarkRoom first-reward response contrast','',dec,'',RULES,'',
+           'A diagnostic path collection and comparison of next-action probabilities. Hard OOD DPT collection is the primary contrast, and 95% intervals are in units of goal pairs.',
+           '',*effects,'',*table,'','|Grid|Seed|Collection|Split|Undiscovered|Discovered at episode end|Eligible|','|---|---|---|---|---|---|---|']
     for d,s,ex in counts:
         for h,sid,m,end,n in ex:lines.append(f'|{d}|{s}|{DONORS[h]}|{SPLITS[sid]}|{m}|{end}|{n}|')
-    lines+=['','[통계](E332/statistics.json) · Fable 한도 [미확인]']
+    lines+=['','[Statistics](E332/statistics.json) · Fable limit [unverified]']
     assert len(jobs)==30
     write(D/'statistics.json',verdict=dec,stats=stats,counts=counts)
     (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
@@ -215,7 +215,7 @@ def pipeline():
     guard(True)
     from finalize import finalize
     finalize(E,E)
-    log(E+' 검산과 발행 완료')
+    log(E+' verification and publishing complete')
 if __name__=='__main__':
     guard()
     if sys.argv[1]=='register':

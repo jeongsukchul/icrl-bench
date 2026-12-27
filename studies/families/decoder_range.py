@@ -13,18 +13,18 @@ def main():
         err=abs(pred-y)
         clipped=abs(np.clip(pred,lo,hi)-y)
         return [x[...,sl].mean() for sl in [slice(0,2),slice(2,None)] for x in (outside,err,clipped)]
-    lines=['# DarkPoint · 학습 좌표 범위를 벗어나는 비율','',
-           '사후 진단. 648개 학습 지도에서 각 좌표의 최솟값과 최댓값을 얻었다. ASTEROIDFull 첫 성공 회차의 동일한 세계만 사용했다. 16개 위험 좌표는 저장 순서에 맞췄다. 범위 밖은 개별 좌표 비율이다. 제한 MAE는 판독 출력을 그 범위에 자른 뒤 계산한 민감도 분석이며 실험 판정에 사용하지 않았다. 좌표 범위 안에 든다고 실제로 가능한 지도라는 보장은 없다.','',
-           '|분할|표현|입력|목표 밖|목표 MAE|목표 제한 MAE|위험 밖|위험 MAE|위험 제한 MAE|','|'+'---|'*9]
+    lines=['# DarkPoint · Fraction outside the training coordinate range','',
+           'Post hoc diagnostic. The minimum and maximum of each coordinate were obtained from the 648 training maps. Only the same worlds of the ASTEROIDFull first success episode were used. The 16 hazard coordinates follow the stored order. Out of range is the fraction of individual coordinates. Clipped MAE is a sensitivity analysis computed after clipping the decoder output to that range and was not used for the experiment verdict. Lying inside the coordinate range does not guarantee an actually feasible map.','',
+           '|Split|Representation|Input|Goal out|Goal MAE|Goal clipped MAE|Hazard out|Hazard MAE|Hazard clipped MAE|','|'+'---|'*9]
     for sp,v in itertools.product(SPLITS,CASES):
-        for h in ['실제 좌표','정답 코드',*HEADS]:
-            if h=='실제 좌표' and v!=CASES[0]:continue
+        for h in ['actual coordinates','ground-truth code',*HEADS]:
+            if h=='actual coordinates' and v!=CASES[0]:continue
             rows=[]
             for s in SEEDS:
                 with np.load(raw(E,s,name(80,v,h if h in HEADS else 'Gaussian'),sp)) as f:
                     ix=f['ASTEROIDFull_index']
                     c=f['ASTEROIDFull_context'][ix,None]
-                    pred=(c if h=='실제 좌표' else f['reconstructed'][ix,None] if h=='정답 코드'
+                    pred=(c if h=='actual coordinates' else f['reconstructed'][ix,None] if h=='ground-truth code'
                           else f['ASTEROIDFull_draws1'][:,0])
                     rows.append(metrics(pred,c))
             a,b,d,e,g,k=np.mean(rows,0)

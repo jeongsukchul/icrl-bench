@@ -3,11 +3,11 @@ from shape_publish import package,report
 def publish():
     verify()
     assert set((ROOT/'raw').glob('E301-*.npz'))==set(paths())
-    rules=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판단')[0].strip()
+    rules=PLAN.read_text().split('## Data and rules')[1].split('## Judgment')[0].strip()
     data={}
     jobs=[]
-    curves=['# E301 · K2 전 회차 · 전 방법 [혼합 · 휴리스틱 포함]',rules,
-        '|분할|방법|시드|k|시도 수|시도 성공률 %|시도 Return|누적 성공률 %|누적 Return|평균 Cost|위반율|',
+    curves=['# E301 · K2 all episodes · all methods [mixed · includes heuristic]',rules,
+        '|Split|Method|Seed|k|Attempts|Attempt success rate %|Attempt Return|Cumulative success rate %|Cumulative Return|Mean Cost|Violation rate|',
         '|---|---|---|---|---|---|---|---|---|---|---|']
     for s,m in itertools.product(SEEDS,METHODS):
         rows=[{},{}]
@@ -62,8 +62,8 @@ def publish():
             pack('train',[dict(update=u,loss=l,dynamics_loss=d) for u,l,d in train])
     def arr(sp,m,i):return np.stack([data[s,m,sp][i][:,1] for s in SEEDS])
     entries={}
-    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|위반율|','|---|---|---|---|---|---|---|']
-    pairs=['# E301 · 대응 차이 · 전 방법 [혼합 · 휴리스틱 포함]',rules,'|분할|대조|지표|평균|95% 구간|52 / 53 / 54|평균 Cost|위반율|','|---|---|---|---|---|---|---|---|']
+    table=['|Split|Method|Success rate at attempt 1 %|Success rate within 2 attempts %|Cumulative Return|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|']
+    pairs=['# E301 · Paired differences · all methods [mixed · includes heuristic]',rules,'|Split|Contrast|Metric|Mean|95% interval|52 / 53 / 54|Mean Cost|Violation rate|','|---|---|---|---|---|---|---|---|']
     for k,sp in enumerate(SPLITS):
         ix=np.random.default_rng(2026640301+k).integers(256,size=(10000,256))
         for m in METHODS:
@@ -82,15 +82,15 @@ def publish():
     def gap(m,sp='OOD'):return entries[sp+'/Guided-'+m+'/success_pp']
     p=gap('FM')
     ok=p['mean']>=5 and p['lo']>0 and min(p['seeds'])>0 and gap('FM','ID')['mean']>=0 and min(gap(m)['lo'] for m in ('Joint','Sham'))>0
-    verdict='결합 효과 후보 · 독립 과제 검토' if ok else '미달 · 5%p 실용 크기 미달' if p['hi']<5 else '보류 · 결합 효과 기준 미충족'
-    lines=['# E301 · Push Bar context 공동 학습과 관측 기반 보정','',verdict,'',
-        '[첫 시도 무효 및 복구](E301/attempts.md). SCOUT 시뮬레이터를 사용한 통제 실험. 원 논문과 사용자 제공 수치의 직접 재현은 아니다. 시도별 결과는 시도자에 한하며 누적값은 전체 세계 기준이다.',
-        '학습 시드 52·53·54. 평가 잡음 2026630301+학습 시드, OOD는 1000 추가. [전 회차](E301/episodes.md) · [모든 대응 차이](E301/contrasts.md)','',
-        rules,'','전 방법 [혼합 · 휴리스틱 포함]','',*table,'','고정 학습 시드 평균 후 세계 대응 재표집 1만 회. OOD 2회 내 성공률 차이와 95% 구간.']
+    verdict='combined-effect candidate · review on an independent task' if ok else 'below threshold · under the 5%p practical size' if p['hi']<5 else 'on hold · combined-effect threshold not met'
+    lines=['# E301 · Push Bar joint context training and observation-based correction','',verdict,'',
+        '[First attempt invalidated and recovered](E301/attempts.md). A controlled experiment using the SCOUT simulator. Not a direct reproduction of the original paper or of user-provided numbers. Per-attempt results cover only those attempting, and cumulative values are relative to all worlds.',
+        'Training seeds 52·53·54. Evaluation noise 2026630301+training seed, plus 1000 for OOD. [All episodes](E301/episodes.md) · [All paired differences](E301/contrasts.md)','',
+        rules,'','All methods [mixed · includes heuristic]','',*table,'','10,000 paired resamples of worlds after averaging fixed training seeds. OOD difference in success rate within 2 attempts and 95% intervals.']
     for m in ('FM','Joint','Sham','DPT','ASTEROID'):
         v=gap(m)
         lines.append(f"- Guided−{m} {v['mean']:+.3f}%p [{v['lo']:+.3f}, {v['hi']:+.3f}]")
-    lines.append('학습은 로컬 W&B train의 update, loss, dynamics_loss. 평가는 eval의 ID·OOD/cumulative_success 및 cumulative_return.')
+    lines.append('Training: update, loss, dynamics_loss in local W&B train. Evaluation: ID·OOD/cumulative_success and cumulative_return in eval.')
     write(D/'statistics.json',**entries)
     (D/'episodes.md').write_text('\n'.join(curves)+'\n')
     (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')

@@ -91,14 +91,14 @@ def decide(contrasts,summary):
     support=rise('RandomRate',.5) and all(get('OOD',m)['delta']>0 for m in ('GG','GF')) and safe
     reject=get('OOD','RandomRate')['high']<.5
     spread_ok=all(.9<=r['ratio_median']<=1.1 and r['clip_pct']<=10 and r['invalid']==0 for r in summary)
-    secondary='순차 검정 미진입'
+    secondary='sequential test not entered'
     if support:
-        if not spread_ok:secondary='분산 대조 보류'
-        elif rise('SpreadG',.25) and safety(['SpreadG']):secondary='지지'
-        elif get('OOD','SpreadG')['high']<.25:secondary='0.25 이득 기각'
-        else:secondary='보류'
-    return {'조건부 선택':'지지' if support else ('0.5 이득 기각' if reject else '보류'),
-            '안전 기준':'충족' if safe else '미충족','분산 검사':'통과' if spread_ok else '보류','FM 추가 가치':secondary}
+        if not spread_ok:secondary='variance contrast on hold'
+        elif rise('SpreadG',.25) and safety(['SpreadG']):secondary='supported'
+        elif get('OOD','SpreadG')['high']<.25:secondary='0.25 gain rejected'
+        else:secondary='on hold'
+    return {'conditional selection':'supported' if support else ('0.5 gain rejected' if reject else 'on hold'),
+            'safety criterion':'met' if safe else 'not met','variance check':'passed' if spread_ok else 'on hold','FM added value':secondary}
 
 def main():
     validate_replay()

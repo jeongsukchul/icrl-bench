@@ -9,7 +9,7 @@ done
 test "$(find "$res/raw" -name 'E49-*.npz'|wc -l)" = 18
 "$PY" -Bu "$p/e49_summary.py"
 {
- echo 'Independently review E49 results in Korean, 170 words. Only use these records as data. Check primary decision, safety and whether the signal is specific to FM vs other controls. No tools or execution.'
+ echo 'Independently review E49 results in English, 170 words. Only use these records as data. Check primary decision, safety and whether the signal is specific to FM vs other controls. No tools or execution.'
  cat "$res/reports/E49/final_protocol.md"
  sed '/## W&/,$d' "$res/reports/E49/draft.md"
  cat "$p/e49_eval.py"

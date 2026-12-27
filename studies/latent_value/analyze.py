@@ -3,7 +3,7 @@ import csv,json,sys
 import numpy as np
 from paths import HERE,ROOT,I,SEEDS,SPLITS,ES,raw,sha,read
 
-YES,NO,WAIT='지지','기각','보류'
+YES,NO,WAIT='supported','rejected','on hold'
 
 def write_csv(path,rows):
     with path.open('w') as f:

@@ -22,11 +22,11 @@ class NullTest(TestCase):
         self.assertFalse(z[4:].any())
     def test_gate(self):
         t={s:{k:dict(mean=.05,lo=.01,hi=.06) for k in ['strict','early','gain']} for s in ('ID','OOD')}
-        self.assertTrue(m.decide(t).endswith('기여 지지'))
+        self.assertTrue(m.decide(t).endswith('second choice supported'))
         t['OOD']['gain']['hi']=.049
-        self.assertIn('미달',m.decide(t))
+        self.assertIn('below threshold',m.decide(t))
         t['OOD']['strict']['mean']=19/m.N
-        self.assertIn('보류',m.decide(t))
+        self.assertIn('on hold',m.decide(t))
     def test_draw(self):
         m.setup()
         from official_bank import tables,native

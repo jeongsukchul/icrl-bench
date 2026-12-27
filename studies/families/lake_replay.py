@@ -27,7 +27,7 @@ def register():
           tags=['MetaFrozenLake','paired-eval','matched-labels','asteroid-replay'],trigger='parity_finish after all seed and source checks',
           template='decision, paired contrasts, full curves, per seed, supervision, W&B')
     with (REPO/'research/EXPERIMENT_REGISTRY.md').open('a') as f:
-        f.write(f'\n- E210 MetaFrozenLake ASTEROID replay · [설계](protocols/{PROTOCOL.name}) · [등록](../runs/track_a_1215/families_1218/reports/E210/manifest.json) · 42–44 · 평가 2026124190 · K10 H36 · 640 labels\n')
+        f.write(f'\n- E210 MetaFrozenLake ASTEROID replay · [Design](protocols/{PROTOCOL.name}) · [Registration](../runs/track_a_1215/families_1218/reports/E210/manifest.json) · 42–44 · evaluation 2026124190 · K10 H36 · 640 labels\n')
     guard()
 
 class Order:
