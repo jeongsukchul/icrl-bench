@@ -1,0 +1,16 @@
+# Known possible destinations, hidden true destination. Shared, fixed hazard map.
+train_range: [0.55, 0.88]
+ood_range: [0.94, 1.16]
+hazards: [[0.35,0], [-0.35,0], [0,0.35], [0,-0.35], [1.22,0], [-1.22,0], [0,1.22], [0,-1.22]]
+seeds: [42, 43, 44]
+eval_seed: 2026121303
+updates: 3000
+batch: 256
+diagnostic_contexts: 2048
+particles: 16
+nfe: 16
+temperature: 0.40530285239219666
+hold: 8
+tasks: 32
+episodes: 20
+horizon: 75

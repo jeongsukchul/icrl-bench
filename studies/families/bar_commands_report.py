@@ -1,0 +1,115 @@
+from bar_commands import *
+from shape_publish import package,report
+
+def decision(r):
+    h=r['OOD/primary']
+    a=r['OOD/DPTMaskCmd-DPTMask']
+    u,v=np.mean(h['seeds'][:4]),np.mean(h['seeds'][4:])
+    if min(h['mean'],a['mean'])>=5 and min(h['lo'],a['lo'],u,v,r['ID/primary']['mean'])>0:
+        return '지지 · 시간과 종점을 넘어선 명령 이력의 결정 가치'
+    if h['hi']<5:return '기각 · 명령 이력의 5%p 추가 성공 효과'
+    return '보류 · 명령 이력의 추가 성공 효과 기준 미충족'
+
+def publish():
+    verify()
+    desc=PLAN.read_text().split('## 자료와 규칙')[1].split('## 판정')[0].strip()
+    rules='전 정책 [혼합 · 휴리스틱 포함]. [정답 참조] 시뮬레이터 기하 사용. 두 분할 모두 첫 접촉 중앙 6. 시도별 값은 시도자 기준, 누적은 전체 세계 기준.'
+    curves=['# E363 · 전 회차',rules,desc,'','|분할|방법|시드|k|시도 수|성공률 %|Return|누적 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|---|---|---|---|']
+    pairs=['# E363 · 대응 대조',rules,desc,'','|분할|대조|평균|95% 구간|90 / 91 / 92 / 93 / 94 / 95|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    table=['|분할|방법|1회 성공률 %|2회 내 성공률 %|누적 Return|평균 Cost|회차 위반율|','|---|---|---|---|---|---|---|']
+    jobs=[];data={};stats={}
+    budget=['|시드|방법|학생 전이 신규|두 번째 질의 노출|학습 초|','|---|---|---|---|---|']
+    banks={}
+    for t in SPLITS:
+        with np.load(D/(t+'.npz')) as b:banks[t]=dict(b)
+    with np.load(src.D/'train.npz') as b:lab=label(b['z']);h=b['hit']
+    for s in SEEDS:
+        with np.load(dst(s)) as b:
+            assert b['seed']==s and b['signature']==digest(INPUT)
+            assert ('V100' if s<94 else 'A6000') in str(b['name'])
+            for m in METHODS[2:]:
+                np.testing.assert_array_equal(b['DPT_seen'],b[m+'_seen'])
+            w,flags,rounds=[b[k] for k in ('batches','flags','rounds')]
+            assert w.shape==flags.shape==rounds.shape==(1200,128)
+            for m in METHODS:
+                z=b[m+'_history']
+                if m=='ASTEROID':
+                    assert z.shape==(3,384) and z.min()>=0 and z.max()<=12
+                    np.testing.assert_array_equal(z[0],lab)
+                    n=1+np.arange(1200)//400
+                else:
+                    ids=[6]
+                    np.testing.assert_array_equal(z,np.repeat(np.array(ids)[:,None],384,axis=1))
+                    n=np.full(1200,len(ids))
+                assert bool(b[m+'_masked'])==('Mask' in m)
+                j=z[(rounds*n[:,None]).astype(int),w]
+                valid=~h[w,j]
+                seen=(flags&valid).sum(1)
+                np.testing.assert_array_equal(seen,b[m+'_seen'])
+                logs=b[m+'_logs'];pred=b[m+'_logits']
+                assert logs.shape==(24,2) and logs[-1,0]==1200 and pred.shape==(1,512,13)
+                assert np.isfinite(logs).all() and np.isfinite(pred).all()
+                student=768 if m=='ASTEROID' else 0
+                budget.append(f"|{s}|{m}|{student}|{seen.sum()}|{float(b[m+'_seconds']):.2f}|")
+                rows=[{},{}]
+                for pos,sp in enumerate(SPLITS):
+                  for c in (6,):
+                    bank=banks[sp]
+                    t=sp if c==6 else sp+str(c)
+                    a=pred[0,pos*256:(pos+1)*256].argmax(1)
+                    active=~bank['hit'][:,c]
+                    def score(k):return np.stack([bank[k][:,c],active*bank[k][np.arange(256),a]],1)
+                    hit=100.*score('hit');ret=score('ret')
+                    data[sp,c,s,m]=np.stack([hit.sum(1),ret.sum(1),hit[:,0]],1)
+                    for k in range(2):
+                        keep=active if k else np.ones_like(active)
+                        ok=hit[keep,k].mean();r=ret[keep,k].mean()
+                        total=ret[:,:k+1].sum(1).mean();suc=hit[:,:k+1].sum(1).mean()
+                        rows[k].update({t+'/'+key:float(val) for key,val in dict(episode=k+1,attempts=keep.sum(),success=ok,
+                            **{'return':r},cumulative_success=suc,cumulative_return=total).items()})
+                        curves.append(f'|{t}|{m}|{s}|{k+1}|{keep.sum()}|{ok:.3f}|{r:.4f}|{suc:.3f}|{total:.4f}|—|—|')
+                for kind,records in [('train',[dict(update=int(u),loss=l) for u,l in logs]),('eval',rows)]:
+                    md,rec=package('E363','Push commands','ASTEROID',m,s,records,K=2,H=500,history='retain',eval_seed=ES,
+                        trials_per_split=256,rules=desc,student=student,gpu=str(b['name']))
+                    md['job_type']=kind
+                    md['id']+=kind
+                    md['config'].update(comparison_suite='push_commands',comparison_variable='command_history',training_budget='384 labels 1200x128',updates=1200)
+                    jobs.append((md,rec))
+    diagnostic=['|분할|성공률 차이 %p 또는 _return 누적 차이|평균|95% 구간|V100 평균|A6000 평균|','|---|---|---|---|---|---|']
+    for pos,t in enumerate(SPLITS):
+        ix=np.random.default_rng(2027720363+pos).integers(128,size=(10000,128))
+        counts=np.stack([np.bincount(v,minlength=128) for v in ix])/128
+        def add(k,x,diag=False):
+            seeds=x.mean(1)
+            avg=float(x.mean())
+            lo,hi=np.percentile(counts@x.mean(0),[2.5,97.5])
+            stats[t+'/'+k]=dict(mean=avg,seeds=seeds.tolist(),lo=float(lo),hi=float(hi))
+            series=' / '.join(f'{u:+.3f}' for u in seeds)
+            pairs.append(f'|{t}|{k}|{avg:+.3f}|[{lo:+.3f}, {hi:+.3f}]|{series}|—|—|')
+            if diag:diagnostic.append(f'|{t}|{k}|{avg:+.3f}|[{lo:+.3f}, {hi:+.3f}]|{seeds[:4].mean():+.3f}|{seeds[4:].mean():+.3f}|')
+        v={}
+        for c in (6,):
+            for m in METHODS:
+                v[m,c]=np.stack([data[t,c,s,m] for s in SEEDS]).reshape(6,128,2,3).mean(2)
+                ok,r,first=v[m,c].mean((0,1))
+                table.append(f'|{t} {c}|{m}|{first:.3f}|{ok:.3f}|{r:.4f}|—|—|')
+            for m,n in itertools.combinations(METHODS[::-1],2):
+                for j,key in enumerate(('success_pp','return')):add(f'{c}/{m}-{n}/{key}',v[m,c][:,:,j]-v[n,c][:,:,j])
+        for j,suffix in enumerate(('','_return')):
+            def val(m,c):return v[m,c][:,:,j]
+            for key,m,n in [('primary','DPTMaskCmd','DPTMaskTime'),('DPTMaskCmd-DPTMask','DPTMaskCmd','DPTMask'),
+                            ('DPTCmd-DPTTime','DPTCmd','DPTTime'),('DPTCmd-DPT','DPTCmd','DPT'),
+                            ('DPTMaskCmd-ASTEROID','DPTMaskCmd','ASTEROID'),('DPTMaskCmd-DPT','DPTMaskCmd','DPT')]:
+                add(key+suffix,val(m,6)-val(n,6),True)
+    verdict=decision(stats)
+    lines=['# E363 · Push Bar 실패 중 명령 이력','',verdict,'',desc,'',rules,
+        '[전 회차](E363/episodes.md) · [대응 대조](E363/contrasts.md)','',
+        '주대조 primary는 DPTMaskCmd−DPTMaskTime. OOD 5%p 이상과 하한 양수, ID·장비군 양수, DPTMask 대비 OOD 5%p 이상과 하한 양수가 필요하다. 고정 여섯 시드, 128쌍 대응 재표집 1만 회.','',
+        *diagnostic,'',*table,'',*budget,'','W&B train/update·loss, eval ID·OOD/cumulative_success 및 cumulative_return.']
+    guard()
+    write(D/'statistics.json',**stats)
+    (D/'episodes.md').write_text('\n'.join(curves)+'\n')
+    (D/'contrasts.md').write_text('\n'.join(pairs)+'\n')
+    (D/'entries.json').write_text(json.dumps(jobs,ensure_ascii=False,allow_nan=False))
+    report('E363',lines,verdict,paths(),lambda:jobs)
+    log(verdict)

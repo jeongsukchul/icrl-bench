@@ -1,0 +1,40 @@
+## Predeclared status
+
+- **E04**: 0/6 complete, so no status.
+- **E02** (OOD matched − shuffled): the expansion gate fails. ΔV is +0.23 [−0.91, +1.31] and mean cost is +1.10 [+0.21, +1.95]. "Do not expand" versus "inconclusive" depends on per-seed violation signs and on whether the return criterion covers ID (ID ΔR −0.60 [−1.04, −0.16]); neither was supplied. Adaptation also worsened OOD safety against the unadapted teacher (+2.0 cost, +2.2 pp).
+- **E05 primary** (GMM4 − GMM1, OOD): rejected on both clauses. ΔR is −2.70 [−3.16, −2.26], and cost and violation worsen in 4/5 seeds.
+- **E05 secondary**: FM − GMM4 passes the screen (+2.95, 5/5, safer, ID guard met) but is uninformative against a broken comparator. FM − Gaussian is inconclusive in OOD (+0.46, 3/5 seeds) and breaches the ID guard (−1.15), so there is no FM recommendation.
+- **H2–H4**: their definitions were not supplied, so I can only give contrast-level statuses.
+- **E06**:
+  - Primary (iid − blind): ID is supported (+26.8 pp [24.3, 29.3], 5/5); OOD is inconclusive (+8.2, 3/5).
+  - tape − iid is within ±5 pp in both splits, so the fixed tape does not explain the gap.
+  - iid − project is supported in ID and inconclusive in OOD.
+  - project − blind is inconclusive in both (2/5; OOD upper bound 5.12).
+
+## Major issues
+
+1. **GMM4 is a fit failure, not a test of multiple hypotheses.** Four of five archive diagnostics are 1.5–2.4× worse in every seed, and return collapses in ID too. Scope the rejection to "this GMM4 at 813 updates"; E05 had no estimator-validity gate. The fit columns were unlabeled, so this is my reading.
+2. **The A/A floor is non-zero.** GMM1 − Gaussian, the same model class, differs in ID (cost +1.30 [0.36, 2.25], V +1.45 [0.40, 2.50]). Training noise exceeds the task intervals, so sub-1-unit contrasts are not interpretable.
+3. **E07 exact replay is fragile.** Adding frame outputs changes the compiled scan, and earlier equality checks already failed. Define "exact" beforehand, since the stored outputs are per-episode aggregates. Predeclare a fallback, such as injecting the stored `proposals`, or abort.
+4. **E07/E08 have no decision rules** and were designed after seeing E05. Label them exploratory; seed 2026121911 is spent for any selection.
+5. **The 4×4 design confounds estimator with history distribution.** Predeclare the primary cell as GMM4 versus GMM1 on GMM1-produced histories, stratified by episode with k=1 separate.
+6. **The metrics are not decision-relevant.**
+   - MSE to a point truth rewards under-dispersion.
+   - Marginal 90% coverage is blind to joint and mixture structure.
+   - Score the decoded, clipped codes and add actor action divergence on the captured frames.
+   - The 64 draws also need predeclared component uniforms.
+7. **E08 is unspecified.** It needs weights, entropy, effective components, per-component error and sd, and which component the original draw selected.
+
+## Likely GMM failure
+
+My best guess is winner-take-all training. In 32-D joint NLL, responsibilities are near one-hot, and with 813 updates the gating and non-winning components stay undertrained. Per-episode draws then sometimes come from stale or far components.
+
+The alternative is that the mixture loss degraded the per-estimator encoder, which would make every component bad. I could not check initialization: the supplied `initialize` has no gmm branch, and `samples` defaults to four components.
+
+## Useful falsifiers
+
+- **Bad components**: the top-weight component alone should match GMM1 error, with a bimodal per-draw error tied to component. A uniformly bad argmax component points to the encoder or the whole fit instead.
+- **History shift**: if GMM4 matches GMM1 on GMM1's histories, the failure is closed-loop rather than the posterior.
+- **k=1**: if GMM4 is already worse on empty history, the fault is in the head or prior.
+- **Seed ranking**: the posterior statistics should order OOD cost deltas the way behaviour does (seeds 45 and 46 worst, 43 improved). If they do not, they do not explain it.
+- **Effective components**: a value near 1 with GMM1-like moments rules out multi-hypothesis sampling as the cause.

@@ -1,0 +1,5 @@
+include README.md NOTICE LICENSE
+recursive-include configs *.yaml
+recursive-include docs *.md *.json
+recursive-include third_party/licenses *.txt
+recursive-include src/icrl_bench/assets/licenses *.txt

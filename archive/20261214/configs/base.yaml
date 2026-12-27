@@ -1,0 +1,155 @@
+algorithm: ppo_lag
+seed: 1
+num_envs: 256
+checkpoint_every: 32
+evaluate_every: 0
+environment:
+  timestep: 0.01
+  max_episode_steps: 12288
+  progress_gain: 5
+  out_of_bounds_penalty: -50
+  negative_vel_penalty: -1
+  slip_reward_enabled: true
+  slip_reward_path_weight: 1
+  slip_reward_slip_weight: 0
+  slip_reward_target_deg: 40
+  slip_reward_width_deg: 15
+  slip_reward_shape: 2.5
+  edge_penalty_weight: 10
+  edge_penalty_start_ratio: 0.8
+  termination_boundary_margin_ratio: 1.2
+  map: Silverstone
+  sparse_width_obs: true
+  lookahead_n_points: 5
+  lookahead_ds: 0.5
+  normalize_obs: true
+  mask_track_obs: false
+  obs_history_len: 6
+  obs_delay_min_steps: 0
+  obs_delay_max_steps: 0
+  sensor_noise_enabled: false
+  sensor_noise_s_std: 0
+  sensor_noise_n_std: 0
+  sensor_noise_psi_std_deg: 0
+  track_direction: normal
+  steering_delay_steps: 0
+speed_reference:
+  speed_cap: 10.0
+  lateral_utilization: 0.8
+  acceleration_limit: 2.0
+  braking_limit: 2.0
+  preview_distance: 8.0
+domain_ranges:
+  m:
+  - 0.85
+  - 1.15
+  I_z:
+  - 0.85
+  - 1.15
+  T_steer:
+  - 0.85
+  - 1.15
+  a_max:
+  - 0.85
+  - 1.15
+  tire_p_dx1:
+  - 0.75
+  - 1.25
+  tire_p_dy1:
+  - 0.75
+  - 1.25
+  tire_p_kx1:
+  - 0.75
+  - 1.25
+  tire_p_ky1:
+  - 0.75
+  - 1.25
+sampler_initial_cholesky_multiplier: 3.0
+ppo:
+  sampler: reward_cost_gmmvi
+  domain_randomization: true
+  num_eval_envs: 1024
+  eval_episode_steps: 12288
+  eval_episodes_per_dynamics: 10
+  eval_domain_randomization: false
+  reset_state_on_rollout: false
+  policy_repeat_steps: 2
+  discounting: 0.99
+  cost_discounting: 0.9999
+  cost_terminal_at_time_limit: true
+  gae_lambda: 0.95
+  cost_gae_lambda: null
+  clipping_epsilon: 0.15
+  entropy_cost: 0.0
+  value_cost: 0.5
+  normalize_advantage: true
+  advantage_normalization_scope: minibatch
+  normalize_lagrangian_objective: false
+  center_cost_advantage: false
+  max_grad_norm: null
+  target_kl: 0.01
+  policy_output_init_scale: 0.01
+  cost_value_zero_init: false
+  normalize_cost_advantage: true
+  cost_advantage_std_floor: 0.001
+  collision_reward_penalty: 0.0
+  sampler_update_freq: 1
+  gmmvi_stabilization: true
+  sampler_history_batch_multiplier: 8
+  sampler_joint_kl_limit: 0.001
+  sampler_component_kl_limit: 0.001
+  sampler_max_backtracks: 24
+  sampler_max_weight_delta: 0.001
+  sampler_max_dominant_weight: 0.2
+  sampler_weight_stepsize: 0.001
+  gmm_components: 20
+  gmm_target_beta: -20.0
+  gmm_init_std: 0.1
+  gmm_reward_fraction: 0.0
+  gmm_reward_kl_radius: 0.1
+  gmm_reward_dual_lr: 0.001
+  gmm_cost_initial_beta: 1.0
+  gmm_cost_dual_lr: 0.05
+  gmm_cost_dual_update: log
+  gmm_cost_score_scale: 20.0
+  gmm_dual_ema_decay: 0.9
+  gmm_cost_dual_ema_decay: 0.5
+  gmm_dual_lambda_min: 0.001
+  gmm_dual_lambda_max: 1000.0
+  gmm_reward_violation_clip: 0.025
+  gmm_cost_violation_clip: 0.05
+  use_ppo_lag: true
+  safety_bound: 0.0
+  lagrangian_coef_rate: 0.1
+  initial_lambda_lagr: 2.0
+  constraint_cost_type: collision
+  lagrangian_update_mode: completed_episode
+  allow_partial_first_episode: false
+  lagrangian_ema_decay: 0.5
+  lagrangian_max: 100.0
+  lagrangian_min_completed_episodes: 384
+  lagrangian_warmup_steps: 0
+  rollout_length: 2048
+  minibatch_size: 256
+  learning_rate: 9.0e-06
+  end_learning_rate: 9.0e-06
+  total_timesteps: 400000000
+  policy_hidden_layer_sizes:
+  - 256
+  - 256
+  - 256
+  value_hidden_layer_sizes:
+  - 256
+  - 256
+  - 256
+  cost_value_hidden_layer_sizes:
+  - 256
+  - 256
+  - 256
+  policy_use_layer_norm: false
+  value_use_layer_norm: true
+  init_log_std: -2.0
+  end_log_std: null
+  ppo_epochs: 1
+wandb:
+  enabled: false

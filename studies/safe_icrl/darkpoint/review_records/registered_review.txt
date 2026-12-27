@@ -1,0 +1,23 @@
+**Priority 1: replay guard (blocks everything)**
+- **Which assert fired decides the fix.** If it was `y[:,2]==y[:,3]` (fixed vs refreshed, episode 0), both arms already share one executable and width, so your plan won't fix it. Suspect row- or width-keyed RNG in `p.start`/`p.step`, or a nondeterministic GPU scatter.
+- **If it was `y[:,1]==y[:,5]`**, the mismatch is cross-executable (2N vs 5N) and your plan applies.
+- **Don't presume ulp drift.** 154/768 mismatches with cost gaps up to 216 need the first-mismatch trace.
+- **One executable passes by construction.** Keep independent guards: a duplicated arm in another row block is bitwise equal, a row permutation gives permuted outputs, and width N matches 5N.
+- **Make the book switch a traced input**, not a Python branch, or JIT builds two graphs.
+- **Sample replay is unenforced.** `y[:,0]` vs `y[:,-1]` is only logged, though the protocol requires it exact.
+
+**Priority 2: E02 seed 42**
+- **Arm differences are small.** OOD violation is 16.43 matched vs 17.27 shuffle, and exact continuation is best at 14.20.
+- **The estimated–oracle gap dominates**: 10–22 pp violation and 7–13 return.
+- **No decision from one seed.** This doesn't point to controller robustness as the bottleneck; run 43–44 unchanged.
+- **Eligibility depends on the root cause.** If RNG is row-keyed, marginals stand but paired deltas don't.
+
+**Priority 3: E05**
+- **Separate the claims.** Representation is held-out-world NLL and calibration of codes; decision is paired closed-loop C>B under the same actor.
+- **Controls before sizing:**
+  - GMM1 through the GMM path, to separate capacity and optimizer from shape.
+  - Multi-step FM beside FM1, since one-step can collapse to the mean.
+  - A common noise tape replacing the Gaussian-specific antithetic ids.
+  - Matched update counts.
+- **Keep FM bank-free.** The 4096 bank stays diagnostic only.
+- **Size afterwards**, from task-level paired variance once the guard passes.

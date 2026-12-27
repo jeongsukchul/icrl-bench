@@ -1,0 +1,4 @@
+extends: base.yaml
+sampler_initial_cholesky_multiplier: 3.0
+ppo:
+  sampler: uniform

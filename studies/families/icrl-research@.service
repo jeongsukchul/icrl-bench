@@ -1,0 +1,14 @@
+[Unit]
+Description=ICRL registered experiment E%i
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+[Service]
+Type=exec
+EnvironmentFile=%h/.config/icrl-research.env
+ExecStart=/bin/bash -c 'exec /bin/bash "$ICRL_ROOT/studies/families/research_job.sh" %i'
+Restart=on-failure
+RestartPreventExitStatus=8 64
+RestartSec=45
+KillMode=control-group
+TimeoutStopSec=25
+UMask=0077

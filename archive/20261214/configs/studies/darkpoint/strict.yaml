@@ -1,0 +1,25 @@
+# Same Student updates per valid transition. The full-budget history control
+# spends all interactions on SCARED, outside the matched ablation.
+seeds: [42, 43, 44]
+total_steps: 30000000
+utd: 64
+head_width: 64
+worlds: 64
+round_steps: 65536
+replay_trials: 4096
+batch_size: 32
+microbatch: 8
+eval_every: 1000000
+eval_worlds: 32
+eval_seed: 2026121001
+particles: 16
+nfe: 16
+hold: 8
+noise_seed: 20261212
+arms:
+  fm_sample: {estimator: fm, readout: sample, explicit: true}
+  fm_set: {estimator: fm, readout: set, explicit: true}
+  gaussian: {estimator: gaussian, readout: sample, explicit: true}
+  gaussian_set: {estimator: gaussian, readout: set, explicit: true}
+  point: {estimator: rma_event, readout: point, explicit: true}
+  fm_mean: {estimator: fm, readout: mean, explicit: true}

@@ -1,0 +1,14 @@
+CRPO implementation reference: TTomilin/CRAX
+https://github.com/TTomilin/CRAX
+Upstream license: Apache License,Version 2.0 (see LICENSE).
+
+The CRPO objective,regime rule,and GAE in gymkhana/jax_sampler_ppo/crpo*.py
+are adapted from crax/training/agents/crpo/{losses,train}.py and
+crax/training/agents/ppo/losses.py.
+
+Modifications: racing simulator/observation adapter,separate reward/cost
+discount controls,fixed rollout GAE targets,optional KL early stopping,
+completed-episode feedback mode,and native domain-randomization samplers.
+The existing tanh-Gaussian actor and asymmetric critics are retained.
+Per-step bounds use the policy-decision horizon when action_repeat>1.
+This is a local CRPO port,not the complete upstream CRAX training stack.

@@ -1,0 +1,11 @@
+ppo:
+  rollout_length: 1024
+  minibatch_size: 4096
+student:
+  chunks: 102
+  learning_rate: 0.0005
+  critic_target: nstep
+  n_steps: 1024
+  domain_refresh_chunks: 2
+  cross_probability: 0.1
+  checkpoint_every: 16

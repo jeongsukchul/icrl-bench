@@ -1,0 +1,39 @@
+{
+  "run": "CRAX_DARKPOINT_SCARED_FM_CONTINUE_30M_20261213",
+  "config_snapshots": {
+    "1x-joint/joint/config.json": {
+      "sha256": "76557a507a18426ca907ae32e754ebb669cc73256468a36cb56bb67846349996",
+      "arm": "joint",
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "target_student_transitions": 27000600,
+      "temperature": 0.40530285239219666
+    },
+    "2x-joint/joint/config.json": {
+      "sha256": "5f924e2e2921e9e3b577e0be725567e4b5af8fdea16352df99b4d50bd8dd9d71",
+      "arm": "joint",
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "target_student_transitions": 27000600,
+      "temperature": 0.20265142619609833
+    },
+    "vanilla/scared/config.json": {
+      "sha256": "b853ac2b2613cf031474b3a050c1f5dbd34f2239cae19fb7e6eb72e050f47ac1",
+      "arm": "scared",
+      "seed": 42,
+      "teacher_transitions": 0,
+      "archive_transitions": 0,
+      "target_student_transitions": 30000000,
+      "temperature": null
+    }
+  },
+  "frozen_sources": {
+    "code/tools/run_crax_scared_latent_ablation.py": "ead5676155dce2d0aca14bebb6cd16f276bd8ab411bd5ae97d9db88b3ba65ee5",
+    "code/tools/run_crax_fm_scared_tilt.py": "9d97a7d0a3297161133d7a8084fd725aa0a3361b9f6b5fe45a51fbf6988821dd",
+    "code/tools/run_crax_fm_policy.py": "93544e25801c8f3c66226c8ccb80d01c4b6c3d8caa66fb2c6057fd3d09627812",
+    "code/tools/crax_multitask_posterior.py": "d0578a01c77545d17714b6e1e44b4d3adc96180a1fbc1f9018437bccff5ec356",
+    "code/src/safe_racing/scared_learner.py": "8eb79a58bd37b4fe29cf030708dcaa5a078f7b621681ad30f6c159e817d105b0"
+  }
+}

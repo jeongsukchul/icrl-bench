@@ -1,0 +1,30 @@
+diff --git a/amago/amago/agent.py b/amago/amago/agent.py
+index e2217f4..aa472f0 100644
+--- a/amago/amago/agent.py
++++ b/amago/amago/agent.py
+@@ -261,6 +261,7 @@ class Agent(nn.Module):
+         self.use_target_actor = use_target_actor
+         self.max_seq_len = max_seq_len
+         self.constrained_config = constrained_config
++        self.cost_critic_weight = 1.0
+         if self.constrained_config is not None \
+             and self.constrained_config.fixed_lagrangian_multiplier is None:
+             self.lagrange = Lagrange(
+@@ -640,7 +641,7 @@ class Agent(nn.Module):
+                 popart_stats = self._popart_stats()
+                 self.update_info.update(td_stats | popart_stats)
+ 
+-            if self.constrained_config is not None:
++            if self.constrained_config is not None and self.cost_critic_weight > 0:
+                 ######################
+                 ## Cost Critic Loss ##
+                 ######################
+@@ -668,7 +669,7 @@ class Agent(nn.Module):
+                 
+                 cost_critic_loss = (self.cost_popart(cost_q_s_a_g) - cost_td_target_norm.detach()).pow(2)
+                 assert cost_critic_loss.shape == (B, L - 1, C, G, 1)
+-                critic_loss = critic_loss + cost_critic_loss
++                critic_loss = critic_loss + self.cost_critic_weight * cost_critic_loss
+                 
+                 if log_step:
+                     cost_td_stats = self._cost_td_stats(

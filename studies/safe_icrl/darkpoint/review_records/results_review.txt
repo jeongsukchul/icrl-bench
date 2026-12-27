@@ -1,0 +1,34 @@
+**Scope:** this review rests on the pasted material only; `spec.py`, `episodes.md` and `bands.csv` were not seen.
+
+## Threshold
+- **ID: met.** Per-seed k=1 ΔV is 16.0, 13.3, 42.6, 23.0 and 34.0 pp (5/5 above 5 pp), pooled +25.8 [21.8, 29.6]. This licenses further input-distribution tests and nothing else.
+- **OOD: pending.** Two of five seeds (10.9, 19.9 pp) is not yet a replication.
+
+## Evidence vs interpretation
+- **Evidence:** under the frozen goal actor, the sampled code produces more first-episode violations than an independent valid code. `nearest_true − oracle ≈ 0`, so bank resolution is adequate for true codes.
+- **Not shown:** why. The intervals resample tasks but condition on the 16 noise vectors (8 antithetic pairs from one hard-coded key). That key is shared across seeds, splits and tags, so 5/5 agreement and OOD are not independent on that axis.
+- **Weak counter-evidence:** `raw.sample − raw.fixed ≈ 0` with the same 16 points suggests they are not generically harmful. Only two seeds and a different estimator.
+- **Uninformative for mechanism:** `project − sample` at k=20 (−9.2 pp) mixes in evidence and changed behaviour.
+
+## Falsifying comparisons
+Because the lanes are paired, at k=1: sample − fixed = (sample − project) + (project − fixed).
+- **Off-manifold** is falsified if sample − project has an upper bound below 5 pp while project − fixed carries the gap. That would point to where samples land on the manifold, not posterior quality.
+- **Finite-noise** is falsified if the gap persists with fresh i.i.d. noise and old-minus-fresh lies within ±5 pp.
+
+The k=1 project lane is already recorded, but on the same tasks and the same 16 points.
+
+## Proposed counterfactual
+- **Tasks:** a fresh evaluation seed, never pooled with 2026121901, 256 tasks per split, all five frozen goal actors.
+- **Budget:** first episode only (K=1), about 1/20 of E01's cost.
+- **Arms:** noise source {original 16-point tape, fresh per-task i.i.d. Gaussian × 4 replicate draws} × code {raw, nearest valid}, plus the independent valid code.
+- **Pairing:** tasks, physics and the action tape stay paired.
+- **Rules:** reuse the 5 pp, 4/5-seed, interval rule for both decomposition terms and for old-minus-fresh. Write this down before running and report every arm.
+
+## Code concerns
+1. **Stale files:** the resume path asserts only `sha(__file__)` and `eval_seed`, not `common_source` or the checkpoint hashes. Since `rollout.py` may have changed after the failed replay attempts, confirm the stored hashes are identical across all saved splits.
+2. **Budget conditioning:** the step-0 proposal is conditioned on `p.frame(d,b,prev)`, which includes budget, while fixed codes are budget-independent. The k=1 gap is therefore not purely "prior". OOD seed 42 (ΔC +2.9, ΔV +10.9 pp) hints at budget dependence; check the bands.
+3. **Thin trace:** the replay trace compares only `z[:, :2]` of 32 dimensions; the rest is covered only indirectly through action equality.
+4. **Fixed lanes:** these are validated only by fixed == resample in episode 0.
+5. **Lane ordering:** `z[:,[2,1,0,3]]` against `NAMES` could not be verified without `spec.py`, though replay ≡ sample in the table is consistent with it.
+
+No protocol or training change is justified yet.

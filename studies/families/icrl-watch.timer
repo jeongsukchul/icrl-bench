@@ -1,0 +1,9 @@
+[Unit]
+Description=Monitor registered ICRL work independently of chat turns
+[Timer]
+OnStartupSec=30
+OnUnitInactiveSec=60
+AccuracySec=5
+Unit=icrl-watch.service
+[Install]
+WantedBy=timers.target

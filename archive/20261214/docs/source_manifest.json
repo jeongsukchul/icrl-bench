@@ -1,0 +1,170 @@
+{
+  "src/safe_racing/rl/ppo.py": {
+    "source": "gymkhana/jax_sampler_ppo/sampler_ppo.py",
+    "sha256": "63fc1c9d0eda17e910e0a66f73225b8249fc07f7a38a9b0b9e25d5161c5e45a9"
+  },
+  "src/safe_racing/rl/losses.py": {
+    "source": "gymkhana/jax_sampler_ppo/losses.py",
+    "sha256": "0ebc4039527482a36bce176726c2332df90245dab581be8c5df721c6bc29d208"
+  },
+  "src/safe_racing/rl/networks.py": {
+    "source": "gymkhana/jax_sampler_ppo/networks.py",
+    "sha256": "a557178a9ddc7cbfb2deb3c2bfedf8c464695f7fc4007b1ad93e260d420718b2"
+  },
+  "src/safe_racing/rl/evaluation.py": {
+    "source": "gymkhana/jax_sampler_ppo/evaluator.py",
+    "sha256": "09053c176f21d0ad4136837038d0fb623914752eca40472d1630e55327f70877"
+  },
+  "src/safe_racing/rl/constraints.py": {
+    "source": "gymkhana/jax_sampler_ppo/lagrange.py",
+    "sha256": "1da263ad94f834c30c231ab333c313a791c47d9f6a8346e3faaba03ea500ceab"
+  },
+  "src/safe_racing/env/wrappers.py": {
+    "source": "gymkhana/jax_sampler_ppo/wrappers.py",
+    "sha256": "abf50d1c5d94557125e4e4e3b94f18ebc93be4c88059262a3741fba9b11c0bea"
+  },
+  "src/safe_racing/env/domain.py": {
+    "source": "gymkhana/jax_sampler_ppo/domain.py",
+    "sha256": "63d55d1a0861878a2416e71c013d416f2b6d2b211302074cc708ccaf3ca9e946"
+  },
+  "src/safe_racing/rl/crpo.py": {
+    "source": "gymkhana/jax_sampler_ppo/crpo.py",
+    "sha256": "ab132eaccccfc2b5bf225165d4e5c2ab5bbca0a5eecee62a5ac50e7ee2efb340"
+  },
+  "src/safe_racing/rl/crpo_loss.py": {
+    "source": "gymkhana/jax_sampler_ppo/crpo_losses.py",
+    "sha256": "b61dd2f094e6ac5b69d7b5261459d2221a5d19bc2785dc93cf8053645915902c"
+  },
+  "src/safe_racing/rl/crpo_current.py": {
+    "source": "gymkhana/jax_sampler_ppo/crpo_current.py",
+    "sha256": "d72c53d7749a4adc20e729006db1afe655c81d425ae39419d4ca87af6e222cba"
+  },
+  "src/safe_racing/samplers/uniform.py": {
+    "source": "gymkhana/jax_sampler_ppo/uniform_sampler.py",
+    "sha256": "08c366178ce64967a677dd717713f4aaff14ecc4a9be9ec148f22e860bd5b04b"
+  },
+  "src/safe_racing/samplers/gmmvi.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi_sampler.py",
+    "sha256": "69a4bd54b5fb72e65ed8ec8443fe2d479ef5b1025ec1941ac739ca4c22a12d2a"
+  },
+  "src/safe_racing/samplers/stable.py": {
+    "source": "gymkhana/jax_sampler_ppo/stable_gmmvi_sampler.py",
+    "sha256": "d6a5448fc6e0e42313afdf4ce3991d3d6fc780ad8010a854a682b45f6d2ac9bf"
+  },
+  "src/safe_racing/samplers/integration.py": {
+    "source": "gymkhana/jax_sampler_ppo/stable_sampler_integration.py",
+    "sha256": "943dd9593f982c933e03b128878b318a0599cd92b370c0f94c9a8a60acc9a17e"
+  },
+  "src/safe_racing/samplers/dual.py": {
+    "source": "gymkhana/jax_sampler_ppo/dual_optimization.py",
+    "sha256": "6fdb06810e3ed06c3aa9a51fb13bbc13b4e73f28c6bb419e1c8de95b91bad997"
+  },
+  "src/safe_racing/rma/models.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_shared.py",
+    "sha256": "13194c3f53b92608759a0f991248601059f381a687ca7d17389d60e54a910279"
+  },
+  "src/safe_racing/rma/adapter.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_mlp.py",
+    "sha256": "1f3284a02ac751ff97633cf221193099b3f8160999def648cd38a8d7e2bbd18c"
+  },
+  "src/safe_racing/rma/critics.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_q_ppo.py",
+    "sha256": "ebf9ce37ff6d03800f99fd49e0760c374556dd2721d997179446ab5c9424dc72"
+  },
+  "src/safe_racing/rma/returns.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_nstep_q.py",
+    "sha256": "b3bdcd28c0cbeba799a13107b7d14598579d0bbb4ee59c18abb326effb1ece6f"
+  },
+  "src/safe_racing/rma/distillation.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_distillation.py",
+    "sha256": "4b16b98ce6d5853505a5fde6939b2cf6ced2ffc1f4550c24af5b41c793e7a7e9"
+  },
+  "src/safe_racing/flow/adjoint.py": {
+    "source": "gymkhana/jax_sampler_ppo/laser_adjoint.py",
+    "sha256": "fea4cbbee81326a87dff4a3c3afbfda87bc5c972de9a230f7628e68d1fc7adf7"
+  },
+  "src/safe_racing/flow/integrators.py": {
+    "source": "gymkhana/jax_sampler_ppo/laser_integrators.py",
+    "sha256": "ac29cbcd87004bc2da93ca1394cbc97ac55fcf74553161e3dfc382222f3c4278"
+  },
+  "src/safe_racing/flow/boltzmann.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_boltzmann.py",
+    "sha256": "55f29355995bbc083a6c7025f1d42de4dec56d54b15dc242392d2ec06df340cc"
+  },
+  "src/safe_racing/flow/robust.py": {
+    "source": "gymkhana/jax_sampler_ppo/rma_joint_risk.py",
+    "sha256": "5b4b379c4ecedfd291e6ed4f6511bd529f25b3263f4e52cded6068f45586e05a"
+  },
+  "src/safe_racing/flow/control.py": {
+    "source": "gymkhana/jax_sampler_ppo/laser_residual.py",
+    "sha256": "8d6f3c01b56d33f36c9d1567a29b270c0d4fcfe3fa67ce350de203aa22a7369a"
+  },
+  "src/safe_racing/env/env.py": {
+    "source": "gymkhana/jax_env/env.py",
+    "sha256": "88561da983b4d5323aa5f692b14fb9a4aea3d1a4f6c56ccaf900cbf9b01aab93"
+  },
+  "src/safe_racing/env/track.py": {
+    "source": "gymkhana/jax_env/track.py",
+    "sha256": "c9699811d6970e885e0d4e42c9b5aa6230d3296f10f46e0d5e564a82c06e5e6f"
+  },
+  "src/safe_racing/env/dynamics.py": {
+    "source": "gymkhana/jax_env/dynamics.py",
+    "sha256": "ee0e2d4f3d078282e045779b934dc97cd4d443de4f77088b7ca957bd26c9eda0"
+  },
+  "src/safe_racing/samplers/gmmvi_core/transition_guard.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/transition_guard.py",
+    "sha256": "f03efa35497fca319a352bfd140978b1082dc40b29a5527ae78f87544f837bad"
+  },
+  "src/safe_racing/samplers/gmmvi_core/weight_update.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/weight_update.py",
+    "sha256": "83afe083cb5a52feb4421d7bff68dd4c7dc37221993d724c5253207459bec402"
+  },
+  "src/safe_racing/samplers/gmmvi_core/sample_selector.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/sample_selector.py",
+    "sha256": "0301835a2aeb807b37fe76f6e614fb4bc47b01d939cab38b618b7705a25479b7"
+  },
+  "src/safe_racing/samplers/gmmvi_core/stable_weight_update.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/stable_weight_update.py",
+    "sha256": "f636311f6b8a447f720a9453b65fcdb91abc129d560b33843e27ec2817de9c6f"
+  },
+  "src/safe_racing/samplers/gmmvi_core/stepsize_update.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/stepsize_update.py",
+    "sha256": "27c897b67fcd2f6c1e398c2ea9ea778608b464856c7175f952b30c927871a710"
+  },
+  "src/safe_racing/samplers/gmmvi_core/sample_db.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/sample_db.py",
+    "sha256": "cc6aa02c798f9c182244ed460238e57d7d76d2fdddf0a0e1052e19d6c0d17cb2"
+  },
+  "src/safe_racing/samplers/gmmvi_core/stable_ng_update.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/stable_ng_update.py",
+    "sha256": "464bca01a1b2dabf3be71a2eb30f33b437cde3b6809ce7ea7917a4d33a40885c"
+  },
+  "src/safe_racing/samplers/gmmvi_core/least_squares.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/least_squares.py",
+    "sha256": "11929f575422da172c87ce79ad735371c0874ec13d1ad3ce2aeafda2b5c56829"
+  },
+  "src/safe_racing/samplers/gmmvi_core/utils.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/utils.py",
+    "sha256": "1360b2ef53601b442df314f9c9db534c7c9f5ec41579f94d3662c47aeca46105"
+  },
+  "src/safe_racing/samplers/gmmvi_core/ng_update.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/ng_update.py",
+    "sha256": "488133cf10631b9038b1303495b52f8b21bb72f037ed341cea32a3500704aebd"
+  },
+  "src/safe_racing/samplers/gmmvi_core/component_adaptation.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/component_adaptation.py",
+    "sha256": "4a5714ebcdce038036241dc5b5c2ae50e21a1e53dfd8b57d8acbf997ea46445f"
+  },
+  "src/safe_racing/samplers/gmmvi_core/stable_numerics.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/stable_numerics.py",
+    "sha256": "c854656770abd8edd0ac617df36678d14c0bc137fa005f68d394349b3a135dac"
+  },
+  "src/safe_racing/samplers/gmmvi_core/gmm_setup.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/gmm_setup.py",
+    "sha256": "7fa2d89b41b753f12bcc7b38df8ed9c33161914afba9cd0fa238205bc39eaee6"
+  },
+  "src/safe_racing/samplers/gmmvi_core/network.py": {
+    "source": "gymkhana/jax_sampler_ppo/gmmvi/network.py",
+    "sha256": "68c53164401ff3f23906f5ff688717d6fe79cafde4153a7fb874b8f1b3f50f41"
+  }
+}

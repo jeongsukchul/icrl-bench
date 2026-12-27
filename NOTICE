@@ -1,0 +1,33 @@
+Safe Racing standalone extraction
+
+The original Gym-Khana/F1TENTH copyright notices are retained in LICENSE.
+The new package has no runtime dependency on the original simulator project.
+
+The following third-party material is retained, with local adaptations:
+
+* src/safe_racing/env: vehicle dynamics, centerline geometry and observation
+  conventions derived from Gym-Khana/F1TENTH (MIT; root LICENSE).
+* src/safe_racing/rl: PPO-Lag and CRPO algorithms adapted with reference to
+  TTomilin/CRAX (Apache-2.0; third_party/licenses/CRAX.txt and CRAX_NOTICE.txt).
+* src/safe_racing/assets/scared: Point and Car robot MJCF files from
+  PKU-Alignment/safety-gymnasium, copyright 2022–2023 OmniSafe Team
+  (Apache-2.0; third_party/licenses/SafetyGymnasium.txt). The SCARED task
+  adds the movable vase and uses the CRAX MJX pipeline.
+* src/safe_racing/samplers/gmmvi_core: GMMVI implementation lineage includes
+  Denis Blessing's variational_sampling_methods (MIT, copyright 2023 Denis
+  Blessing) and jeongsukchul/risk-sensitive-domain-randomization (Apache-2.0).
+  The bounded sampler, stability/history guards and budget-dual integration
+  contain local modifications. Licenses: GMMVI.txt and RSDR.txt.
+* src/safe_racing/flow/adjoint.py: adapted LASER lean-adjoint numerics from
+  MIT-REALM/laser commit cff7ac92b7819503036ae762ff6e35f0bb523c1a (MIT,
+  copyright 2026 REALM; LASER.txt). Box support, conditional physical-world
+  hypotheses and inference integration are local adaptations.
+* src/safe_racing/rma/regularization.py: SIGReg characteristic-function loss
+  adapted from LeWorldModel (MIT, copyright 2026 Lucas Maes; LeWM.txt).
+
+All named license files are under third_party/licenses. Packaged copies are
+under safe_racing/assets/licenses so exported inference bundles can retain them.
+
+Track datasets, research logs, presentations and trained model weights are not
+part of the source distribution. Users provide track CSVs separately, subject
+to their source dataset's terms.

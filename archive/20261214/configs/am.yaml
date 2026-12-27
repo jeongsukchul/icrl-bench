@@ -1,0 +1,8 @@
+name: am_mean_seed1
+reduction: mean
+steps: 64
+beta: 1.0
+lr: 1.0e-05
+updates: 8192
+batch: 32
+seed: 1

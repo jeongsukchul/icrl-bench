@@ -1,0 +1,25 @@
+# Fixed explicit SCARED policy. Only the estimator and readout vary.
+matched: true
+seeds: [42, 43, 44]
+total_steps: 30000000
+utd: 64
+head_width: 64
+worlds: 64
+round_steps: 65536
+replay_trials: 4096
+batch_size: 32
+microbatch: 8
+eval_every: 1000000
+eval_worlds: 32
+eval_seed: 2026121001
+particles: 16
+nfe: 16
+hold: 8
+noise_seed: 20261212
+arms:
+  gaussian_sample: {estimator: gaussian, readout: sample, explicit: true}
+  gaussian_mean:   {estimator: gaussian, readout: mean, explicit: true}
+  gmm_sample:      {estimator: gmm, readout: sample, explicit: true}
+  gmm_mean:        {estimator: gmm, readout: mean, explicit: true}
+  fm_sample:       {estimator: fm, readout: sample, explicit: true}
+  fm_mean:         {estimator: fm, readout: mean, explicit: true}

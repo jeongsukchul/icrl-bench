@@ -1,0 +1,26 @@
+--- 
++++ 
+@@ -32,19 +32,19 @@
+ 
+ 
+ def rollout_door(model: SCOUT, cfg: RolloutConfig, pm_dir: str, door_id: str,
+-                 target_link: str, mode_id: int, video_path: Optional[str] = None) -> Optional[tuple]:
+-    obj_id = f"{door_id}_{target_link}_{mode_id + 1}"
++                 target_link: str, mode_id: int, *, asset_key: str, video_path: Optional[str] = None) -> Optional[tuple]:
++    obj_id = asset_key
+     raw_data = PMObject(os.path.join(pm_dir, obj_id))
+     available_joints = [j.name for j in raw_data.semantics.by_type("hinge") + raw_data.semantics.by_type("slider")]
+ 
+     env = _make_env(pm_dir, obj_id, target_link, raw_data, camera_pos=[-3, 0, 2], camera_pos_random=False)
+-    # Note: the range is taken from the *last* movable joint listed in semantics.txt, as in
+-    # the evaluation used for the paper; the generated door assets freeze every other joint.
++    # E235 uses the target joint range, including when another link is fixed.
+     init_angle = target_angle = 0.0
+     for joint in available_joints:
+         info = p.getJointInfo(env.render_env.obj_id, env.render_env.link_name_to_index[joint], env.render_env.client_id)
+         init_angle, target_angle = info[8], info[9]
+         env.set_joint_state(joint, init_angle)
++    init_angle, target_angle = env.get_joint_limits(target_link)
+     if target_angle == init_angle:
+         print("No movement joint!")
+         p.disconnect(env.render_env.client_id)

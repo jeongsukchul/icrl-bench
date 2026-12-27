@@ -1,0 +1,8 @@
+[Unit]
+Description=ICRL local experiment recovery and program review
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/icrl-research.env
+ExecStart=/bin/bash -c 'source "$ICRL_ROOT/studies/families/env.sh" && exec "$PY" -Bu "$p/research_supervisor.py"'
+TimeoutStartSec=150
+UMask=0077

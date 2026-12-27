@@ -1,0 +1,8 @@
+extends: teacher.yaml
+
+# Raw c16=[DR8,vehicle_state8] -> one encoder -> z8. Motor/Q dimensions unchanged.
+rma:
+  physical_context: true
+  cross_probability: 0.0
+student:
+  cross_probability: 0.0

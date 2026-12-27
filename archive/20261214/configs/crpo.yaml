@@ -1,0 +1,14 @@
+extends: base.yaml
+algorithm: crpo
+ppo:
+  use_ppo_lag: false
+  sampler: uniform
+  cost_gae_lambda: 1.0
+  cost_advantage_std_floor: 0.0
+  gmm_reward_fraction: 1.0
+crpo:
+  eta: 0.0
+  feedback_mode: per_step
+  objective_timing: current_rollout
+  min_completed_episodes: 384
+sampler_initial_cholesky_multiplier: 3.0

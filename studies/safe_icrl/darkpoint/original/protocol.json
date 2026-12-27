@@ -1,0 +1,20 @@
+{
+  "task":"darkpoint", "K":20, "H":75, "eval_seed":2026121571, "worlds":256,
+  "hold":8, "bank_seed":20261212, "nfe":16, "seeds":[42,43,44],
+  "bootstrap_seed":2026121572,
+  "methods":{
+    "scared":["history_only"],
+    "history":["zero"],
+    "point":["point"],
+    "gaussian":["sample8","episode"],
+    "fm_mean":["mean","sample8","switch8","episode","switch_episode","eps_episode"],
+    "fm_sample":["sample8","mean","switch8","episode","switch_episode","eps_episode"]
+  },
+  "teacher":"2f3c83d0b7ff7b8689736338a80d181b363f1c25b967d057f176ddb6c871ebfa",
+  "archive":"316746455693276f63f6c998f63bd544ff14955e2b18d6090793c8ed96bfbfc5",
+  "adapters":{
+     "point":"efd6fd465b4276ce277a7175d533742ffda1e61cfa0c8de656571944a5b1da18",
+     "gaussian":"cfa1130d35d56f2b8995fc872349681e7fd0566a99283b18006bdbb21af3eb67",
+     "fm":"f807f1963567abf4d33bd1f83d0feb6f13c5158288d719744dcbf3ce53ee6385"
+  }
+}

@@ -1,0 +1,13 @@
+extends: teacher.yaml
+
+# Archived fresh-start experiment recipe: its three Teachers failed driving evaluation.
+# The active fair comparison uses experiments/active/RMA_UDR_warm_FM_fair_20261118/configs/.
+# No policy or frozen adaptive sampler is loaded by this fresh-start recipe.
+updates: 768
+ppo:
+  sampler: uniform
+  gmmvi_stabilization: false
+  learning_rate: 9.0e-06
+  end_learning_rate: 9.0e-06
+  total_timesteps: 805306368
+

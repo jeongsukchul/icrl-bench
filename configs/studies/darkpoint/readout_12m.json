@@ -1,0 +1,57 @@
+{
+  "run": "CRAX_DARKPOINT_SCARED_LATENT_ABLATION_20261212",
+  "config_snapshots": {
+    "seed_42/head_128/history/config.json": {
+      "sha256": "c6da190c8cc50fe8e306bed679a0f678dd70884cf81a0e6be5a72f13a07b1a20",
+      "latent_input": "history",
+      "head_width": 128,
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "student_transitions": 9000600
+    },
+    "seed_42/head_128/mean/config.json": {
+      "sha256": "ef4ff1ebafd4e4e119ca3e05d3242b1e95ae3722d0f41dbebc57eb5078828b02",
+      "latent_input": "mean",
+      "head_width": 128,
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "student_transitions": 9000600
+    },
+    "seed_42/head_64/history/config.json": {
+      "sha256": "5a9bd9ffb285940aef1a7d938bea13bc43674b70ed2d06b85ed9611624299bae",
+      "latent_input": "history",
+      "head_width": 64,
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "student_transitions": 9000600
+    },
+    "seed_42/head_64/mean/config.json": {
+      "sha256": "ed95901134bf39805e8cda64f4c2aadbd56cea07eb6cc4481813eda1858611c7",
+      "latent_input": "mean",
+      "head_width": 64,
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "student_transitions": 9000600
+    },
+    "seed_42/head_64/sample/config.json": {
+      "sha256": "52e1a21ab2ac356e11452292b978211a852fe7776da1d3f765f03ede1139e490",
+      "latent_input": "sample",
+      "head_width": 64,
+      "seed": 42,
+      "teacher_transitions": 1999975,
+      "archive_transitions": 999425,
+      "student_transitions": 9000600
+    }
+  },
+  "frozen_sources": {
+    "code/tools/run_crax_scared_latent_ablation.py": "ead5676155dce2d0aca14bebb6cd16f276bd8ab411bd5ae97d9db88b3ba65ee5",
+    "code/tools/run_crax_fm_scared_tilt.py": "9d97a7d0a3297161133d7a8084fd725aa0a3361b9f6b5fe45a51fbf6988821dd",
+    "code/tools/run_crax_fm_policy.py": "93544e25801c8f3c66226c8ccb80d01c4b6c3d8caa66fb2c6057fd3d09627812",
+    "code/tools/crax_multitask_posterior.py": "d0578a01c77545d17714b6e1e44b4d3adc96180a1fbc1f9018437bccff5ec356",
+    "code/src/safe_racing/scared_learner.py": "8eb79a58bd37b4fe29cf030708dcaa5a078f7b621681ad30f6c159e817d105b0"
+  }
+}

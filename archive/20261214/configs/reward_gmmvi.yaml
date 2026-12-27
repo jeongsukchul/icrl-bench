@@ -1,0 +1,5 @@
+extends: base.yaml
+ppo:
+  sampler: gmmvi
+  gmm_target_beta: -20.0
+  gmm_reward_fraction: 1.0

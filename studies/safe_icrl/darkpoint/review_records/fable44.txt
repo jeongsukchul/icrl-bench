@@ -1,0 +1,9 @@
+**The plan is sound, with no material confound.** The order depends only on seed and epoch, so all four estimators in seed 44 still see identical batches, and every contrast is within-seed.
+
+Things to pin down:
+
+- **Selection rule:** record it as "smallest k≥1 where three batches reach the cap", fixed from valid counts alone. State that no seed-44 losses or diagnostics informed it.
+- **Fresh directory:** `complete()` and `progress.json` will otherwise restore the 814-update run.
+- **Scope:** epochs 1–10 and the `m.key(seed,ep,start)` keys must stay bit-identical. Put the override in the hashed recipe.
+- **Final batch size:** the last update now uses 7,438 tokens (2,785 masked). Log this per seed, since AdamW takes a full-size step regardless.
+- **Reporting:** flag seed 44 in the per-seed effects.

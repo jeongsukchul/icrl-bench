@@ -1,0 +1,59 @@
+diff --git a/amago/amago/agent.py b/amago/amago/agent.py
+index 4642e03..e2217f4 100644
+--- a/amago/amago/agent.py
++++ b/amago/amago/agent.py
+@@ -530,6 +530,10 @@ class Agent(nn.Module):
+             inner_ep_costs = inner_ep_costs[soft_reset].view(B, -1)
+             inner_ep_costs = torch.diff(inner_ep_costs, dim=1, prepend=torch.zeros_like(inner_ep_costs[:, :1]))
+             inner_ep_cost_temporal_diff = inner_ep_costs - cost_limit
++            # The reset flag marks the last transition of the current episode.
++            # Use the preceding resets and keep gather indices valid in padding.
++            reset_steps = soft_reset.long()
++            episode_indices = (reset_steps.cumsum(dim=1) - reset_steps).clamp_max(inner_ep_costs.shape[1] - 1)
+             if self.constrained_config.fixed_lagrangian_multiplier is None: # does it make sense that we're not using Q here?
+                 pos_temporal_diff_metric = inner_ep_cost_temporal_diff.clamp_min(0).max()
+                 self.lagrange.update_lagrange_multiplier(pos_temporal_diff_metric)
+@@ -590,17 +594,7 @@ class Agent(nn.Module):
+                             ignored_pct = inner_ep_ignore_mask.float().mean() * 100.0
+                             self.update_info["Ignored Inner Episodes (%)"] = ignored_pct
+ 
+-                        # Map inner-episode flags back to per-timestep mask
+-                        temp_gather_matrix = torch.cumsum(
+-                            torch.cat(
+-                                [torch.zeros_like(soft_reset[:, :1]), torch.roll(soft_reset, shifts=1, dims=1)],
+-                                dim=1,
+-                            )[:, :-1],
+-                            dim=1,
+-                        )
+-                        # Avoid index out of bounds when mapping the last steps
+-                        temp_gather_matrix[temp_gather_matrix == soft_reset[0].sum()] = 0
+-                        per_t_ignore = torch.gather(inner_ep_ignore_mask, dim=1, index=temp_gather_matrix)  # (B, L-1)
++                        per_t_ignore = inner_ep_ignore_mask.gather(1, episode_indices)
+                         per_t_ignore = per_t_ignore[..., None, None]  # (B, L-1, 1, 1)
+                         online_ignore_multiplier = (1.0 - per_t_ignore.float())  # (B, L-1, 1, 1)
+                 else:
+@@ -744,14 +738,10 @@ class Agent(nn.Module):
+         if self.constrained_config is not None:
+             # shape of cost_q_s_a_agent_g: (B, L, C, G, 1)
+             # shape of inner_ep_cost_violation_mask: (B, num_inner_episodes)
+-            # shape of soft_reset: (B, L)
+-            temp_gather_matrix = torch.cumsum(torch.cat([torch.zeros_like(soft_reset[:, :1]), torch.roll(soft_reset, shifts=1, dims=1)], dim=1)[:, :-1], dim=1)
+-            temp_gather_matrix[temp_gather_matrix == soft_reset[0].sum()] = 0 # just to avoid index out of bounds
+             inner_ep_cost_violation_mask = torch.zeros_like(inner_ep_cost_temporal_diff)
+             inner_ep_cost_violation_mask[inner_ep_cost_temporal_diff > 0] = 1
+             inner_ep_cost_violation_mask[inner_ep_cost_temporal_diff < - cost_limit * self.constrained_config.max_unused_fraction] = -1
+-            temp_mask = torch.gather(inner_ep_cost_violation_mask, dim=1, index=temp_gather_matrix)[..., None, None]
+-            temp_mask = torch.cat([temp_mask[:, :1], temp_mask], dim=1)
++            step_cost_mask = inner_ep_cost_violation_mask.gather(1, episode_indices)[..., None, None]
+             if self.constrained_config.fixed_lagrangian_multiplier is None:
+                 lam = self.lagrange.lagrangian_multiplier.item()
+             else:
+@@ -759,7 +749,7 @@ class Agent(nn.Module):
+             # Apply the same ignore mask to the Lagrangian cost term
+             actor_loss += lam * (
+                 self.cost_popart(cost_q_s_a_agent_g[:, :-1, ...].max(2).values)
+-                * temp_mask[:, :-1]
++                * step_cost_mask
+                 * online_ignore_multiplier
+             ) 
+             # actor_loss += self.lagrange.lagrangian_multiplier.item() * (self.cost_popart(cost_q_s_a_agent_g[:, :-1, ...].max(2).values)) 

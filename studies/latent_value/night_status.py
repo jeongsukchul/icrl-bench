@@ -1,0 +1,59 @@
+"""Bounded observer of the registered jobs, without new training or GPU claims."""
+import argparse
+import fcntl
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from paths import I, ROOT, REPO, HERE, read
+
+SEOUL=ZoneInfo('Asia/Seoul')
+
+
+def tick():
+    now=datetime.now(SEOUL)
+    sessions=set(subprocess.check_output(['tmux','list-sessions','-F','#S'],text=True).splitlines())
+    e04=read(I/'synthesis/ready.json')['E04']
+    e18=read(ROOT/'E18-status.json')
+    e10=read(ROOT/'status.json')
+    ready=read(ROOT/'ready.json')
+    completed=e18['stage']=='completed' and e10['E10']=='completed'
+    lines=['# 12월 18일 야간 실험', '',now.strftime('%Y-%m-%d %H:%M KST'), '',
+           f"- E04 검산 {e04['verified']}/{e04['target']} · [훈련 진행률과 예상 시각](../transfer_interventions_1217/reports/status.md) · [검산 보고서](../transfer_interventions_1217/synthesis/reports/E04.md)",
+           f"- E10 {e10['E10']} · [대기열](status.json)",
+           f"- E18 {e18['stage']} · [시드별 상태](E18-status.json)",
+           '', '[로컬 W&B](http://127.0.0.1:8080/sukchul/icrl-bench) · [전 회차 보고서 목록](REPORTS.md)', '']
+    for key in ('E18','E10'):
+        if key in ready:
+            lines.append(f"- [{key} 완료 보고서]({ready[key]['file']}) · {ready[key]['completed']}")
+    lines+=['']+[r for r in (I/'reports/status.md').read_text().splitlines()
+                 if r.startswith(('|대상|Student','|---|---:|---:|---:|','|goal_s44|','|raw_s44|'))]
+    temp=ROOT/'night.tmp'
+    temp.write_text('\n'.join(lines)+'\n')
+    temp.replace(ROOT/'night.md')
+    if (ROOT/'STOP').exists() or (I/'PAUSE').exists():
+        return True
+    if 'lv1218notify' not in sessions or ('lv1218e10' not in sessions and 'E10' not in ready):
+        subprocess.run(['bash',str(HERE/'watch.sh')],cwd=REPO,check=True,timeout=15)
+    # The earlier E10 daemon can still write the pre-E18 version of the index.
+    if 'E18' in ready and 'reports/E18.md' not in (ROOT/'REPORTS.md').read_text():
+        subprocess.run([sys.executable,'-B',str(HERE/'report.py'),'E18'],cwd=REPO,check=True,timeout=90)
+    return completed
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--until',required=True,type=datetime.fromisoformat)
+    until=parser.parse_args().until
+    assert until.tzinfo
+    os.umask(0o077)
+    with (ROOT/'night.lock').open('a') as guard:
+        fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        while datetime.now(SEOUL)<until:
+            try:
+                if tick():break
+            except (OSError,KeyError,ValueError,subprocess.SubprocessError) as err:
+                print(datetime.now(SEOUL),repr(err),flush=True)
+            time.sleep(60)
